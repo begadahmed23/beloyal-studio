@@ -2,6 +2,8 @@ import { createPrivatePharmacyApplePass, findPrivatePharmacyPass, isPharmacyAppl
 import { getWalletNotificationSettings } from "@/lib/wallet/notification-settings";
 import { getWalletMessage } from "@/lib/wallet/messages";
 import { isGourmeal } from "@/lib/business/gourmeal";
+import { hasPharmacyWalletConsent } from "@/lib/pharmacy/consent";
+import { notifyWalletMember } from "@/lib/wallet/updates";
 import { expeditePharmacyAppleJobs } from "@/lib/pharmacy/wallet-jobs";
 import { after, NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -23,7 +25,7 @@ function designVersion(slug: string) {
   return PASS_DESIGN_VERSION;
 }
 const select = { id: true, publicToken: true, memberNumber: true, name: true, stamps: true, pointsBalance: true,
-  rewardEarnedAt: true, updatedAt: true,
+  rewardEarnedAt: true, updatedAt: true, pharmacyAppleReplacedAt: true,
   cafe: { select: { id: true, name: true, slug: true, logoUrl: true, theme: true, businessType: true, loyaltyMode: true,
     rewardTarget: true, rewardName: true, primaryColor: true, secondaryColor: true, backgroundColor: true, updatedAt: true } } } as const;
 
@@ -50,10 +52,10 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
       if (since && !/^\d{1,16}$/.test(since)) return reply(400);
       const pharmacyPasses = await Promise.all(ids.filter(isPharmacyAppleSerial).map(id => findPrivatePharmacyPass(id, type)));
       const registered = await prisma.customer.findMany({ where: { id: { in: ids }, cafe: { isActive: true } },
-        select: { id: true, updatedAt: true, cafe: { select: { slug: true, updatedAt: true } } } });
+        select: { id: true, updatedAt: true, pharmacyAppleReplacedAt: true, cafe: { select: { slug: true, updatedAt: true } } } });
       const members = registered.filter(member => walletPassTypeForBusiness(type, member.cafe.slug));
       const messageVersions = new Map(await Promise.all(members.map(async (member) => [member.id, (await getWalletMessage(member.id))?.updatedAt ?? 0] as const)));
-      const version = (member: typeof members[number]) => Math.max(designVersion(member.cafe.slug), member.updatedAt.getTime(), member.cafe.updatedAt.getTime(), messageVersions.get(member.id) ?? 0);
+      const version = (member: typeof members[number]) => Math.max(designVersion(member.cafe.slug), member.updatedAt.getTime(), member.pharmacyAppleReplacedAt?.getTime() ?? 0, member.cafe.updatedAt.getTime(), messageVersions.get(member.id) ?? 0);
       const versions = members.map(member => ({ serial: member.id, version: version(member) }));
       for (const pass of pharmacyPasses) if (pass) versions.push({ serial: pass.serial, version: pass.version });
       const changed = versions.filter(pass => !since || pass.version > Number(since));
@@ -88,9 +90,23 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
       try { body = JSON.parse(Buffer.concat(chunks).toString()); } catch { return reply(400); }
       if (!body || typeof body.pushToken !== "string" || !/^[a-f0-9]{32,256}$/i.test(body.pushToken)) return reply(400);
       const added = await registerWalletDevice(path[1], serial, body.pushToken, type);
-      if (added && privatePass?.kind === "customer") {
-        const { cafeId, customerId } = privatePass.pass;
-        after(async () => {
+      if (privatePass?.kind === "customer") {
+        const { cafeId, customerId, customer } = privatePass.pass;
+        if (customer.pharmacyIdentityVerifiedAt && hasPharmacyWalletConsent(customer)) {
+          const now = new Date();
+          const replaced = await prisma.customer.updateMany({
+            where: { id: customerId, cafeId, pharmacyAppleReplacedAt: null, pharmacyConsentWithdrawnAt: null,
+              pharmacyConsentVersion: customer.pharmacyConsentVersion,
+              pharmacyWalletConsentAt: customer.pharmacyWalletConsentAt,
+              pharmacyCustomerPass: { serial, claimHash: null } },
+            data: { pharmacyAppleReplacedAt: now },
+          });
+          if (replaced.count) after(async () => {
+            try { await notifyWalletMember(customerId, false, customer.cafe.slug); }
+            catch { console.error("Could not send the retired pharmacy card update."); }
+          });
+        }
+        if (added) after(async () => {
           try { await expeditePharmacyAppleJobs(cafeId, customerId); }
           catch { console.error("Pharmacy Apple Wallet registration follow-up failed."); }
         });
@@ -106,7 +122,8 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
     // .pkpass. A stale If-Modified-Since value must never leave an old reward
     // on an installed card after a settings change.
     // The device registration endpoint handles delta discovery separately.
-    const pass = await createAppleWalletPass(member, message, await getWalletNotificationSettings(member.cafe.id), type);
+    const pass = await createAppleWalletPass(member, message, await getWalletNotificationSettings(member.cafe.id), type, undefined,
+      member.cafe.businessType === "PHARMACY" ? member.pharmacyAppleReplacedAt : undefined);
     console.info("Wallet updated pass served", { messageVersion: message?.updatedAt ?? null });
     return new NextResponse(new Uint8Array(pass), { headers: { ...headers,
       "Content-Type": "application/vnd.apple.pkpass", "Last-Modified": new Date(modified).toUTCString() } });

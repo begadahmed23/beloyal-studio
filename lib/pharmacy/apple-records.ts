@@ -2,7 +2,6 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { walletPassTypeForBusiness } from "@/lib/wallet/config";
 import { pharmacyNamedAppleEnabled, pharmacyProcessingEnabled } from "./config";
-import { hasPharmacyWalletConsent } from "./consent";
 import { consentFields } from "./medications";
 
 export const customerPrefix = "pharmacy-member-";
@@ -36,8 +35,7 @@ export async function findPrivatePharmacyPass(serial: string, type?: string, db:
     const pass = await db.pharmacyCustomerPass.findUnique({
       where: { serial }, include: { customer: { select: memberFields } },
     });
-    if (!pass || (!allowUnclaimed && pass.claimHash) || !pass.customer.publicToken || !pass.customer.pharmacyIdentityVerifiedAt || !hasPharmacyWalletConsent(pass.customer) ||
-      !pharmacyAccountActive(pass.customer.cafe) || !pharmacyNamedAppleEnabled(pass.customer.cafe.slug) ||
+    if (!pass || (!allowUnclaimed && pass.claimHash) || !pass.customer.publicToken || !pharmacyAccountActive(pass.customer.cafe) || !pharmacyNamedAppleEnabled(pass.customer.cafe.slug) ||
       (type && !walletPassTypeForBusiness(type, pass.customer.cafe.slug))) return null;
     return { kind: "customer" as const, serial, pass, version: Math.max(pass.updatedAt.getTime(),
       pass.customer.updatedAt.getTime(), pass.customer.cafe.updatedAt.getTime()) };

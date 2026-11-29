@@ -191,7 +191,8 @@ export async function withdrawPharmacyConsent(scope: Scope, actorId: string) {
       data: { pharmacyConsentWithdrawnAt: new Date(), pharmacyIdentityVerifiedAt: null },
     });
     await tx.pharmacyMedication.deleteMany({ where: scope });
-    await tx.pharmacyCustomerPass.deleteMany({ where: scope });
+    await tx.pharmacyCustomerPass.deleteMany({ where: { ...scope, claimHash: { not: null } } });
+    await tx.pharmacyCustomerPass.updateMany({ where: scope, data: { noticeIds: [] } });
     await cancelResolvedPharmacyJobs(tx, scope);
     await pharmacyAudit(tx, scope.cafeId, actorId, "CONSENT_WITHDRAWN", scope.customerId);
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });

@@ -77,6 +77,7 @@ export async function createAppleWalletPass(
   notificationSettings?: WalletNotificationSettings,
   passType = businessWalletPassType(member.cafe.slug) ?? process.env.APPLE_WALLET_PASS_TYPE_ID!,
   privatePharmacy?: { serial: string; notice?: string; monthlyMedications?: string[]; missingMedications?: string[] },
+  replacedAt?: Date | null,
 ) {
   const site = new URL(process.env.APPLE_WALLET_SITE_URL!);
   if (site.protocol !== "https:" && site.hostname !== "localhost") {
@@ -168,6 +169,7 @@ export async function createAppleWalletPass(
       organizationName: displayName,
       ...(gourmeal || firey ? {} : { logoText: displayName }),
       description: `${displayName} loyalty card`,
+      ...(replacedAt ? { voided: true } : {}),
       ...(privatePharmacy ? { sharingProhibited: true } : {}),
       ...(walletUpdatesEnabled() ? { webServiceURL: privatePharmacy ? pharmacyWalletServiceUrl() : process.env.APPLE_WALLET_WEB_SERVICE_URL!.replace(/\/$/, ""), authenticationToken: walletAuthToken(serial, passType) } : {}),
       backgroundColor: rgb(background), foregroundColor: rgb(foreground), labelColor: rgb(gourmeal ? GOURMEAL.sand : demoBrand?.muted ?? foreground) },
@@ -193,18 +195,24 @@ export async function createAppleWalletPass(
   if (!firey) pass.auxiliaryFields.push(points
     ? { key: "collect", label: "AT CHECKOUT", value: "Show your membership QR" }
     : { key: "reward", label: "YOUR REWARD", value: rewardName });
+  if (replacedAt) {
+    pass.setExpirationDate(replacedAt);
+    pass.backFields.push({ key: "replacement", label: "CARD REPLACED",
+      value: "Use the verified pharmacy card already added to Apple Wallet." });
+    return pass.getAsBuffer();
+  }
   if (!privatePharmacy) pass.backFields.push({ key: "member-message", label: "CARD UPDATE",
     value: walletCampaignFieldValue(message), changeMessage: "%@" });
+  if (privatePharmacy?.monthlyMedications) pass.backFields.push({
+    key: "pharmacy-monthly-medications", label: "الأدوية الشهرية / MONTHLY MEDICATIONS",
+    value: privatePharmacy.monthlyMedications.join("\n") || "No monthly medications recorded.",
+  });
   if (privatePharmacy) pass.backFields.push({ key: "pharmacy-availability", label: "PHARMACY UPDATE",
     value: privatePharmacy.notice ?? "No current medication availability update.",
     ...(privatePharmacy.notice ? { changeMessage: "%@" } : {}) });
   if (privatePharmacy?.missingMedications?.length) pass.backFields.push({
     key: "pharmacy-missing-items", label: "الأدوية غير المتوفرة / MISSING MEDICATIONS",
     value: privatePharmacy.missingMedications.join("\n"),
-  });
-  if (privatePharmacy?.monthlyMedications?.length) pass.backFields.push({
-    key: "pharmacy-monthly-medications", label: "الأدوية الشهرية / MONTHLY MEDICATIONS",
-    value: privatePharmacy.monthlyMedications.join("\n"),
   });
   pass.backFields.push(
     { key: "progress", label: points ? (firey ? "Flames & rewards" : "Points & rewards") : "Live stamps & rewards", value: cardUrl },

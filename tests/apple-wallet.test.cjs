@@ -647,6 +647,13 @@ test("only the verified pharmacy Apple pass carries medication names and the sta
   const { createPrivatePharmacyApplePass, staffPharmacyNotice } = load("lib/pharmacy/apple.ts");
   const ordinary = unzipSync(await createAppleWalletPass(pharmacy));
   assert.equal(JSON.stringify(JSON.parse(ordinary["pass.json"].toString())).includes(medicationName), false);
+  const replacedAt = new Date("2026-11-30T00:00:00Z");
+  const retired = JSON.parse(unzipSync(await createAppleWalletPass(pharmacy, undefined, undefined, undefined,
+    undefined, replacedAt))["pass.json"]);
+  assert.equal(retired.serialNumber, pharmacy.id);
+  assert.equal(retired.voided, true);
+  assert.equal(retired.expirationDate, replacedAt.toISOString());
+  assert.equal(Object.hasOwn(retired, "barcodes"), false);
   const serial = "pharmacy-member-test";
   const verified = unzipSync(await createAppleWalletPass(pharmacy, undefined, undefined, undefined,
     { serial, notice: `غير متوفر / Missing: ${medicationName}`, monthlyMedications: [medicationName, "Test Capsule 2"] }));
@@ -679,11 +686,21 @@ test("only the verified pharmacy Apple pass carries medication names and the sta
       } },
       pharmacyAudit: { create: async ({ data }) => assert.equal(JSON.stringify(data).includes(medicationName), false) },
     };
-    const pass = { ...scope, customer: pharmacy, noticeIds: ["missing-test"] };
+    const consented = { ...pharmacy, pharmacyConsentVersion: "pharmacy-medications-wallet-v1",
+      pharmacyConsentAt: new Date(), pharmacyWalletConsentAt: new Date(), pharmacyIdentityVerifiedAt: new Date(),
+      pharmacyConsentWithdrawnAt: null };
+    const pass = { ...scope, customer: consented, noticeIds: ["missing-test"] };
     const current = unzipSync(await createPrivatePharmacyApplePass({ kind: "customer", pass, serial }, undefined, db));
     const details = JSON.parse(current["pass.json"]).storeCard.backFields;
     assert.equal(details.find(field => field.key === "pharmacy-monthly-medications").value, medicationName);
     assert.equal(Object.hasOwn(details.find(field => field.key === "pharmacy-availability"), "changeMessage"), false);
+    const withdrawn = { ...pass, customer: { ...consented, pharmacyConsentWithdrawnAt: new Date() } };
+    const clean = JSON.parse(unzipSync(await createPrivatePharmacyApplePass({ kind: "customer", pass: withdrawn, serial },
+      undefined, {}))["pass.json"]);
+    assert.equal(clean.serialNumber, serial);
+    assert.equal(clean.barcodes[0].message, `BL:${pharmacy.publicToken}`);
+    assert.equal(JSON.stringify(clean).includes(medicationName), false);
+    assert.equal(clean.storeCard.headerFields[0].value, verifiedPass.storeCard.headerFields[0].value);
   } finally {
     if (keyBefore === undefined) delete process.env.PHARMACY_ENCRYPTION_KEY;
     else process.env.PHARMACY_ENCRYPTION_KEY = keyBefore;

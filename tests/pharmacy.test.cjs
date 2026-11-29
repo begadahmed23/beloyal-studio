@@ -93,6 +93,8 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   const after = [];
   const load = loader({
     "@/lib/prisma": { prisma },
+    "@/lib/wallet/messages": { getWalletMessage: async () => null },
+    "@/lib/wallet/notification-settings": { getWalletNotificationSettings: async () => undefined },
     "@/lib/public-api-security": { applyPublicRateLimit: async () => null, publicApiRateLimiters: {} },
     "@/lib/require-active-cafe": { requireActiveCafe: async () => ({ allowed: true,
       authData: { cafeId: cafe.id, cafe, user, isCashier: user.role === "CASHIER" } }) },
@@ -225,8 +227,30 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
     `https://example.com/service/v1/${parts.join("/")}`,
     { method, headers: auth ? { authorization: `ApplePass ${auth}` } : {}, ...(body ? { body: JSON.stringify(body) } : {}) },
   ), { params: Promise.resolve({ path: parts }) });
+  const ordinaryRoute = load("app/api/wallet/apple/[token]/route.ts");
+  const downloadOrdinary = () => ordinaryRoute.GET(new NextRequest("https://example.com/api/wallet/apple/card"), {
+    params: Promise.resolve({ token: optedIn.publicToken }),
+  });
+  const originalDownload = await downloadOrdinary();
+  assert.equal(originalDownload.status, 200);
+  writeFileSync(pathToPass, Buffer.from(await originalDownload.arrayBuffer()));
+  const original = readPass();
+  assert.equal(original.serialNumber, optedIn.id);
+  assert.equal(detail(original, "pharmacy-monthly-medications"), undefined);
+  assert.notEqual(original.authenticationToken, installed.authenticationToken);
+  assert.equal((await walletCall("GET", passPath, original.authenticationToken)).status, 401);
   assert.equal((await walletCall("GET", passPath, "bad-token")).status, 401);
   assert.equal((await walletCall("POST", registration, installed.authenticationToken, { pushToken: "21".repeat(32) })).status, 201);
+
+  assert.equal((await downloadOrdinary()).status, 409);
+  const originalPath = ["passes", original.passTypeIdentifier, original.serialNumber];
+  const retiredDownload = await walletCall("GET", originalPath, original.authenticationToken);
+  assert.equal(retiredDownload.status, 200);
+  writeFileSync(pathToPass, Buffer.from(await retiredDownload.arrayBuffer()));
+  const retired = readPass();
+  assert.equal(retired.voided, true);
+  assert.equal(retired.barcodes, undefined);
+  assert.equal(detail(retired, "pharmacy-monthly-medications"), undefined);
 
   const latest = (await (await read(optedIn.id)).json()).profile;
   const missed = await checkout({ id: optedIn.id, pharmacyVisit: {

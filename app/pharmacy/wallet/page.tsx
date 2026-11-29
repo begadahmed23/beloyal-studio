@@ -18,10 +18,10 @@ export default function PharmacyWalletClaim() {
     <section className="w-full max-w-md overflow-hidden rounded-[30px] border border-[#ad864a]/50 bg-[#fff6e7] text-[#4b1628] shadow-[0_20px_70px_#51172b22]">
       <header className="flex items-center gap-4 bg-gradient-to-br from-[#792a48] to-[#461126] px-7 py-8 text-[#fff6e7]">
         <span className="grid size-12 shrink-0 place-items-center rounded-full border border-[#dbb77b] text-[#f2cf91]"><Pill size={25} /></span>
-        <h1 className="font-serif text-3xl leading-tight">Your verified pharmacy pass</h1>
+        <h1 className="font-serif text-3xl leading-tight">Replace your pharmacy card</h1>
       </header>
       <div className="space-y-5 p-7">
-        <p className="text-sm leading-relaxed">Open Pass Details in Apple Wallet to see your monthly medications and missing items. Medication names may appear on your lock screen. Add the pass only to a device you control.</p>
+        <p className="text-sm leading-relaxed">Add this verified card to Apple Wallet. It keeps your stamps and shows your medications and missing items in Pass Details. Once Wallet registers the replacement, your old card will be marked as replaced. You can remove the old card if Wallet still shows it. Medication names may appear on your lock screen.</p>
         <form action="/api/pharmacy/customer-pass" method="post" onSubmit={() => setSubmitted(true)}>
           <input type="hidden" name="claim" value={claim} />
           <button type="submit" disabled={submitted || !/^[a-f0-9]{64}$/.test(claim)}

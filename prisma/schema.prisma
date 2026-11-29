@@ -143,6 +143,7 @@ model Customer {
   pharmacyConsentVersion String?
   pharmacyConsentAt DateTime?
   pharmacyWalletConsentAt DateTime?
+  pharmacyAppleReplacedAt DateTime?
   pharmacyIdentityVerifiedAt DateTime?
   pharmacyConsentWithdrawnAt DateTime?
   pharmacyMedications PharmacyMedication[]

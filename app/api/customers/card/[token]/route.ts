@@ -70,6 +70,7 @@ export async function GET(
         id: true,
         memberNumber: true,
         publicToken: true,
+        pharmacyAppleReplacedAt: true,
         name: true,
         birthday: true,
         stamps: true,
@@ -161,7 +162,7 @@ export async function GET(
         const remaining = reward.cost.minus(customer.pointsBalance);
         return { ...reward, remaining: remaining.gt(0) ? remaining.toFixed() : "0" };
       }) }),
-      appleWalletEnabled: appleWalletEnabled(),
+      appleWalletEnabled: appleWalletEnabled() && !(customer.cafe.businessType === "PHARMACY" && customer.pharmacyAppleReplacedAt),
       googleWalletEnabled: googleWalletEnabled(),
       id: customer.id,
       memberNumber: customer.memberNumber,

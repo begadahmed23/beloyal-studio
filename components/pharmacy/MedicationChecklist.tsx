@@ -115,9 +115,9 @@ export default function MedicationChecklist({ profile, setProfile, error, busy, 
     {canIssuePass && identityVerified && <div className="space-y-1 border-t border-border pt-2">
       <button type="button" className="min-h-10 text-sm font-medium text-primary underline" disabled={issuing}
         onClick={() => void createClaim()}>{passStatus === "claimed" ? (arabic ? "إصدار بطاقة Apple Wallet بديلة" : "Replace verified Apple Wallet pass") :
-          (arabic ? "إنشاء رابط بطاقة Apple Wallet الموثّقة" : "Create verified Apple Wallet link")}</button>
-      <p className="text-xs text-muted-foreground">{arabic ? "قائمة الأدوية والتنبيهات تظهر على البطاقة الموثّقة فقط." :
-        "The customer opens the verified pass in Wallet and taps Pass Details to see their medications. The standard loyalty pass carries stamps only."}</p>
+          (arabic ? "إنشاء رابط بطاقة Apple Wallet الموثّقة" : "Replace loyalty card with verified Apple Wallet card")}</button>
+      <p className="text-xs text-muted-foreground">{arabic ? "بعد إضافة البطاقة الموثّقة، تتوقف البطاقة القديمة عن العمل. تعرض البطاقة الجديدة الأختام والأدوية في تفاصيل البطاقة." :
+        "After the customer adds the verified replacement, Wallet retires their old stamps-only card. The replacement keeps their stamps and shows medications in Pass Details."}</p>
       {link && <><p className="text-xs">Verify the customer in person. Share this single-use link only with them. It expires in 10 minutes.</p>
         <input aria-label="One-time Wallet link" readOnly value={link} onFocus={event => event.target.select()} className="w-full rounded-md border border-input p-2 text-xs" /></>}
       {issueError && <p role="alert" className="text-xs text-destructive">{issueError}</p>}

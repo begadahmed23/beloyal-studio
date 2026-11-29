@@ -44,7 +44,8 @@ export async function redeemCustomerWalletClaim(token: string) {
     });
     if (!claim) return null;
     const pass = await findPrivatePharmacyPass(claim.serial, undefined, db, true);
-    if (!pass || pass.kind !== "customer") return null;
+    if (!pass || pass.kind !== "customer" || !pass.pass.customer.pharmacyIdentityVerifiedAt ||
+      !hasPharmacyWalletConsent(pass.pass.customer)) return null;
     const result = await db.pharmacyCustomerPass.updateMany({
       where: { serial: claim.serial, claimHash: hash(token), claimUntil: { gt: new Date() } },
       data: { claimHash: null, claimUntil: null },
@@ -81,6 +82,10 @@ export async function createPrivatePharmacyApplePass(
   const passType = type ?? businessWalletPassType(business.slug) ?? process.env.APPLE_WALLET_PASS_TYPE_ID!;
   if (entry.kind === "customer") {
     const { customer, cafeId, customerId, noticeIds } = entry.pass;
+    const member = { ...customer, publicToken: customer.publicToken! };
+    if (!customer.pharmacyIdentityVerifiedAt || !hasPharmacyWalletConsent(customer)) {
+      return createAppleWalletPass(member, undefined, undefined, passType, { serial: entry.serial });
+    }
     const missing = await db.pharmacyMissingMedication.findMany({
       where: { cafeId, customerId, resolvedAt: null },
       select: { id: true, medicationId: true, encryptedName: true }, orderBy: [{ recordedAt: "asc" }, { id: "asc" }],
@@ -98,7 +103,7 @@ export async function createPrivatePharmacyApplePass(
     const names = includeMedicationNotice ? missingItems.filter(item => notifyIds.has(item.id)).map(item => item.name) : [];
     if (names.length) await pharmacyAudit(db, cafeId, "customer-wallet", "MEDICATION_NOTICE_SERVED", customerId);
     const notice = names.length ? `غير متوفر / Missing: ${names.join(" · ")}` : undefined;
-    return createAppleWalletPass({ ...customer, publicToken: customer.publicToken! }, undefined, undefined, passType, { serial: entry.serial, notice, monthlyMedications, missingMedications: missingItems.map(item => item.name) });
+    return createAppleWalletPass(member, undefined, undefined, passType, { serial: entry.serial, notice, monthlyMedications, missingMedications: missingItems.map(item => item.name) });
   }
 
   const icon = await renderPharmacyWalletIcon(87);

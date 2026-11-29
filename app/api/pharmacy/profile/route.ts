@@ -33,10 +33,12 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const { body, cafeId, user } = await pharmacyRequest(request, true);
+    const { body, cafe, cafeId, user } = await pharmacyRequest(request, true);
     const input = pharmacyMemberInput.safeParse(body);
     if (!input.success) return pharmacyResponse({ message: "Select a customer." }, 400);
-    await withdrawPharmacyConsent(await pharmacyMember(cafeId, input.data), user.id);
+    const scope = await pharmacyMember(cafeId, input.data);
+    await withdrawPharmacyConsent(scope, user.id);
+    refreshPharmacyPrivatePass(cafeId, scope.customerId, cafe.slug);
     return pharmacyResponse({ ok: true });
   } catch (error) { return pharmacyRouteError(error); }
 }
