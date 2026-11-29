@@ -1,3 +1,4 @@
+import { refreshPharmacyPrivatePass } from "@/lib/pharmacy/wallet-jobs";
 import { scheduleWalletUpdate } from "@/lib/wallet/updates";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -126,6 +127,7 @@ export async function POST(
                   select: {
                     isActive: true,
                     businessType: true,
+                    slug: true,
                     feedbackEnabled: true,
                     feedbackRewardEnabled: true,
                     loyaltyMode: true,
@@ -297,6 +299,7 @@ export async function POST(
           return {
             type: "success" as const,
             customerId: customer.id,
+            pharmacy: customer.cafe.businessType === "PHARMACY" ? { id: customer.cafeId, slug: customer.cafe.slug } : null,
             rewardGranted,
             rewardPending: rewardGranted && alreadyReady,
             stamps:
@@ -335,7 +338,10 @@ export async function POST(
       );
     }
 
-    if (result.rewardGranted) scheduleWalletUpdate(result.customerId);
+    if (result.rewardGranted) {
+      scheduleWalletUpdate(result.customerId);
+      if (result.pharmacy) refreshPharmacyPrivatePass(result.pharmacy.id, result.customerId, result.pharmacy.slug);
+    }
 
     return jsonResponse({
       success: true,

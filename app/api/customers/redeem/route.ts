@@ -1,3 +1,4 @@
+import { refreshPharmacyPrivatePass } from "@/lib/pharmacy/wallet-jobs";
 import { scheduleWalletUpdate } from "@/lib/wallet/updates";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -344,6 +345,7 @@ export async function POST(request: NextRequest) {
     }
 
     scheduleWalletUpdate(customer.id);
+    if (authData.cafe.businessType === "PHARMACY") refreshPharmacyPrivatePass(authData.cafeId, customer.id, authData.cafe.slug);
 
     return jsonResponse({
       ...updatedCustomer,
