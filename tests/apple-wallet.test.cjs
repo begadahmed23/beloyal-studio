@@ -583,3 +583,58 @@ test("Firey Nash signs a points pass with flame artwork and the existing checkou
   const strip = await sharp(zip["strip@3x.png"]).stats();
   assert.ok(strip.channels[0].max > strip.channels[0].min);
 });
+
+test('the one-time production Wallet refresh is authenticated, tenant-scoped, and deduplicated', async () => {
+  const { createHash } = require('node:crypto');
+  const pending = [], updated = [], classes = [];
+  const token = 'a'.repeat(64);
+  const digest = createHash('sha256').update(token).digest('hex');
+  const vars = { VERCEL_ENV: process.env.VERCEL_ENV, DEMO_WALLET_RELEASE_AUTH: process.env.DEMO_WALLET_RELEASE_AUTH };
+  let status;
+  const { GET } = loader({
+    'next/server': { after: callback => pending.push(callback) },
+    '@/lib/prisma': { prisma: { cafe: {
+      async findMany({ where }) {
+        assert.deepEqual(where, { slug: { in: ['kato', 'loretto'] }, businessType: 'CAFE', loyaltyMode: 'STAMPS' });
+        return where.slug.in.map(slug => ({ id: slug, slug }));
+      },
+      async update({ where }) { updated.push(where.id); },
+    } } },
+    '@/lib/wallet/config': { walletUpdatesEnabled: () => true },
+    '@/lib/wallet/google': {
+      googleWalletEnabled: () => true,
+      async updateGoogleWalletClass(cafe) { classes.push(cafe.slug); },
+    },
+    '@/lib/wallet/notification-settings': { getWalletNotificationSettings: async () => ({}) },
+    '@/lib/wallet/updates': {
+      walletRedis: () => ({
+        async set(_key, value, options) { if (options.nx && status) return null; status = value; return 'OK'; },
+        async get() { return status; },
+      }),
+      async refreshBusinessWalletMembers() { return { appleAccepted: 1, googleUpdated: 1 }; },
+    },
+  })('app/api/wallet/release-refresh/route.ts');
+  const request = (value = token) => new Request(`https://example.com/api/wallet/release-refresh?run=${value}`);
+
+  try {
+    process.env.DEMO_WALLET_RELEASE_AUTH = `${digest}:${Date.now() + 60000}`;
+    process.env.VERCEL_ENV = 'preview';
+    assert.equal((await GET(request())).status, 404);
+    process.env.VERCEL_ENV = 'production';
+    assert.equal((await GET(request('b'.repeat(64)))).status, 404);
+    assert.equal((await GET(request())).status, 202);
+    assert.equal((await (await GET(request())).json()).state, 'running');
+    assert.equal(pending.length, 1);
+    await pending.shift()();
+    assert.deepEqual(updated, ['kato', 'loretto']);
+    assert.deepEqual(classes, ['kato', 'loretto']);
+    assert.equal((await (await GET(request())).json()).state, 'finished');
+    process.env.DEMO_WALLET_RELEASE_AUTH = `${digest}:${Date.now() - 1000}`;
+    assert.equal((await GET(request())).status, 404);
+  } finally {
+    for (const [name, value] of Object.entries(vars)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});

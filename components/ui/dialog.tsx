@@ -46,17 +46,19 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  overlayClassName,
   style,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
+  overlayClassName?: string
 }) {
   const dashboard = useOptionalCafeTheme()
   const { lang, dir, t } = useBeLoyalLanguage()
   const theme = dashboard?.theme
   return (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         lang={dashboard ? lang : undefined}
