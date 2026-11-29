@@ -12,7 +12,7 @@ function load(path, resolve = require) {
   return exports;
 }
 
-const themes = load("lib/cafe-theme.ts");
+const themes = load("lib/cafe-theme.ts", id => id === "./pharmacy/branding" ? load("lib/pharmacy/branding.ts") : require(id));
 const validation = load("app/api/cafe/settings/validation.ts", (id) =>
   id === "@/lib/cafe-theme" ? themes : require(id),
 );

@@ -1,6 +1,6 @@
 "use client";
 
-import { Coffee, Layers, Scissors, Store, Utensils } from "lucide-react";
+import { Coffee, Layers, Pill, Scissors, Store, Utensils } from "lucide-react";
 
 import type { BusinessType } from "./studio-types";
 
@@ -29,6 +29,7 @@ const options = [
     description: "Ivory and walnut branding",
     icon: Layers,
   },
+  { value: "PHARMACY" as const, label: "Pharmacy", description: "Stamp loyalty and monthly medication tracking", icon: Pill },
   { value: "RESTAURANT" as const, label: "Restaurant", description: "Food categories and restaurant branding", icon: Utensils },
   {
     value: "OTHER" as const,

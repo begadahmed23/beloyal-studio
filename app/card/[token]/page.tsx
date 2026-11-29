@@ -1146,7 +1146,7 @@ const isBarbershop =
 const isBrickBarber =
   isBarbershop && customer.cafe.theme === "COFFEE_CLASSIC" &&
   (!customer.cafe.backgroundColor || customer.cafe.backgroundColor.toUpperCase() === "#1B1815");
-const isRetail = customer.cafe.businessType === "VAPE" || customer.cafe.businessType === "OTHER";
+const isRetail = ["VAPE", "OTHER", "PHARMACY"].includes(customer.cafe.businessType);
 const isCafe = customer.cafe.businessType === "CAFE";
 
 const normalizedCafeName = customer.cafe.name

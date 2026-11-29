@@ -77,6 +77,7 @@ type CafeThemeContextValue = {
   themeName: DashboardThemeName;
   userRole: "CAFE_ADMIN" | "CASHIER";
   accountEmail: string;
+  pharmacyEnabled: boolean;
   savedThemeName: DashboardThemeName;
   theme: CafeThemeConfig;
   cafe: CafeSettings;
@@ -183,6 +184,7 @@ type Props = {
   cafe: CafeSettings;
   userRole: "CAFE_ADMIN" | "CASHIER";
   accountEmail: string;
+  pharmacyEnabled?: boolean;
   children: ReactNode;
 };
 
@@ -191,6 +193,7 @@ export default function CafeThemeProvider({
   cafe,
   userRole,
   accountEmail,
+  pharmacyEnabled = false,
   children,
 }: Props) {
   const router = useRouter();
@@ -323,6 +326,7 @@ export default function CafeThemeProvider({
       themeName: previewThemeName ?? savedThemeName,
       userRole,
       accountEmail,
+      pharmacyEnabled,
       savedThemeName,
       theme,
       cafe: currentCafe,
@@ -334,6 +338,7 @@ export default function CafeThemeProvider({
       previewThemeName,
       userRole,
       accountEmail,
+      pharmacyEnabled,
       savedThemeName,
       theme,
       currentCafe,

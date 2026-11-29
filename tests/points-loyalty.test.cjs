@@ -9,7 +9,8 @@ function load(filename) {
   const source = ts.transpileModule(readFileSync(filename, "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  new Function("exports", "require", source)(exports, require);
+  new Function("exports", "require", source)(exports, id =>
+    id === "./pharmacy/branding" ? load("lib/pharmacy/branding.ts") : require(id));
   return exports;
 }
 

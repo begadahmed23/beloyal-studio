@@ -1,3 +1,4 @@
+import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
 import { ReactNode } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -49,6 +50,7 @@ export default async function DashboardLayout({
       themeName={theme}
       userRole={authData.isCashier ? "CASHIER" : "CAFE_ADMIN"}
       accountEmail={authData.user.email}
+      pharmacyEnabled={cafe.businessType === "PHARMACY" && pharmacyProcessingEnabled(cafe.slug)}
       cafe={{
         id: cafe.id,
         name: cafe.name,

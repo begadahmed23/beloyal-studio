@@ -20,6 +20,7 @@ import { useCafeTheme } from "@/components/theme/CafeThemeProvider";
 import PointsScanCheckout, { type PointsScanResult } from "@/components/dashboard/PointsScanCheckout";
 import { parseLoyaltyScan } from "@/lib/business/loyalty-scan";
 import { fireyNashBrand } from "@/lib/business/points";
+import type { PharmacyVisitInput } from "@/lib/pharmacy/input";
 import PurchaseConfirmation from "@/components/dashboard/PurchaseConfirmation";
 import { isSpendingTrackingEnabled } from "@/lib/business/spending-tracking";
 
@@ -102,7 +103,7 @@ function playSuccessSound() {
 
 export default function PhoneScannerPage() {
   const { t, arabic } = useBeLoyalLanguage();
-  const { cafe, theme } = useCafeTheme();
+  const { cafe, theme, pharmacyEnabled } = useCafeTheme();
   const pointsMode = cafe.loyaltyMode === "POINTS";
   const units = cafe.slug === fireyNashBrand.slug ? (arabic ? "لهب" : "flames") : (arabic ? "نقطة" : "points");
   const isBarbershop = cafe.businessType === "BARBERSHOP";
@@ -133,7 +134,7 @@ export default function PhoneScannerPage() {
   const [error, setError] = useState("");
 
   const processScan = useCallback(
-    async (decodedText: string, confirmed = false, amount: number | null = null) => {
+    async (decodedText: string, confirmed = false, amount: number | null = null, pharmacyVisit?: PharmacyVisitInput) => {
       const cleanedValue = decodedText.trim();
       const now = Date.now();
 
@@ -157,7 +158,7 @@ export default function PhoneScannerPage() {
         return;
       }
 
-      if ((pointsMode || spendingEnabled) && !confirmed) {
+      if ((pointsMode || spendingEnabled || pharmacyEnabled) && !confirmed) {
         processingRef.current = true;
         setPendingToken(cleanedValue);
         setStatus("confirm");
@@ -183,6 +184,7 @@ export default function PhoneScannerPage() {
             body: JSON.stringify({
               token: cleanedValue,
               ...(spendingEnabled ? { purchaseAmount: amount } : {}),
+            ...(pharmacyVisit ? { pharmacyVisit } : {}),
             }),
           }
         );
@@ -264,7 +266,7 @@ export default function PhoneScannerPage() {
         );
       }
     },
-    [isBarbershop, pointsMode, spendingEnabled]
+    [isBarbershop, pointsMode, spendingEnabled, pharmacyEnabled]
   );
 
   useEffect(() => {
@@ -438,7 +440,7 @@ export default function PhoneScannerPage() {
             playSuccessSound();
             resetTimeoutRef.current = setTimeout(resumeCheckout, RESULT_DISPLAY_TIME);
           }} />
-        : <PurchaseConfirmation onConfirm={amount => { processingRef.current = false; void processScan(pendingToken, true, amount); }} onCancel={resumeCheckout} />)}
+        : <PurchaseConfirmation pharmacyMember={{ token: pendingToken }} onConfirm={(amount, visit) => { processingRef.current = false; void processScan(pendingToken, true, amount, visit); }} onCancel={resumeCheckout} />)}
       <Link
         href="/dashboard/scanner"
         prefetch={false}

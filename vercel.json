@@ -1,0 +1,10 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "codex/pharmacy-business-type": false
+    }
+  },
+  "crons": [
+    { "path": "/api/pharmacy/jobs", "schedule": "* * * * *" }
+  ]
+}

@@ -41,11 +41,15 @@ export async function getCashierLocation(
   requestedLocation: string,
   requireSelection = true,
 ) {
+  const business = await db.cafe.findUniqueOrThrow({
+    where: { id: cafeId }, select: { pharmacyCashiersPerBranch: true },
+  });
+  const perBranch = business.pharmacyCashiersPerBranch ?? CASHIERS_PER_STORE;
   const cashiers = await db.user.findMany({
     where: { ...businessCashiers(cafeId), isEnabled: true },
     select: { cashierLocationId: true },
   });
-  if (cashiers.length >= limit * CASHIERS_PER_STORE) {
+  if (cashiers.length >= limit * perBranch) {
     throw new StoreCapacityError("This business has reached its cashier account limit.");
   }
   const locations = await db.cafeLocation.findMany({
@@ -55,14 +59,14 @@ export async function getCashierLocation(
   if (requestedLocation && !locations.some(location => location.id === requestedLocation)) {
     throw new StoreCapacityError("Choose a branch from this business.", 400);
   }
-  const available = locations.filter(location => cashiers.filter(cashier => cashier.cashierLocationId === location.id).length < CASHIERS_PER_STORE);
+  const available = locations.filter(location => cashiers.filter(cashier => cashier.cashierLocationId === location.id).length < perBranch);
   if (requestedLocation) {
     if (!available.some(location => location.id === requestedLocation)) {
-      throw new StoreCapacityError("This store has reached its limit of 5 active cashier accounts.");
+      throw new StoreCapacityError(`This store has reached its limit of ${perBranch} active cashier accounts.`);
     }
     return requestedLocation;
   }
-  if (!locations.length && cashiers.length < CASHIERS_PER_STORE) return null;
+  if (!locations.length && cashiers.length < perBranch) return null;
   if (!requireSelection && available.length === 1) return available[0].id;
   if (!available.length) throw new StoreCapacityError("Add a store with an available cashier slot first.");
   throw new StoreCapacityError("Choose a branch for this cashier.", 400);

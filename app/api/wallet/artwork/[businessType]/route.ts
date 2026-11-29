@@ -1,3 +1,4 @@
+import { renderPharmacyWalletIcon, renderPharmacyWalletStrip } from "@/lib/wallet/pharmacy-artwork";
 import sharp from "sharp";
 import { demoCafeCards } from "@/lib/business/demo-cafe-cards";
 import { renderDemoCafeIcon, renderDemoCafeStrip, renderLorettoWordmark } from "@/lib/wallet/demo-cafe-artwork";
@@ -19,6 +20,14 @@ const imageResponse = (png: Buffer) => new Response(new Uint8Array(png), {
 export async function GET(request: Request, { params }: { params: Promise<{ businessType: string }> }) {
   const { businessType } = await params;
   const colors = new URL(request.url).searchParams;
+  if (businessType === "pharmacy") {
+    if (colors.get("asset") === "icon") return imageResponse(await renderPharmacyWalletIcon(660));
+    const target = Number(colors.get("target"));
+    const stamps = Number(colors.get("stamps"));
+    if (!colors.has("stamps") || !Number.isInteger(stamps) || !Number.isInteger(target) ||
+      target < 1 || target > 29 || stamps < 0 || stamps > target) return new Response(null, { status: 400 });
+    return imageResponse(await renderPharmacyWalletStrip(stamps, target, "google"));
+  }
   if (businessType === "gourmeal") {
     const asset = colors.get("asset");
     if (asset === "icon") return imageResponse(await renderGourmealIcon(660));

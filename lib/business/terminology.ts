@@ -46,6 +46,10 @@ const terminologyByBusinessType = {
     businessSingular: "restaurant", businessPlural: "restaurants", staffSingular: "cashier", staffPlural: "cashiers",
     loyaltyUnitSingular: "stamp", loyaltyUnitPlural: "stamps", qualifyingAction: "eligible order", defaultRewardName: "Restaurant Reward",
   },
+  PHARMACY: {
+    businessSingular: "pharmacy", businessPlural: "pharmacies", staffSingular: "cashier", staffPlural: "cashiers",
+    loyaltyUnitSingular: "stamp", loyaltyUnitPlural: "stamps", qualifyingAction: "eligible purchase", defaultRewardName: "Pharmacy Reward",
+  },
   OTHER: {
     businessSingular: "business",
     businessPlural: "businesses",
@@ -83,4 +87,5 @@ export const businessTypeLabels: Record<BusinessType, string> = {
   VAPE: "Vape shop",
   OTHER: "Other business",
   RESTAURANT: "Restaurant",
+  PHARMACY: "Pharmacy",
 };

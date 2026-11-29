@@ -1,0 +1,139 @@
+import { after } from "next/server";
+import { prisma } from "@/lib/prisma";
+import type { PharmacyWalletJob } from "@prisma/client";
+import { notifyWalletMember } from "@/lib/wallet/updates";
+import { sendGooglePharmacyUpdate } from "@/lib/wallet/google";
+import { walletUpdatesEnabled } from "@/lib/wallet/config";
+import { findPrivatePharmacyPass, pharmacyAccountActive } from "./apple";
+import { pharmacyNamedAppleEnabled, pharmacyProcessingEnabled } from "./config";
+import { hasPharmacyConsent, hasPharmacyWalletConsent } from "./consent";
+import { consentFields, pharmacyAudit } from "./medications";
+
+const maxAttempts = 20;
+const retryDelay = (attempt: number) => Math.min(60, 2 ** Math.min(attempt, 6)) * 60_000;
+
+async function deliver(job: PharmacyWalletJob): Promise<"sent" | "cancel" | "retry"> {
+  const scope = { cafeId: job.cafeId, customerId: job.subjectId };
+  const customer = await prisma.customer.findUnique({
+    where: { cafeId_id: { cafeId: scope.cafeId, id: scope.customerId } },
+    select: { ...consentFields, cafe: { select: {
+      name: true, slug: true, businessType: true, isActive: true, subscriptionStatus: true, subscriptionEndsAt: true, trialEndsAt: true,
+    } } },
+  });
+  if (!customer || !customer.pharmacyIdentityVerifiedAt || !hasPharmacyConsent(customer) || !pharmacyAccountActive(customer.cafe)) return "cancel";
+
+  if (job.kind !== "STAFF_APPLE" && !hasPharmacyWalletConsent(customer)) return "cancel";
+  const unresolved = await prisma.pharmacyMissingMedication.findMany({
+    where: { ...scope, id: { in: job.missingIds }, resolvedAt: null },
+    select: { id: true },
+  });
+  if (!unresolved.length) return "cancel";
+  if (job.kind === "CUSTOMER_GOOGLE") {
+    if (process.env.PHARMACY_GOOGLE_GENERIC_NOTICES !== "true") return "cancel";
+    const result = await sendGooglePharmacyUpdate(job.subjectId, job.id, customer.cafe.name);
+    return result === "sent" ? "sent" : result === "disabled" ? "cancel" : "retry";
+  }
+  if (!walletUpdatesEnabled()) return "retry";
+  if (job.kind === "CUSTOMER_APPLE") {
+    if (!pharmacyNamedAppleEnabled(customer.cafe.slug)) return "cancel";
+    const pass = await prisma.pharmacyCustomerPass.findUnique({ where: { cafeId_customerId: scope } });
+    if (!pass || pass.claimHash) return "retry";
+    const known = [...new Set([...pass.noticeIds, ...unresolved.map(row => row.id)])];
+    const notices = await prisma.pharmacyMissingMedication.findMany({
+      where: { ...scope, id: { in: known }, resolvedAt: null }, select: { id: true },
+    });
+    if (!notices.length) return "cancel";
+    const noticeIds = notices.map(row => row.id).sort();
+    if (noticeIds.join(",") !== [...pass.noticeIds].sort().join(",")) {
+      const updated = await prisma.pharmacyCustomerPass.updateMany({
+        where: { serial: pass.serial, updatedAt: pass.updatedAt, claimHash: null }, data: { noticeIds },
+      });
+      if (!updated.count) return "retry";
+    }
+    const result = await notifyWalletMember(pass.serial, false, customer.cafe.slug);
+    return result?.accepted ? "sent" : "retry";
+  }
+
+  if (job.kind !== "STAFF_APPLE") return "cancel";
+  const staff = await prisma.pharmacyStaffPass.findUnique({ where: { cafeId: job.cafeId }, select: { serial: true } });
+  if (!staff) return "retry";
+  const pass = await findPrivatePharmacyPass(staff.serial);
+  if (!pass || pass.kind !== "staff") return "retry";
+  // Wait for the previous notice's push attempt to finish before changing the pass.
+  if (pass.pass.noticeId && pass.pass.noticeId !== job.id) {
+    const previous = await prisma.pharmacyWalletJob.findUnique({ where: { id: pass.pass.noticeId },
+      select: { nextRunAt: true, completedAt: true, cancelledAt: true, attempts: true } });
+    if (previous && !previous.completedAt && !previous.cancelledAt && previous.attempts < maxAttempts &&
+      previous.nextRunAt <= new Date(Date.now() + 120_000)) return "retry";
+  }
+  if (pass.pass.noticeId !== job.id) {
+    const changed = await prisma.pharmacyStaffPass.updateMany({
+      where: { serial: staff.serial, updatedAt: pass.pass.updatedAt }, data: { noticeId: job.id },
+    });
+    if (!changed.count) return "retry";
+  }
+  const result = await notifyWalletMember(staff.serial, false, customer.cafe.slug);
+  return result?.accepted ? "sent" : "retry";
+}
+
+async function runJob(job: PharmacyWalletJob) {
+  const now = new Date();
+  // Atomic claim. On process failure the next scheduled run can retry after the lease.
+  const claim = await prisma.pharmacyWalletJob.updateMany({
+    where: { id: job.id, attempts: job.attempts, completedAt: null, cancelledAt: null, nextRunAt: { lte: now } },
+    data: { attempts: { increment: 1 }, nextRunAt: new Date(now.getTime() + retryDelay(job.attempts + 1)) },
+  });
+  if (!claim.count) return;
+  try {
+    const status = await deliver(job);
+    if (status === "retry") return;
+    await prisma.$transaction(async tx => {
+      if (status === "sent" && job.kind === "STAFF_APPLE") await tx.pharmacyMissingMedication.updateMany({
+        where: { cafeId: job.cafeId, customerId: job.subjectId, id: { in: job.missingIds }, resolvedAt: null },
+        data: { remindedAt: new Date() },
+      });
+      const update = await tx.pharmacyWalletJob.updateMany({
+        where: { id: job.id, attempts: job.attempts + 1, completedAt: null, cancelledAt: null },
+        data: status === "sent" ? { completedAt: new Date() } : { cancelledAt: new Date() },
+      });
+      if (!update.count || status !== "sent") return;
+      await pharmacyAudit(tx, job.cafeId, "wallet-worker", `${job.kind}_ACCEPTED`, job.subjectId);
+    });
+  } catch {
+    console.error("Pharmacy Wallet delivery will retry.");
+  }
+}
+
+export async function runPharmacyWalletJobs(scope?: { cafeId: string; subjectId: string }) {
+  const slugs = (process.env.PHARMACY_APPROVED_SLUGS ?? "").split(",").map(value => value.trim()).filter(pharmacyProcessingEnabled);
+  if (!slugs.length) return 0;
+  const approved = await prisma.cafe.findMany({
+    where: { id: scope?.cafeId, businessType: "PHARMACY", slug: { in: slugs } }, select: { id: true },
+  });
+  const jobs = await prisma.pharmacyWalletJob.findMany({
+    where: { cafeId: { in: approved.map(cafe => cafe.id) }, subjectId: scope?.subjectId,
+      cancelledAt: null, completedAt: null, attempts: { lt: maxAttempts }, nextRunAt: { lte: new Date() } },
+    orderBy: { nextRunAt: "asc" }, take: scope ? 4 : 15,
+  });
+  await Promise.all(jobs.map(runJob));
+  return jobs.length;
+}
+
+export function schedulePharmacyWalletJobs(cafeId: string, subjectId: string) {
+  after(async () => {
+    try { await runPharmacyWalletJobs({ cafeId, subjectId }); }
+    catch { console.error("Immediate pharmacy Wallet delivery failed. Scheduled worker will retry."); }
+  });
+}
+
+export function refreshPharmacyPrivatePass(cafeId: string, customerId: string, slug: string) {
+  if (!pharmacyNamedAppleEnabled(slug) || !walletUpdatesEnabled()) return;
+  after(async () => {
+    try {
+      const pass = await prisma.pharmacyCustomerPass.findUnique({
+        where: { cafeId_customerId: { cafeId, customerId } }, select: { serial: true },
+      });
+      if (pass) await notifyWalletMember(pass.serial, false, slug);
+    } catch { console.error("Pharmacy Wallet refresh failed."); }
+  });
+}

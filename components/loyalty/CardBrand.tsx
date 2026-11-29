@@ -1,4 +1,5 @@
 import type { BusinessType, LoyaltyMode } from "@prisma/client";
+import { Pill } from "lucide-react";
 import { Check, Coffee, Layers, Scissors, Store } from "lucide-react";
 import Image from "next/image";
 
@@ -14,7 +15,7 @@ import { GOURMEAL, gourmealStripPath, isGourmeal } from "@/lib/business/gourmeal
 export const cardFrame = "w-full overflow-hidden rounded-[26px] border shadow-[0_22px_56px_rgba(40,27,21,.16)]";
 
 type Brand = { name: string; slug: string; businessType: BusinessType; loyaltyMode?: LoyaltyMode };
-const stampIcons = { CAFE: Coffee, BARBERSHOP: Scissors, VAPE: Layers, OTHER: Store, RESTAURANT: Store };
+const stampIcons = { CAFE: Coffee, BARBERSHOP: Scissors, VAPE: Layers, OTHER: Store, RESTAURANT: Store, PHARMACY: Pill };
 
 export function CardBrandHeader({ business, progress, balance, logoUrl, onLogoError, inheritColors = false }: {
   business: Brand;
@@ -135,6 +136,17 @@ export function CardStampStrip({ business, target, stamps, accent, ink, backgrou
       src={`${MB_VAPE_ARTWORK_PATH}?asset=strip&stamps=${Math.min(stamps, count)}&target=${count}`}
       alt="" width={1125} height={432} unoptimized loading="eager"
       className="block aspect-[375/144] h-auto w-full" style={{ backgroundColor: MB_VAPE_WALNUT }} />;
+  }
+
+  if (business.businessType === "PHARMACY") {
+    return <div className="flex flex-wrap justify-center gap-2 px-4 py-5" aria-hidden="true"
+      style={{ background: "#651E35", color: "#F5D59B" }}>
+      {Array.from({ length: target }, (_, index) => <span key={index}
+        className={`grid h-7 w-12 place-items-center rounded-full border ${index === newStampIndex ? "motion-safe:animate-pulse" : ""}`}
+        style={index < stamps ? { background: "#F5D59B", color: "#651E35" } : { opacity: .65 }}>
+        <Pill size={15} />
+      </span>)}
+    </div>;
   }
 
   const Icon = stampIcons[business.businessType] ?? Store;

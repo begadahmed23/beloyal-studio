@@ -68,6 +68,7 @@ export default function DashboardFrame({ children, items, name, subtitle, mark }
                   <Link
                     key={href}
                     href={href}
+                    prefetch={href === "/dashboard/missing-medications" ? false : undefined}
                     aria-label={t(label)}
                     aria-current={active ? "page" : undefined}
                     title={collapsed ? t(label) : undefined}

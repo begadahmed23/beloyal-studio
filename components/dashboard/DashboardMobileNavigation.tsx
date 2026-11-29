@@ -35,7 +35,7 @@ export default function DashboardMobileNavigation({ items }: { items: readonly D
             <Link
               key={href}
               href={href}
-              prefetch
+              prefetch={href !== "/dashboard/missing-medications"}
               aria-label={t(label)}
               aria-current={active ? "page" : undefined}
               data-selection={active ? "active" : undefined}

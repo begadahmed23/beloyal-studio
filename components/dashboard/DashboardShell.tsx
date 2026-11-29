@@ -1,5 +1,6 @@
 "use client";
 
+import { Pill, ClipboardList } from "lucide-react";
 import type { ReactNode } from "react";
 
 import MbVapeLogo from "@/components/brand/MbVapeLogo";
@@ -15,14 +16,15 @@ import { cafeNavigation } from "./cafe-navigation";
 
 export default function DashboardShell({ children }: { children: ReactNode }) {
   const { lang } = useBeLoyalLanguage();
-  const { theme, cafe, userRole } = useCafeTheme();
+  const { theme, cafe, userRole, pharmacyEnabled } = useCafeTheme();
   const normalizedName = cafe.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const slug = cafe.slug.toLowerCase();
   const isKato = cafe.businessType === "CAFE" && (slug.includes("kato") || normalizedName.includes("kato"));
   const isKeka = cafe.businessType === "CAFE" && (slug.includes("keka") || normalizedName.includes("keka"));
   const name = isKato ? "KATŌ" : isKeka ? "Keka" : cafe.name;
   const subtitle = isKato ? "Specialty Coffee" : isKeka ? "Little Rituals, Big Comfort" : cafe.restaurantCategory ? restaurantCategories[cafe.restaurantCategory][lang === "ar" ? "ar" : "en"] : "Loyalty Dashboard";
-  const items = cafeNavigation
+  const medicationNav = { label: "Missing Medications", mobileLabel: "Missing", href: "/dashboard/missing-medications", icon: ClipboardList };
+  const items = [...cafeNavigation, ...(pharmacyEnabled ? [medicationNav] : [])]
     .filter(item => userRole !== "CASHIER" || !("adminOnly" in item))
     .map(item => cafe.loyaltyMode === "POINTS" && item.href === "/dashboard/campaigns"
       ? { ...item, mobileLabel: "Messages" }
@@ -50,7 +52,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   } else {
     mark = (
       <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl text-base font-semibold" style={{ backgroundColor: theme.accentSoft, color: theme.accent }}>
-        {name.charAt(0).toUpperCase()}
+        {cafe.businessType === "PHARMACY" ? <Pill size={20} /> : name.charAt(0).toUpperCase()}
       </span>
     );
   }
