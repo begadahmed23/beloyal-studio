@@ -24,9 +24,8 @@ export async function POST(request: NextRequest) {
     const wallet = canIssuePass ? await prisma.pharmacyCustomerPass.findUnique({
       where: { cafeId_customerId: scope }, select: { claimHash: true },
     }) : null;
-    return pharmacyResponse({ profile, canIssuePass,
+    return pharmacyResponse({ profile, canIssuePass: canIssuePass && wallet?.claimHash !== null,
       canRecordConsent: admin && (!profile || !profile.identityVerified || !member?.pharmacyWalletConsentAt),
-      passStatus: wallet ? (wallet.claimHash ? "awaiting_install" : "claimed") : "not_issued",
     });
   } catch (error) { return pharmacyRouteError(error); }
 }

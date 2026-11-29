@@ -661,6 +661,9 @@ test("only the verified pharmacy Apple pass carries medication names and the sta
   assert.equal(verifiedPass.serialNumber, serial);
   assert.notEqual(verifiedPass.authenticationToken, JSON.parse(ordinary["pass.json"]).authenticationToken);
   assert.equal(verifiedPass.sharingProhibited, true);
+  const front = verifiedPass.storeCard.secondaryFields.find(field => field.key === "pharmacy-monthly-medications-front");
+  assert.equal(front.value, `${medicationName} · Test Capsule 2`);
+  assert.equal(Object.hasOwn(front, "changeMessage"), false);
   const notification = verifiedPass.storeCard.backFields.find(field => field.key === "pharmacy-availability");
   assert.equal(notification.changeMessage, "%@");
   assert.match(notification.value, /دواء اختبار XR 5mg/);

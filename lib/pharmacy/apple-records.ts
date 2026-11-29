@@ -6,6 +6,7 @@ import { consentFields } from "./medications";
 
 import { customerPrefix } from "./wallet-enrollment";
 export { customerPrefix } from "./wallet-enrollment";
+const PHARMACY_CUSTOMER_DESIGN_VERSION = Date.UTC(2026, 10, 29, 22, 44);
 export const staffPrefix = "pharmacy-staff-";
 export const isPharmacyAppleSerial = (id: string) => id.startsWith(customerPrefix) || id.startsWith(staffPrefix);
 
@@ -38,7 +39,7 @@ export async function findPrivatePharmacyPass(serial: string, type?: string, db:
     });
     if (!pass || (!allowUnclaimed && pass.claimHash) || !pass.customer.publicToken || !pharmacyAccountActive(pass.customer.cafe) || !pharmacyNamedAppleEnabled(pass.customer.cafe.slug) ||
       (type && !walletPassTypeForBusiness(type, pass.customer.cafe.slug))) return null;
-    return { kind: "customer" as const, serial, pass, version: Math.max(pass.updatedAt.getTime(),
+    return { kind: "customer" as const, serial, pass, version: Math.max(PHARMACY_CUSTOMER_DESIGN_VERSION, pass.updatedAt.getTime(),
       pass.customer.updatedAt.getTime(), pass.customer.cafe.updatedAt.getTime()) };
   }
   if (!serial.startsWith(staffPrefix)) return null;

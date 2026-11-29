@@ -71,6 +71,25 @@ async function uploadedLogo(url: string | null | undefined) {
   }
 }
 
+function monthlyMedicationPreview(names: string[]) {
+  // Wallet has a single line for a store card's secondary field.
+  const limit = 38;
+  const characters = (value: string) => Array.from(value);
+  const namesToShow: string[] = [];
+  for (const name of names) {
+    const next = [...namesToShow, name].join(" · ");
+    const remaining = names.length - namesToShow.length - 1;
+    if (characters(remaining ? `${next} +${remaining}` : next).length > limit) break;
+    namesToShow.push(name);
+  }
+  if (!namesToShow.length) {
+    const suffix = names.length > 1 ? `… +${names.length - 1}` : "…";
+    return characters(names[0]).slice(0, limit - suffix.length).join("") + suffix;
+  }
+  const remaining = names.length - namesToShow.length;
+  return namesToShow.join(" · ") + (remaining ? ` +${remaining}` : "");
+}
+
 export async function createAppleWalletPass(
   member: WalletMember,
   message?: WalletMessage | null,
@@ -191,8 +210,19 @@ export async function createAppleWalletPass(
     ? walletProgressChangeMessage(ready, rewardName, notificationSettings, !ready && stamps === 0)
     : "Your loyalty progress is now %@.";
   pass.headerFields.push({ key: "balance", label: points ? (firey ? "FLAMES" : "POINTS") : ready ? "REWARD READY" : barber ? "VISITS" : "STAMPS", value: points ? pointsValue : `${(gourmeal || demoBrand) && ready ? target : stamps}/${target}`, ...(walid || privatePharmacy ? {} : { changeMessage: balanceChangeMessage }) });
-  pass.secondaryFields.push({ key: "member", label: "MEMBER", value: member.name });
-  if (!firey) pass.auxiliaryFields.push(points
+  const monthlyMedications = privatePharmacy?.monthlyMedications;
+  const medicationOnFront = pharmacy && monthlyMedications?.length && !replacedAt;
+  if (medicationOnFront) {
+    pass.secondaryFields.push({
+      key: "pharmacy-monthly-medications-front", label: "MONTHLY MEDICATIONS",
+      value: monthlyMedicationPreview(monthlyMedications),
+    });
+    pass.backFields.push({ key: "member", label: "MEMBER", value: member.name },
+      { key: "reward", label: "YOUR REWARD", value: rewardName });
+  } else {
+    pass.secondaryFields.push({ key: "member", label: "MEMBER", value: member.name });
+  }
+  if (!firey && !medicationOnFront) pass.auxiliaryFields.push(points
     ? { key: "collect", label: "AT CHECKOUT", value: "Show your membership QR" }
     : { key: "reward", label: "YOUR REWARD", value: rewardName });
   if (replacedAt) {

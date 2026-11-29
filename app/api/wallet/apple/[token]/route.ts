@@ -28,7 +28,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
     if (member.cafe.businessType === "PHARMACY" && member.pharmacyAppleReplacedAt) {
       const cookie = walletEnrollmentCookie(token);
       const claim = request.cookies.get(cookie)?.value;
-      const verified = claim ? await redeemCustomerWalletClaim(claim, token) : null;
+      const verified = claim ? await redeemCustomerWalletClaim(claim, { publicToken: token }) : null;
       if (verified) {
         const response = new NextResponse(new Uint8Array(verified), { headers: { ...headers,
           "Content-Type": "application/vnd.apple.pkpass",

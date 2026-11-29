@@ -1,4 +1,4 @@
-import { createWalletEnrollment, pharmacyWalletEnrollmentEnabled } from "@/lib/pharmacy/wallet-enrollment";
+import { createWalletEnrollment, pharmacyWalletEnrollmentEnabled, walletPairingCodePattern } from "@/lib/pharmacy/wallet-enrollment";
 import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
 import { auditStaffConsent, staffConsentFields, staffConsentInput } from "@/lib/pharmacy/record-consent";
 import { PharmacyError } from "@/lib/pharmacy/medications";
@@ -28,6 +28,7 @@ const createCustomerSchema = z
     instagram: z.string().optional(),
     birthday: z.string(),
     pharmacyConsent: staffConsentInput.optional(),
+    walletPairingCode: z.string().regex(walletPairingCodePattern).optional(),
   })
   .strict();
 
@@ -624,7 +625,9 @@ export async function POST(
     const { cafe, user } = access.authData;
     const enrollWallet = user.role === "CAFE_ADMIN" && pharmacyWalletEnrollmentEnabled(cafe) &&
       request.headers.get("origin") === request.nextUrl.origin;
-    const enrollment = enrollWallet ? createWalletEnrollment() : null;
+    const pairingCode = validationResult.data.walletPairingCode;
+    if (pairingCode && !enrollWallet) return jsonResponse({ message: "Wallet pairing is unavailable." }, 403);
+    const enrollment = enrollWallet ? createWalletEnrollment(pairingCode) : null;
     const consent = validationResult.data.pharmacyConsent;
     let recordedConsent: ReturnType<typeof staffConsentFields> | undefined;
     if (consent) {
@@ -732,7 +735,7 @@ export async function POST(
         return jsonResponse(
           {
             ...customer,
-            ...(enrollment && { appleWalletPath: `/pharmacy/wallet?new=1#${enrollment.secret}` }),
+            ...(enrollment && { appleWalletPaired: Boolean(pairingCode) }),
             lastStampedAt: null,
             stampDates: [],
           },
@@ -745,6 +748,12 @@ export async function POST(
           )
         ) {
           throw error;
+        }
+
+        if (pairingCode && await prisma.pharmacyCustomerPass.findUnique({
+          where: { claimHash: enrollment!.pass.claimHash }, select: { serial: true },
+        })) {
+          return jsonResponse({ message: "That Wallet code is already in use. Ask the customer to get a new code." }, 409);
         }
 
         const fields =

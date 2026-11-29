@@ -168,8 +168,8 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   });
   user = owner;
   const memberRoute = load("app/api/customers/route.ts");
-  const make = (phone, pharmacyConsent) => memberRoute.POST(request("/api/customers", "POST", {
-    name: "Synthetic pharmacy member", phone, birthday: "1995-10-02", pharmacyConsent,
+  const make = (phone, pharmacyConsent, walletPairingCode) => memberRoute.POST(request("/api/customers", "POST", {
+    name: "Synthetic pharmacy member", phone, birthday: "1995-10-02", pharmacyConsent, walletPairingCode,
   }));
   const noConsent = await (await make("01098760001")).json();
   const doctorConsent = { version: PHARMACY_CONSENT_VERSION, processing: true, wallet: true };
@@ -202,14 +202,29 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
     member: { id: optedIn.id }, profile: { revision: optedProfile.revision, medications: [{ name: optedMedication, supplied: false }] },
   }))).status, 200);
   const claimRoute = load("app/api/pharmacy/customer-pass/route.ts");
-  const claim = await claimRoute.POST(request("/api/pharmacy/customer-pass", "POST", { id: optedIn.id }));
-  assert.equal(claim.status, 200);
-  const secret = (await claim.json()).path.split("#")[1];
-  const passRequest = () => new NextRequest("https://example.com/api/pharmacy/customer-pass", {
-    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", origin: "https://example.com" },
-    body: new URLSearchParams({ claim: secret }),
-  });
-  const pkpass = await claimRoute.POST(passRequest());
+  const setupPath = "/api/pharmacy/customer-pass";
+  const startPairing = async () => {
+    const response = await claimRoute.PUT(request(setupPath, "PUT"));
+    assert.equal(response.status, 200);
+    const cookie = response.cookies.get("__Host-beloyal_pharmacy_pairing");
+    assert.equal(cookie.httpOnly, true);
+    assert.equal(cookie.secure, true);
+    assert.equal(cookie.sameSite, "strict");
+    const { code } = await response.json();
+    return { code, cookie: `${cookie.name}=${cookie.value}` };
+  };
+  const install = (cookie) => claimRoute.GET(new NextRequest(`https://example.com${setupPath}`, {
+    headers: cookie ? { cookie } : {},
+  }));
+  const pair = (id, code) => claimRoute.POST(request(setupPath, "POST", { member: { id }, code }));
+  const legacyPairing = await startPairing();
+  const otherBrowser = await startPairing();
+  assert.equal((await install(legacyPairing.cookie)).status, 404);
+  assert.equal((await pair(other.id, legacyPairing.code)).status, 404);
+  assert.equal((await pair(optedIn.id, legacyPairing.code)).status, 200);
+  assert.equal((await install()).status, 404);
+  assert.equal((await install(otherBrowser.cookie)).status, 404);
+  const pkpass = await install(legacyPairing.cookie);
   assert.equal(pkpass.status, 200);
   assert.equal(pkpass.headers.get("content-type"), "application/vnd.apple.pkpass");
   const pathToPass = path.join(signed, "test.pkpass");
@@ -217,9 +232,12 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   writeFileSync(pathToPass, Buffer.from(await pkpass.arrayBuffer()));
   const readPass = () => JSON.parse(execFileSync("unzip", ["-p", pathToPass, "pass.json"], { encoding: "utf8" }));
   const detail = (pass, key) => pass.storeCard.backFields.find(field => field.key === key);
+  const front = pass => pass.storeCard.secondaryFields.find(field => field.key === "pharmacy-monthly-medications-front");
   const installed = readPass();
+  assert.equal(front(installed).value, optedMedication);
   assert.equal(detail(installed, "pharmacy-monthly-medications").value, optedMedication);
-  assert.equal((await claimRoute.POST(passRequest())).status, 404);
+  assert.equal((await install(legacyPairing.cookie)).status, 404);
+  assert.equal((await pair(optedIn.id, otherBrowser.code)).status, 409);
   const walletService = load("app/api/wallet/service/v1/[...path]/route.ts");
   const registration = ["devices", "test-device", "registrations", installed.passTypeIdentifier, installed.serialNumber];
   const passPath = ["passes", installed.passTypeIdentifier, installed.serialNumber];
@@ -252,20 +270,20 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   assert.equal(retired.barcodes, undefined);
   assert.equal(detail(retired, "pharmacy-monthly-medications"), undefined);
 
-  const freshStaff = await make("01098760003");
+  const staffPairing = await startPairing();
+  const freshStaff = await make("01098760003", undefined, staffPairing.code);
   assert.equal(freshStaff.status, 201);
   const staffMember = await freshStaff.json();
-  assert.match(staffMember.appleWalletPath, /^\/pharmacy\/wallet\?new=1#/);
-  const staffClaim = staffMember.appleWalletPath.split("#")[1];
-  const staffInstall = await claimRoute.POST(new NextRequest("https://example.com/api/pharmacy/customer-pass", {
-    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", origin: "https://example.com" },
-    body: new URLSearchParams({ claim: staffClaim }),
-  }));
+  assert.equal(staffMember.appleWalletPaired, true);
+  assert.equal(staffMember.appleWalletPath, undefined);
+  assert.equal((await install(otherBrowser.cookie)).status, 404);
+  const staffInstall = await install(staffPairing.cookie);
   assert.equal(staffInstall.status, 200);
   writeFileSync(pathToPass, Buffer.from(await staffInstall.arrayBuffer()));
   const firstStaffPass = readPass();
   assert.match(firstStaffPass.serialNumber, /^pharmacy-member-/);
   assert.equal(detail(firstStaffPass, "pharmacy-monthly-medications"), undefined);
+  assert.equal(front(firstStaffPass), undefined);
 
   const consentRoute = load("app/api/pharmacy/consent/route.ts");
   assert.equal((await consentRoute.POST(request("/api/pharmacy/consent", "POST", {
@@ -280,6 +298,7 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   assert.equal(staffUpdated.status, 200);
   writeFileSync(pathToPass, Buffer.from(await staffUpdated.arrayBuffer()));
   assert.equal(readPass().serialNumber, firstStaffPass.serialNumber);
+  assert.equal(front(readPass()).value, optedMedication);
   assert.equal(detail(readPass(), "pharmacy-monthly-medications").value, optedMedication);
 
   const joinRoute = load("app/api/join/[slug]/route.ts");

@@ -1,7 +1,7 @@
 import { staffPrefix, findPrivatePharmacyPass } from "./apple-records";
 export { isPharmacyAppleSerial, findPrivatePharmacyPass } from "./apple-records";
 import { randomUUID } from "node:crypto";
-import { createWalletEnrollment, hashWalletClaim } from "./wallet-enrollment";
+import { createWalletEnrollment, hashWalletSignupClaim, hashWalletPairingCode, walletPairingCode } from "./wallet-enrollment";
 import { PKPass } from "passkit-generator";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -12,8 +12,8 @@ import { pharmacyNamedAppleEnabled } from "./config";
 import { hasPharmacyWalletConsent } from "./consent";
 import { consentFields, decryptMedication, pharmacyAudit, PharmacyError } from "./medications";
 
-export async function issueCustomerWalletClaim(scope: { cafeId: string; customerId: string }, actorId: string) {
-  const enrollment = createWalletEnrollment();
+export async function pairCustomerWallet(scope: { cafeId: string; customerId: string }, actorId: string, code: string) {
+  const enrollment = createWalletEnrollment(code);
   await prisma.$transaction(async db => {
     const customer = await db.customer.findUnique({
       where: { cafeId_id: { cafeId: scope.cafeId, id: scope.customerId } },
@@ -24,32 +24,42 @@ export async function issueCustomerWalletClaim(scope: { cafeId: string; customer
       !pharmacyNamedAppleEnabled(customer.cafe.slug) || !walletUpdatesEnabled()) {
       throw new PharmacyError("A verified Wallet pass is unavailable for this customer.", 403);
     }
-    // Issuing a new claim revokes any previously issued copy.
-    const create = { ...scope, ...enrollment.pass };
-    await db.pharmacyCustomerPass.upsert({
-      where: { cafeId_customerId: scope },
-      create, update: enrollment.pass,
+    const existing = await db.pharmacyCustomerPass.findUnique({
+      where: { cafeId_customerId: scope }, select: { claimHash: true },
     });
+    if (existing?.claimHash === null) throw new PharmacyError("This member has already downloaded their verified Wallet card.", 409);
+    try {
+      await db.pharmacyCustomerPass.upsert({
+        where: { cafeId_customerId: scope },
+        create: { ...scope, ...enrollment.pass },
+        update: { claimHash: enrollment.pass.claimHash, claimUntil: enrollment.pass.claimUntil },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new PharmacyError("That Wallet code is already in use. Ask the customer to get a new code.", 409);
+      }
+      throw error;
+    }
     await pharmacyAudit(db, scope.cafeId, actorId, "CUSTOMER_PASS_ISSUED", scope.customerId);
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-  return enrollment.secret;
 }
 
-export async function redeemCustomerWalletClaim(token: string, publicToken?: string) {
+export async function redeemCustomerWalletClaim(token: string, enrollment: { publicToken: string } | "pairing") {
   if (!/^[a-f0-9]{64}$/.test(token) || !walletUpdatesEnabled()) return null;
+  const claimHash = enrollment === "pairing" ? hashWalletPairingCode(walletPairingCode(token)) : hashWalletSignupClaim(token);
   return prisma.$transaction(async db => {
     const claim = await db.pharmacyCustomerPass.findUnique({
-      where: { claimHash: hashWalletClaim(token) }, select: { serial: true, cafeId: true, customerId: true },
+      where: { claimHash }, select: { serial: true, cafeId: true, customerId: true },
     });
     if (!claim) return null;
     const pass = await findPrivatePharmacyPass(claim.serial, undefined, db, true);
     if (!pass || pass.kind !== "customer") return null;
     const { customer } = pass.pass;
-    if (publicToken && customer.publicToken !== publicToken) return null;
+    if (enrollment !== "pairing" && customer.publicToken !== enrollment.publicToken) return null;
     if (!customer.pharmacyAppleReplacedAt &&
       (!customer.pharmacyIdentityVerifiedAt || !hasPharmacyWalletConsent(customer))) return null;
     const result = await db.pharmacyCustomerPass.updateMany({
-      where: { serial: claim.serial, claimHash: hashWalletClaim(token), claimUntil: { gt: new Date() } },
+      where: { serial: claim.serial, claimHash, claimUntil: { gt: new Date() } },
       data: { claimHash: null, claimUntil: null },
     });
     if (!result.count) return null;

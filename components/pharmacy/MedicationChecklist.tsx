@@ -14,7 +14,6 @@ export function useMedicationChecklist(member?: PharmacyMember) {
   const [identityVerified, setIdentityVerified] = useState(false);
   const [canIssuePass, setCanIssuePass] = useState(false);
   const [canRecordConsent, setCanRecordConsent] = useState(false);
-  const [passStatus, setPassStatus] = useState("not_issued");
   const [requestId] = useState(() => crypto.randomUUID());
   const id = member && "id" in member ? member.id : undefined;
   const token = member && "token" in member ? member.token : undefined;
@@ -38,7 +37,6 @@ export function useMedicationChecklist(member?: PharmacyMember) {
         setIdentityVerified(body.profile?.identityVerified === true);
         setCanIssuePass(body.canIssuePass);
         setCanRecordConsent(body.canRecordConsent);
-        setPassStatus(body.passStatus);
       } catch (failure) {
         if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Could not load the medication list.");
       }
@@ -46,22 +44,22 @@ export function useMedicationChecklist(member?: PharmacyMember) {
     return () => controller.abort();
   }, [id, token]);
 
-  return { profile, setProfile, error, canIssuePass, requestId, identityVerified, canRecordConsent, passStatus };
+  return { profile, setProfile, error, canIssuePass, requestId, identityVerified, canRecordConsent };
 }
 
-export default function MedicationChecklist({ profile, setProfile, error, busy, canIssuePass, member, identityVerified, passStatus, editOnly = false }: {
+export default function MedicationChecklist({ profile, setProfile, error, busy, canIssuePass, member, identityVerified, editOnly = false }: {
   profile: Checklist;
   setProfile: (profile: Checklist) => void;
   error: string;
   busy: boolean;
   canIssuePass: boolean;
   identityVerified: boolean;
-  passStatus?: string;
   member: PharmacyMember;
   editOnly?: boolean;
 }) {
   const { arabic } = useBeLoyalLanguage();
-  const [link, setLink] = useState("");
+  const [code, setCode] = useState("");
+  const [paired, setPaired] = useState(false);
   const [issueError, setIssueError] = useState("");
   const [issuing, setIssuing] = useState(false);
   if (error) return <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>;
@@ -72,26 +70,29 @@ export default function MedicationChecklist({ profile, setProfile, error, busy, 
     setIssueError("");
     try {
       const response = await fetch("/api/pharmacy/customer-pass", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(member),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ member, code }),
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.message);
-      setLink(new URL(body.path, location.origin).href);
+      setPaired(true);
     } catch (failure) {
-      setIssueError(failure instanceof Error ? failure.message : "Could not create the Wallet link.");
+      setIssueError(failure instanceof Error ? failure.message : "Could not pair the Wallet card.");
     } finally { setIssuing(false); }
   }
 
-  const walletSetup = canIssuePass ? <div className="space-y-1 border-t border-border pt-2">
-      <button type="button" className="min-h-10 text-sm font-medium text-primary underline" disabled={issuing}
-        onClick={() => void createClaim()}>{passStatus === "claimed" ? (arabic ? "إصدار بطاقة Apple Wallet بديلة" : "Replace verified Apple Wallet pass") :
-          (arabic ? "إنشاء رابط بطاقة Apple Wallet الموثّقة" : "Create verified Apple Wallet link")}</button>
-      <p className="text-xs text-muted-foreground">{arabic ? "بعد إضافة البطاقة الموثّقة، تتوقف البطاقة القديمة عن العمل. تعرض البطاقة الجديدة الأختام والأدوية في تفاصيل البطاقة." :
-        "The customer’s verified Wallet card keeps their stamps. Medications appear in Pass Details once they opt in."}</p>
-      {link && <><p className="text-xs">Verify the customer in person. Share this single-use link only with them. It expires in 10 minutes.</p>
-        <input aria-label="One-time Wallet link" readOnly value={link} onFocus={event => event.target.select()} className="w-full rounded-md border border-input p-2 text-xs" /></>}
-      {issueError && <p role="alert" className="text-xs text-destructive">{issueError}</p>}
-    </div> : null;
+  const walletSetup = canIssuePass ? <div className="space-y-2 border-t border-border pt-2">
+    {paired ? <p role="status" className="text-sm">{arabic ? "يمكن للعميل الآن إضافة البطاقة من هاتفه." : "The member can now add the card from their iPhone."}</p> : <>
+      <p className="text-xs text-muted-foreground">{arabic ? "افتح صفحة المحفظة على آيفون العميل وأدخل الرمز الظاهر على هاتفه." : "Open the Wallet setup page on the member’s iPhone and enter the code shown on their phone."}{" "}
+        <a href="/pharmacy/wallet" target="_blank" rel="noreferrer" className="underline">{arabic ? "صفحة المحفظة" : "Wallet setup page"}</a>
+      </p>
+      <input aria-label={arabic ? "رمز المحفظة" : "Apple Wallet code"} value={code} autoComplete="off" dir="ltr" spellCheck={false}
+        onChange={event => setCode(event.target.value.toLowerCase().replace(/[^a-f0-9]/g, "").slice(0, 16))}
+        className="w-full rounded-md border border-input p-2 text-base" />
+      <button type="button" className="min-h-10 text-sm font-medium text-primary underline" disabled={issuing || code.length !== 16}
+        onClick={() => void createClaim()}>{arabic ? "ربط بطاقة Apple Wallet" : "Pair Apple Wallet card"}</button>
+    </>}
+    {issueError && <p role="alert" className="text-xs text-destructive">{issueError}</p>}
+  </div> : null;
   if (profile === null) return walletSetup;
 
   return <fieldset disabled={busy} className="mb-5 space-y-3 rounded-xl border border-border p-3">

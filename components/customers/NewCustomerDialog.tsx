@@ -30,7 +30,8 @@ export default function NewCustomerDialog() {
   const isBarbershop = cafe.businessType === "BARBERSHOP";
   const personLabel = isBarbershop ? "client" : "member";
 
-  const [appleWalletLink, setAppleWalletLink] = useState("");
+  const [walletCode, setWalletCode] = useState("");
+  const [walletPaired, setWalletPaired] = useState(false);
   const [consent, setConsent] = useState(noStaffConsent);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -42,7 +43,8 @@ export default function NewCustomerDialog() {
   const requestInFlight = useRef(false);
 
   function resetForm() {
-    setAppleWalletLink("");
+    setWalletCode("");
+    setWalletPaired(false);
     setName("");
     setPhone("");
     setInstagram("");
@@ -107,6 +109,7 @@ export default function NewCustomerDialog() {
             ? { instagram: cleanInstagram }
             : {}),
           birthday,
+          ...(walletCode && { walletPairingCode: walletCode }),
           ...(pharmacyEnabled && userRole === "CAFE_ADMIN" && consent.processing && {
             pharmacyConsent: { version: PHARMACY_CONSENT_VERSION, processing: true, wallet: consent.wallet },
           }),
@@ -115,7 +118,7 @@ export default function NewCustomerDialog() {
 
       const responseText = await response.text();
 
-      let data: { message?: string; appleWalletPath?: string } = {};
+      let data: { message?: string; appleWalletPaired?: boolean } = {};
 
       if (responseText) {
         try {
@@ -134,7 +137,7 @@ export default function NewCustomerDialog() {
       }
 
       resetForm();
-      if (data.appleWalletPath) setAppleWalletLink(new URL(data.appleWalletPath, location.origin).href);
+      if (data.appleWalletPaired) setWalletPaired(true);
       else setOpen(false);
 
       window.dispatchEvent(
@@ -262,10 +265,9 @@ export default function NewCustomerDialog() {
             </DialogHeader>
           </div>
 
-          {appleWalletLink ? <div className="space-y-3 px-4 py-5 sm:px-6">
+          {walletPaired ? <div className="space-y-3 px-4 py-5 sm:px-6">
             <p className="font-semibold">Member created</p>
-            <p className="text-sm text-muted-foreground">Share this Apple Wallet link privately with the customer. It works once and expires in 10 minutes.</p>
-            <Input readOnly aria-label="Customer Apple Wallet link" value={appleWalletLink} onFocus={event => event.target.select()} />
+            <p className="text-sm text-muted-foreground">The member can now tap Add to Apple Wallet on their iPhone.</p>
             <button type="button" className="min-h-11 rounded-xl bg-primary px-4 text-primary-foreground" onClick={() => {
               resetForm();
               setOpen(false);
@@ -445,7 +447,16 @@ export default function NewCustomerDialog() {
               />
             </div>
 
-            {pharmacyEnabled && userRole === "CAFE_ADMIN" && <StaffConsentFields value={consent} onChange={setConsent} disabled={loading} />}
+            {pharmacyEnabled && userRole === "CAFE_ADMIN" && <>
+              <StaffConsentFields value={consent} onChange={setConsent} disabled={loading} />
+              <div className="space-y-2">
+                <label htmlFor="new-member-wallet-code" className="block text-sm font-medium">Apple Wallet code (optional)</label>
+                <p className="text-xs text-muted-foreground">On the member’s iPhone, open <a href="/pharmacy/wallet" target="_blank" rel="noreferrer" className="underline">the Wallet setup page</a>. Enter the code shown on their phone.</p>
+                <Input id="new-member-wallet-code" value={walletCode} disabled={loading} dir="ltr"
+                  autoComplete="off" spellCheck={false} style={inputStyle}
+                  onChange={event => setWalletCode(event.target.value.toLowerCase().replace(/[^a-f0-9]/g, "").slice(0, 16))} />
+              </div>
+            </>}
           </div>
 
           <div
