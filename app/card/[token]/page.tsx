@@ -45,6 +45,7 @@ import {
   useParams,
   useSearchParams,
 } from "next/navigation";
+import { demoCafeCards, getDemoCafeCard } from "@/lib/business/demo-cafe-cards";
 import { getLoyaltyProgressTarget } from "@/lib/business/loyalty-target";
 import { getMbVapeBrandColors, isMbVape, MB_VAPE_IVORY, MB_VAPE_LOGO_URL, MB_VAPE_WALNUT } from "@/lib/business/mb-vape";
 import { GOURMEAL, isGourmeal } from "@/lib/business/gourmeal";
@@ -1188,6 +1189,7 @@ const visibleStamps = rewardReady
     );
 
   const gourmeal = isGourmeal(customer.cafe);
+  const demoBrand = getDemoCafeCard(customer.cafe);
   const mbVape = isMbVape(customer.cafe);
   const savedBrand = getMbVapeBrandColors(customer.cafe);
   const restaurantTheme = isRestaurantPalette(customer.cafe.theme) ? getDashboardTheme(customer.cafe.theme, savedBrand) : null;
@@ -1249,7 +1251,7 @@ const visibleStamps = rewardReady
     : isKeka
       ? (isKekaCream ? "#FFF6E6" : "#741A1D")
       : isKato
-      ? (customer.cafe.theme === "DARK_LUXURY" ? "#071A33" : "#FFFFFF")
+      ? (customer.cafe.theme === "DARK_LUXURY" ? demoCafeCards.kato.background : "#F8FBFE")
     : isBrickBarber
       ? "#211D1A"
       : mixColors(
@@ -1263,15 +1265,15 @@ const visibleStamps = rewardReady
   const fireyCard = customer.cafe.slug === "firey-nash" && backgroundColor === FIREY_NASH_COLORS[2];
 
   const textPrimary =
-    gourmeal ? GOURMEAL.green : getReadableText(cardBackground);
+    gourmeal ? GOURMEAL.green : demoBrand?.id === "kato" && cardIsLight ? demoBrand.background : demoBrand?.ink ?? getReadableText(cardBackground);
 
   const textSecondary = gourmeal ? "#344E3D" : cardIsLight
     ? withAlpha("#171717", 0.68)
     : withAlpha("#FFFFFF", 0.7);
 
-  const textMuted = gourmeal ? "#3B5042" : cardIsLight
+  const textMuted = gourmeal ? "#3B5042" : demoBrand?.id === "kato" && cardIsLight ? "#536982" : demoBrand?.muted ?? (cardIsLight
     ? withAlpha("#171717", 0.5)
-    : withAlpha("#FFFFFF", 0.48);
+    : withAlpha("#FFFFFF", 0.48));
 
   const cardBorder = cardIsLight
     ? withAlpha("#000000", 0.1)

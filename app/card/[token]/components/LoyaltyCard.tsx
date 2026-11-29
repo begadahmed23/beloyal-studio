@@ -4,6 +4,7 @@ import LanguageToggle, { useBeLoyalLanguage } from "@/components/language/Langua
 import type { BusinessType, LoyaltyMode } from "@prisma/client";
 import Image from "next/image";
 import FireyCardFace from "@/components/loyalty/FireyCardFace";
+import { getDemoCafeCard } from "@/lib/business/demo-cafe-cards";
 import { fireyNashBrand } from "@/lib/business/points";
 import { ArrowUpRight, ChevronDown, Flame, MapPin, MessageCircle, QrCode, RefreshCw } from "lucide-react";
 import { CardBrandHeader, CardStampStrip, cardFrame } from "@/components/loyalty/CardBrand";
@@ -103,6 +104,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
     cardBackground, cardBorder, cardIsLight, textPrimary, textSecondary, textMuted,
   } = props;
   const { cafe } = customer;
+  const demoBrand = getDemoCafeCard(cafe);
   const mbVape = cafe.businessType === "VAPE";
   const minimumPurchase = Number(cafe.minimumPurchaseAmount);
   const points = cafe.loyaltyMode === "POINTS";
@@ -118,7 +120,13 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
       <article
         aria-label={`${cafe.name} loyalty card`}
         className={cardFrame}
-        style={{ backgroundColor: cardBackground, borderColor: cardBorder, color: textPrimary, colorScheme: cardIsLight ? "light" : "dark" }}
+        style={{
+          backgroundColor: cardBackground,
+          borderColor: cardBorder,
+          color: textPrimary,
+          colorScheme: cardIsLight ? "light" : "dark",
+          fontFamily: demoBrand ? "system-ui, sans-serif" : undefined,
+        }}
       >
         {flameCard ? <FireyCardFace balance={customer.pointsBalance ?? "0"} label={copy("Flame balance", "رصيد اللهب")} /> :
           <CardBrandHeader business={cafe} balance={points ? { value: customer.pointsBalance ?? "0", label: firey ? copy("Flames", "اللهب") : copy("Points balance", "رصيد النقاط") } : undefined} progress={points ? undefined : { target: rewardTarget, stamps: visibleStamps, label: t(rewardReady ? "Reward ready" : cafe.businessType === "BARBERSHOP" ? "Visits" : "Stamps") }}
@@ -127,7 +135,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
         {!points && <CardStampStrip business={cafe} target={rewardTarget} stamps={visibleStamps} accent={props.primaryColor}
           ink={textPrimary} background={cardBackground} newStampIndex={props.newStampIndex} />}
 
-        <div data-card-body className={points ? "space-y-4 px-5 py-5 sm:px-7 sm:py-6" : "space-y-3 px-4 py-4 min-[380px]:px-5"}>
+        <div data-card-body className={points ? "space-y-4 px-5 py-5 sm:px-7 sm:py-6" : demoBrand ? "space-y-3.5 px-4 pt-5 pb-4 min-[380px]:px-5" : "space-y-3 px-4 py-4 min-[380px]:px-5"}>
           <div className={points ? "grid gap-3" : "grid grid-cols-2 gap-3"}>
             <div className="min-w-0">
               <p className="text-[0.65rem] font-semibold uppercase tracking-[0.12em]" style={{ color: textMuted }}>{t("Member")}</p>
@@ -142,8 +150,11 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
           <button
             type="button"
             onClick={onShowQrCode}
-            className="flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-opacity hover:opacity-85"
-            style={{ backgroundColor: flameCard ? props.primaryColor : mbVape ? MB_VAPE_WALNUT : textPrimary, color: flameCard ? "#0b0b0c" : mbVape ? MB_VAPE_IVORY : cardBackground }}
+            className={`flex w-full touch-manipulation items-center justify-center gap-2 px-4 text-sm font-semibold transition-opacity hover:opacity-85 ${demoBrand ? "min-h-12 rounded-[14px]" : "min-h-11 rounded-xl"}`}
+            style={{
+              backgroundColor: flameCard ? props.primaryColor : mbVape ? MB_VAPE_WALNUT : demoBrand && cardIsLight ? demoBrand.panelEnd : textPrimary,
+              color: flameCard ? "#0b0b0c" : mbVape ? MB_VAPE_IVORY : demoBrand && cardIsLight ? demoBrand.stamp : cardBackground,
+            }}
           >
             <QrCode size={18} aria-hidden="true" /> {points ? copy("Show membership QR", "عرض كود العضوية") : t("Show QR Code")}
           </button>
