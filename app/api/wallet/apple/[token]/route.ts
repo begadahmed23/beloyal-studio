@@ -1,3 +1,5 @@
+import { redeemCustomerWalletClaim } from "@/lib/pharmacy/apple";
+import { walletEnrollmentCookie } from "@/lib/pharmacy/wallet-enrollment";
 import { getWalletNotificationSettings } from "@/lib/wallet/notification-settings";
 import { getWalletMessage } from "@/lib/wallet/messages";
 import { walletUpdatesEnabled } from "@/lib/wallet/config";
@@ -24,6 +26,16 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
     });
     if (!member) return NextResponse.json({ message: "Card not found." }, { status: 404, headers });
     if (member.cafe.businessType === "PHARMACY" && member.pharmacyAppleReplacedAt) {
+      const cookie = walletEnrollmentCookie(token);
+      const claim = request.cookies.get(cookie)?.value;
+      const verified = claim ? await redeemCustomerWalletClaim(claim, token) : null;
+      if (verified) {
+        const response = new NextResponse(new Uint8Array(verified), { headers: { ...headers,
+          "Content-Type": "application/vnd.apple.pkpass",
+          "Content-Disposition": 'attachment; filename="BeLoyal.pkpass"' } });
+        response.cookies.delete(cookie);
+        return response;
+      }
       return NextResponse.json({ message: "Use the verified pharmacy card already added to Apple Wallet." }, { status: 409, headers });
     }
     const [message, notificationSettings] = walletUpdatesEnabled() ? await Promise.all([getWalletMessage(member.id), getWalletNotificationSettings(member.cafe.id)]) : [null, undefined];

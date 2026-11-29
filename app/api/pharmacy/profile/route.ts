@@ -18,11 +18,11 @@ export async function POST(request: NextRequest) {
     const profile = await readMedicationProfile(scope, user.id);
     const admin = user.role === "CAFE_ADMIN";
     const member = admin ? await prisma.customer.findUnique({
-      where: { cafeId_id: { cafeId, id: scope.customerId } }, select: consentFields,
+      where: { cafeId_id: { cafeId, id: scope.customerId } }, select: { ...consentFields, pharmacyAppleReplacedAt: true },
     }) : null;
-    const canIssuePass = Boolean(profile && member && hasPharmacyWalletConsent(member) && pharmacyNamedAppleEnabled(cafe.slug) && walletUpdatesEnabled());
+    const canIssuePass = Boolean(member && (member.pharmacyAppleReplacedAt || (profile?.identityVerified && hasPharmacyWalletConsent(member))) && pharmacyNamedAppleEnabled(cafe.slug) && walletUpdatesEnabled());
     const wallet = canIssuePass ? await prisma.pharmacyCustomerPass.findUnique({
-      where: { cafeId_customerId: scope }, select: { claimHash: true, claimUntil: true },
+      where: { cafeId_customerId: scope }, select: { claimHash: true },
     }) : null;
     return pharmacyResponse({ profile, canIssuePass,
       canRecordConsent: admin && (!profile || !profile.identityVerified || !member?.pharmacyWalletConsentAt),

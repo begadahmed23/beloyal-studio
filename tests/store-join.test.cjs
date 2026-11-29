@@ -39,6 +39,7 @@ test("new members record a valid signup store and existing cards keep their sour
     if (id === "@/lib/public-api-security") {
       return { applyPublicRateLimit: async () => null, publicApiRateLimiters: {} };
     }
+    if (id === "@/lib/pharmacy/wallet-enrollment") return { pharmacyWalletEnrollmentEnabled: () => false };
     if (id.startsWith("@/lib/pharmacy/")) {
       const exports = {};
       new Function("exports", "require", compileRoute(id.slice(2) + ".ts"))(exports, require);

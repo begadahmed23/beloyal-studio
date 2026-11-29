@@ -30,6 +30,7 @@ export default function NewCustomerDialog() {
   const isBarbershop = cafe.businessType === "BARBERSHOP";
   const personLabel = isBarbershop ? "client" : "member";
 
+  const [appleWalletLink, setAppleWalletLink] = useState("");
   const [consent, setConsent] = useState(noStaffConsent);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -41,6 +42,7 @@ export default function NewCustomerDialog() {
   const requestInFlight = useRef(false);
 
   function resetForm() {
+    setAppleWalletLink("");
     setName("");
     setPhone("");
     setInstagram("");
@@ -113,7 +115,7 @@ export default function NewCustomerDialog() {
 
       const responseText = await response.text();
 
-      let data: { message?: string } = {};
+      let data: { message?: string; appleWalletPath?: string } = {};
 
       if (responseText) {
         try {
@@ -132,7 +134,8 @@ export default function NewCustomerDialog() {
       }
 
       resetForm();
-      setOpen(false);
+      if (data.appleWalletPath) setAppleWalletLink(new URL(data.appleWalletPath, location.origin).href);
+      else setOpen(false);
 
       window.dispatchEvent(
         new Event("members-updated")
@@ -259,6 +262,15 @@ export default function NewCustomerDialog() {
             </DialogHeader>
           </div>
 
+          {appleWalletLink ? <div className="space-y-3 px-4 py-5 sm:px-6">
+            <p className="font-semibold">Member created</p>
+            <p className="text-sm text-muted-foreground">Share this Apple Wallet link privately with the customer. It works once and expires in 10 minutes.</p>
+            <Input readOnly aria-label="Customer Apple Wallet link" value={appleWalletLink} onFocus={event => event.target.select()} />
+            <button type="button" className="min-h-11 rounded-xl bg-primary px-4 text-primary-foreground" onClick={() => {
+              resetForm();
+              setOpen(false);
+            }}>Done</button>
+          </div> : <>
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
             {error && (
               <div
@@ -459,6 +471,7 @@ export default function NewCustomerDialog() {
               {isBarbershop ? t("Create client") : t("Create member")}
             </ActionButton>
           </div>
+          </>}
         </DialogContent>
       </Dialog>
     </>

@@ -66,7 +66,6 @@ export default function MedicationChecklist({ profile, setProfile, error, busy, 
   const [issuing, setIssuing] = useState(false);
   if (error) return <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>;
   if (profile === undefined) return <p role="status" className="mb-4 h-10 animate-pulse rounded-xl bg-muted p-2 text-sm">{arabic ? "جارٍ تحميل الأدوية…" : "Loading medications…"}</p>;
-  if (profile === null) return null;
 
   async function createClaim() {
     setIssuing(true);
@@ -82,6 +81,18 @@ export default function MedicationChecklist({ profile, setProfile, error, busy, 
       setIssueError(failure instanceof Error ? failure.message : "Could not create the Wallet link.");
     } finally { setIssuing(false); }
   }
+
+  const walletSetup = canIssuePass ? <div className="space-y-1 border-t border-border pt-2">
+      <button type="button" className="min-h-10 text-sm font-medium text-primary underline" disabled={issuing}
+        onClick={() => void createClaim()}>{passStatus === "claimed" ? (arabic ? "إصدار بطاقة Apple Wallet بديلة" : "Replace verified Apple Wallet pass") :
+          (arabic ? "إنشاء رابط بطاقة Apple Wallet الموثّقة" : "Create verified Apple Wallet link")}</button>
+      <p className="text-xs text-muted-foreground">{arabic ? "بعد إضافة البطاقة الموثّقة، تتوقف البطاقة القديمة عن العمل. تعرض البطاقة الجديدة الأختام والأدوية في تفاصيل البطاقة." :
+        "The customer’s verified Wallet card keeps their stamps. Medications appear in Pass Details once they opt in."}</p>
+      {link && <><p className="text-xs">Verify the customer in person. Share this single-use link only with them. It expires in 10 minutes.</p>
+        <input aria-label="One-time Wallet link" readOnly value={link} onFocus={event => event.target.select()} className="w-full rounded-md border border-input p-2 text-xs" /></>}
+      {issueError && <p role="alert" className="text-xs text-destructive">{issueError}</p>}
+    </div> : null;
+  if (profile === null) return walletSetup;
 
   return <fieldset disabled={busy} className="mb-5 space-y-3 rounded-xl border border-border p-3">
     <legend className="px-1 text-sm font-semibold">{arabic ? "الأدوية الشهرية" : "Monthly medications"}</legend>
@@ -110,17 +121,8 @@ export default function MedicationChecklist({ profile, setProfile, error, busy, 
     {!identityVerified && profile.medications.length > 0 && <label className="flex items-start gap-2 text-sm">
       <input type="checkbox" className="mt-0.5 size-4" required checked={profile.identityConfirmed === true}
         onChange={event => setProfile({ ...profile, identityConfirmed: event.target.checked ? true : undefined })} />
-      <span>{arabic ? "تحققت شخصيًا من هوية العميل وأكّد موافقته على تسجيل الأدوية." : "I verified the customer’s identity and confirmed their consent in person."}</span>
+      <span>{arabic ? "تحققت شخصيًا من هوية العميل وأكّد موافقته على تسجيل الأدوية." : "I verified the customer’s identity, confirmed their consent, and checked that they control their verified Wallet card if they already added it."}</span>
     </label>}
-    {canIssuePass && identityVerified && <div className="space-y-1 border-t border-border pt-2">
-      <button type="button" className="min-h-10 text-sm font-medium text-primary underline" disabled={issuing}
-        onClick={() => void createClaim()}>{passStatus === "claimed" ? (arabic ? "إصدار بطاقة Apple Wallet بديلة" : "Replace verified Apple Wallet pass") :
-          (arabic ? "إنشاء رابط بطاقة Apple Wallet الموثّقة" : "Replace loyalty card with verified Apple Wallet card")}</button>
-      <p className="text-xs text-muted-foreground">{arabic ? "بعد إضافة البطاقة الموثّقة، تتوقف البطاقة القديمة عن العمل. تعرض البطاقة الجديدة الأختام والأدوية في تفاصيل البطاقة." :
-        "After the customer adds the verified replacement, Wallet retires their old stamps-only card. The replacement keeps their stamps and shows medications in Pass Details."}</p>
-      {link && <><p className="text-xs">Verify the customer in person. Share this single-use link only with them. It expires in 10 minutes.</p>
-        <input aria-label="One-time Wallet link" readOnly value={link} onFocus={event => event.target.select()} className="w-full rounded-md border border-input p-2 text-xs" /></>}
-      {issueError && <p role="alert" className="text-xs text-destructive">{issueError}</p>}
-    </div>}
+    {walletSetup}
   </fieldset>;
 }

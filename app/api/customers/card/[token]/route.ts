@@ -1,3 +1,4 @@
+import { walletEnrollmentCookie } from "@/lib/pharmacy/wallet-enrollment";
 import { getRewardName } from "@/lib/business/terminology";
 import { googleWalletEnabled } from "@/lib/wallet/google";
 import { NextRequest, NextResponse } from "next/server";
@@ -162,7 +163,8 @@ export async function GET(
         const remaining = reward.cost.minus(customer.pointsBalance);
         return { ...reward, remaining: remaining.gt(0) ? remaining.toFixed() : "0" };
       }) }),
-      appleWalletEnabled: appleWalletEnabled() && !(customer.cafe.businessType === "PHARMACY" && customer.pharmacyAppleReplacedAt),
+      appleWalletEnabled: appleWalletEnabled() && (!(customer.cafe.businessType === "PHARMACY" && customer.pharmacyAppleReplacedAt) ||
+        request.cookies.has(walletEnrollmentCookie(tokenResult.data))),
       googleWalletEnabled: googleWalletEnabled(),
       id: customer.id,
       memberNumber: customer.memberNumber,

@@ -4,7 +4,8 @@ import { walletPassTypeForBusiness } from "@/lib/wallet/config";
 import { pharmacyNamedAppleEnabled, pharmacyProcessingEnabled } from "./config";
 import { consentFields } from "./medications";
 
-export const customerPrefix = "pharmacy-member-";
+import { customerPrefix } from "./wallet-enrollment";
+export { customerPrefix } from "./wallet-enrollment";
 export const staffPrefix = "pharmacy-staff-";
 export const isPharmacyAppleSerial = (id: string) => id.startsWith(customerPrefix) || id.startsWith(staffPrefix);
 
@@ -27,7 +28,7 @@ export function pharmacyAccountActive(business: {
 
 const memberFields = {
   ...consentFields, id: true, publicToken: true, memberNumber: true, name: true, stamps: true,
-  rewardEarnedAt: true, updatedAt: true, cafe: { select: cafe },
+  rewardEarnedAt: true, updatedAt: true, pharmacyAppleReplacedAt: true, cafe: { select: cafe },
 } as const;
 
 export async function findPrivatePharmacyPass(serial: string, type?: string, db: Prisma.TransactionClient = prisma, allowUnclaimed = false) {

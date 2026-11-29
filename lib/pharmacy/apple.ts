@@ -1,6 +1,7 @@
-import { customerPrefix, staffPrefix, findPrivatePharmacyPass } from "./apple-records";
+import { staffPrefix, findPrivatePharmacyPass } from "./apple-records";
 export { isPharmacyAppleSerial, findPrivatePharmacyPass } from "./apple-records";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
+import { createWalletEnrollment, hashWalletClaim } from "./wallet-enrollment";
 import { PKPass } from "passkit-generator";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -11,43 +12,44 @@ import { pharmacyNamedAppleEnabled } from "./config";
 import { hasPharmacyWalletConsent } from "./consent";
 import { consentFields, decryptMedication, pharmacyAudit, PharmacyError } from "./medications";
 
-const hash = (token: string) => createHash("sha256").update(token).digest("hex");
-
 export async function issueCustomerWalletClaim(scope: { cafeId: string; customerId: string }, actorId: string) {
-  const token = randomBytes(32).toString("hex");
+  const enrollment = createWalletEnrollment();
   await prisma.$transaction(async db => {
     const customer = await db.customer.findUnique({
       where: { cafeId_id: { cafeId: scope.cafeId, id: scope.customerId } },
-      select: { ...consentFields, cafe: { select: { slug: true } }, publicToken: true },
+      select: { ...consentFields, cafe: { select: { slug: true, businessType: true } }, publicToken: true, pharmacyAppleReplacedAt: true },
     });
-    if (!customer?.publicToken || !customer.pharmacyIdentityVerifiedAt || !hasPharmacyWalletConsent(customer) ||
+    if (!customer?.publicToken || customer.cafe.businessType !== "PHARMACY" ||
+      (!customer.pharmacyAppleReplacedAt && (!customer.pharmacyIdentityVerifiedAt || !hasPharmacyWalletConsent(customer))) ||
       !pharmacyNamedAppleEnabled(customer.cafe.slug) || !walletUpdatesEnabled()) {
       throw new PharmacyError("A verified Wallet pass is unavailable for this customer.", 403);
     }
-    const claim = { claimHash: hash(token), claimUntil: new Date(Date.now() + 600_000) };
     // Issuing a new claim revokes any previously issued copy.
-    const create = { ...scope, serial: `${customerPrefix}${randomUUID()}`, ...claim, noticeIds: [] };
+    const create = { ...scope, ...enrollment.pass };
     await db.pharmacyCustomerPass.upsert({
       where: { cafeId_customerId: scope },
-      create, update: { serial: create.serial, ...claim, noticeIds: [] },
+      create, update: enrollment.pass,
     });
     await pharmacyAudit(db, scope.cafeId, actorId, "CUSTOMER_PASS_ISSUED", scope.customerId);
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-  return token;
+  return enrollment.secret;
 }
 
-export async function redeemCustomerWalletClaim(token: string) {
+export async function redeemCustomerWalletClaim(token: string, publicToken?: string) {
   if (!/^[a-f0-9]{64}$/.test(token) || !walletUpdatesEnabled()) return null;
   return prisma.$transaction(async db => {
     const claim = await db.pharmacyCustomerPass.findUnique({
-      where: { claimHash: hash(token) }, select: { serial: true, cafeId: true, customerId: true },
+      where: { claimHash: hashWalletClaim(token) }, select: { serial: true, cafeId: true, customerId: true },
     });
     if (!claim) return null;
     const pass = await findPrivatePharmacyPass(claim.serial, undefined, db, true);
-    if (!pass || pass.kind !== "customer" || !pass.pass.customer.pharmacyIdentityVerifiedAt ||
-      !hasPharmacyWalletConsent(pass.pass.customer)) return null;
+    if (!pass || pass.kind !== "customer") return null;
+    const { customer } = pass.pass;
+    if (publicToken && customer.publicToken !== publicToken) return null;
+    if (!customer.pharmacyAppleReplacedAt &&
+      (!customer.pharmacyIdentityVerifiedAt || !hasPharmacyWalletConsent(customer))) return null;
     const result = await db.pharmacyCustomerPass.updateMany({
-      where: { serial: claim.serial, claimHash: hash(token), claimUntil: { gt: new Date() } },
+      where: { serial: claim.serial, claimHash: hashWalletClaim(token), claimUntil: { gt: new Date() } },
       data: { claimHash: null, claimUntil: null },
     });
     if (!result.count) return null;

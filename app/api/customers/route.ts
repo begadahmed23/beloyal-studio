@@ -1,3 +1,4 @@
+import { createWalletEnrollment, pharmacyWalletEnrollmentEnabled } from "@/lib/pharmacy/wallet-enrollment";
 import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
 import { auditStaffConsent, staffConsentFields, staffConsentInput } from "@/lib/pharmacy/record-consent";
 import { PharmacyError } from "@/lib/pharmacy/medications";
@@ -620,6 +621,10 @@ export async function POST(
     const cafeId =
       access.authData.cafeId;
 
+    const { cafe, user } = access.authData;
+    const enrollWallet = user.role === "CAFE_ADMIN" && pharmacyWalletEnrollmentEnabled(cafe) &&
+      request.headers.get("origin") === request.nextUrl.origin;
+    const enrollment = enrollWallet ? createWalletEnrollment() : null;
     const consent = validationResult.data.pharmacyConsent;
     let recordedConsent: ReturnType<typeof staffConsentFields> | undefined;
     if (consent) {
@@ -698,6 +703,7 @@ export async function POST(
               instagram: instagram || null,
               birthday,
               ...recordedConsent,
+              ...(enrollment && { pharmacyAppleReplacedAt: new Date(), pharmacyCustomerPass: { create: enrollment.pass } }),
             },
 
             select: {
@@ -726,6 +732,7 @@ export async function POST(
         return jsonResponse(
           {
             ...customer,
+            ...(enrollment && { appleWalletPath: `/pharmacy/wallet?new=1#${enrollment.secret}` }),
             lastStampedAt: null,
             stampDates: [],
           },

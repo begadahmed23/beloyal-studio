@@ -1,3 +1,4 @@
+import { refreshPharmacyPrivatePass } from "@/lib/pharmacy/wallet-jobs";
 import { Prisma } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { z } from "zod";
@@ -10,7 +11,7 @@ import { auditStaffConsent, staffConsentFields, staffConsentInput } from "@/lib/
 
 export async function POST(request: NextRequest) {
   try {
-    const { body, cafeId, user } = await pharmacyRequest(request, true);
+    const { body, cafe, cafeId, user } = await pharmacyRequest(request, true);
     const input = z.object({ member: pharmacyMemberInput, consent: staffConsentInput }).strict().safeParse(body);
     if (!input.success) return pharmacyResponse({ message: "Record the member’s written consent explicitly." }, 400);
     const scope = await pharmacyMember(cafeId, input.data.member);
@@ -28,6 +29,7 @@ export async function POST(request: NextRequest) {
       await tx.customer.update({ where, data });
       await auditStaffConsent(tx, cafeId, user.id, scope.customerId, input.data.consent.wallet);
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    refreshPharmacyPrivatePass(cafeId, scope.customerId, cafe.slug);
     return pharmacyResponse({ ok: true });
   } catch (error) { return pharmacyRouteError(error); }
 }

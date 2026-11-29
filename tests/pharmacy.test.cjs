@@ -252,6 +252,61 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   assert.equal(retired.barcodes, undefined);
   assert.equal(detail(retired, "pharmacy-monthly-medications"), undefined);
 
+  const freshStaff = await make("01098760003");
+  assert.equal(freshStaff.status, 201);
+  const staffMember = await freshStaff.json();
+  assert.match(staffMember.appleWalletPath, /^\/pharmacy\/wallet\?new=1#/);
+  const staffClaim = staffMember.appleWalletPath.split("#")[1];
+  const staffInstall = await claimRoute.POST(new NextRequest("https://example.com/api/pharmacy/customer-pass", {
+    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", origin: "https://example.com" },
+    body: new URLSearchParams({ claim: staffClaim }),
+  }));
+  assert.equal(staffInstall.status, 200);
+  writeFileSync(pathToPass, Buffer.from(await staffInstall.arrayBuffer()));
+  const firstStaffPass = readPass();
+  assert.match(firstStaffPass.serialNumber, /^pharmacy-member-/);
+  assert.equal(detail(firstStaffPass, "pharmacy-monthly-medications"), undefined);
+
+  const consentRoute = load("app/api/pharmacy/consent/route.ts");
+  assert.equal((await consentRoute.POST(request("/api/pharmacy/consent", "POST", {
+    member: { id: staffMember.id }, consent: doctorConsent,
+  }))).status, 200);
+  const staffProfile = (await (await read(staffMember.id)).json()).profile;
+  assert.equal((await profile.PATCH(request("/api/pharmacy/profile", "PATCH", {
+    member: { id: staffMember.id }, profile: { revision: staffProfile.revision, medications: [{ name: optedMedication, supplied: false }] },
+  }))).status, 200);
+  const staffUpdated = await walletCall("GET", ["passes", firstStaffPass.passTypeIdentifier, firstStaffPass.serialNumber],
+    firstStaffPass.authenticationToken);
+  assert.equal(staffUpdated.status, 200);
+  writeFileSync(pathToPass, Buffer.from(await staffUpdated.arrayBuffer()));
+  assert.equal(readPass().serialNumber, firstStaffPass.serialNumber);
+  assert.equal(detail(readPass(), "pharmacy-monthly-medications").value, optedMedication);
+
+  const joinRoute = load("app/api/join/[slug]/route.ts");
+  const join = (body) => joinRoute.POST(request("/api/join/test-pharmacy", "POST", body), {
+    params: Promise.resolve({ slug: "test-pharmacy" }),
+  });
+  const phone = "01098760004";
+  const joined = await join({ name: "First Wallet Member", phone, birthday: "1995-10-02", privacyAccepted: true,
+    marketingConsent: true, pharmacyConsent: PHARMACY_CONSENT_VERSION, pharmacyWalletConsent: true });
+  assert.equal(joined.status, 201);
+  const { token: firstToken } = await joined.json();
+  const cookie = joined.cookies.get(`beloyal_pharmacy_wallet_${firstToken}`);
+  assert.equal(cookie.httpOnly, true);
+  const appleDownload = (token, cookies = "") => ordinaryRoute.GET(new NextRequest("https://example.com/api/wallet/apple/card", {
+    headers: { cookie: cookies },
+  }), { params: Promise.resolve({ token }) });
+  assert.equal((await appleDownload(firstToken)).status, 409);
+  assert.equal((await appleDownload(optedIn.publicToken, `beloyal_pharmacy_wallet_${optedIn.publicToken}=${cookie.value}`)).status, 409);
+  const recovered = await join({ action: "recover", phone });
+  assert.equal(recovered.cookies.has(cookie.name), false);
+  const firstSignupPass = await appleDownload(firstToken, `${cookie.name}=${cookie.value}`);
+  assert.equal(firstSignupPass.status, 200);
+  writeFileSync(pathToPass, Buffer.from(await firstSignupPass.arrayBuffer()));
+  assert.match(readPass().serialNumber, /^pharmacy-member-/);
+  assert.equal(detail(readPass(), "pharmacy-monthly-medications"), undefined);
+  assert.equal((await appleDownload(firstToken, `${cookie.name}=${cookie.value}`)).status, 409);
+
   const latest = (await (await read(optedIn.id)).json()).profile;
   const missed = await checkout({ id: optedIn.id, pharmacyVisit: {
     revision: latest.revision, requestId: randomUUID(), medications: latest.medications.map(item => ({ ...item, supplied: false })),

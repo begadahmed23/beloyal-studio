@@ -1,3 +1,4 @@
+import { createWalletEnrollment, pharmacyWalletEnrollmentEnabled, walletEnrollmentCookie, walletEnrollmentSeconds } from "@/lib/pharmacy/wallet-enrollment";
 import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
 import { isEligibleForDirectPharmacyConsent, PHARMACY_CONSENT_VERSION } from "@/lib/pharmacy/consent";
 import { randomBytes } from "crypto";
@@ -480,6 +481,7 @@ export async function POST(
         })
       : null;
 
+    const enrollment = pharmacyWalletEnrollmentEnabled({ ...cafe, slug }) ? createWalletEnrollment() : null;
     for (let attempt = 0; attempt < 5; attempt += 1) {
       try {
         const acceptedAt = new Date();
@@ -497,6 +499,8 @@ export async function POST(
             privacyAcceptedAt: acceptedAt,
             privacyVersion: "2026-11-18",
             marketingConsentAt: acceptedAt,
+            // New members never receive an ordinary Apple pass.
+            ...(enrollment && { pharmacyAppleReplacedAt: acceptedAt, pharmacyCustomerPass: { create: enrollment.pass } }),
             ...(medicationConsentRequired && {
               pharmacyConsentAt: acceptedAt, pharmacyWalletConsentAt: acceptedAt, pharmacyConsentVersion: PHARMACY_CONSENT_VERSION,
             }),
@@ -512,7 +516,7 @@ export async function POST(
           );
         }
 
-        return cardResponse(
+        const response = cardResponse(
           {
             success: true,
             existingCustomer: false,
@@ -522,6 +526,11 @@ export async function POST(
           customer.publicToken,
           201
         );
+        if (enrollment) response.cookies.set(walletEnrollmentCookie(customer.publicToken), enrollment.secret, {
+          httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict",
+          path: "/", maxAge: walletEnrollmentSeconds,
+        });
+        return response;
       } catch (error) {
         if (
           error instanceof
