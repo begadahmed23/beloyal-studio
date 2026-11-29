@@ -24,4 +24,4 @@ jobs:
           echo "::add-mask::${worker_token}"
           curl --silent --show-error --fail --retry 2 --max-time 65 \
             -H "Authorization: Bearer ${worker_token}" \
-            https://getbeloyal.app/api/pharmacy/jobs
+            https://www.getbeloyal.app/api/pharmacy/jobs | jq -e 'select(.processed | type == "number")'
