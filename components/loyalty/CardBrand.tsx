@@ -1,4 +1,4 @@
-import type { BusinessType } from "@prisma/client";
+import type { BusinessType, LoyaltyMode } from "@prisma/client";
 import { Check, Coffee, Layers, Scissors, Store } from "lucide-react";
 import Image from "next/image";
 
@@ -8,11 +8,12 @@ import MbVapeLogo from "@/components/brand/MbVapeLogo";
 import { fireyNashBrand } from "@/lib/business/points";
 import { businessCardBackground } from "@/lib/business/card-artwork";
 import { isMbVape, MB_VAPE_ARTWORK_PATH, MB_VAPE_WALNUT } from "@/lib/business/mb-vape";
+import { demoCafeStampSlots, getDemoCafeCard, type DemoCafeCard } from "@/lib/business/demo-cafe-cards";
 import { GOURMEAL, gourmealStripPath, isGourmeal } from "@/lib/business/gourmeal";
 
 export const cardFrame = "w-full overflow-hidden rounded-[26px] border shadow-[0_22px_56px_rgba(40,27,21,.16)]";
 
-type Brand = { name: string; slug: string; businessType: BusinessType };
+type Brand = { name: string; slug: string; businessType: BusinessType; loyaltyMode?: LoyaltyMode };
 const stampIcons = { CAFE: Coffee, BARBERSHOP: Scissors, VAPE: Layers, OTHER: Store, RESTAURANT: Store };
 
 export function CardBrandHeader({ business, progress, balance, logoUrl, onLogoError, inheritColors = false }: {
@@ -29,6 +30,31 @@ export function CardBrandHeader({ business, progress, balance, logoUrl, onLogoEr
   const identity = (business.slug + business.name).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   const namedCafe = (name: string) => business.businessType === "CAFE" && identity.includes(name);
 
+  const demoBrand = progress ? getDemoCafeCard(business) : null;
+  if (demoBrand && progress) {
+    return (
+      <header className="flex min-h-24 items-center justify-between gap-3 px-4 py-4 min-[380px]:px-6">
+        {demoBrand.id === "kato" ? (
+          <div className="flex min-w-0 items-center gap-2.5" dir="ltr">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl" style={{ backgroundColor: demoBrand.background, color: demoBrand.ink }}>
+              <KatoMark size={27} />
+            </span>
+            <span className="text-[clamp(1.5rem,8vw,2.1rem)] font-semibold leading-none tracking-[.12em]">{demoBrand.name}</span>
+          </div>
+        ) : (
+          <span aria-label="Loretto" className="min-w-0 whitespace-nowrap font-serif text-[clamp(1.4rem,7vw,2rem)] font-bold leading-none tracking-[.1em]" dir="ltr">
+            LO<span aria-hidden="true" className="inline-block -scale-x-100">R</span>ETTO
+          </span>
+        )}
+        <div className="shrink-0 text-end">
+          <p className="text-[0.65rem] font-semibold uppercase tracking-[.11em]">{progress.label}</p>
+          <p className="mt-1 text-[1.85rem] font-semibold leading-none tracking-tight tabular-nums" aria-live="polite" dir="ltr">
+            {progress.stamps}<span className="mx-0.5 opacity-60">/</span>{progress.target}
+          </p>
+        </div>
+      </header>
+    );
+  }
   const hasBalance = Boolean(progress || balance);
   return (
     <header className={hasBalance
@@ -101,10 +127,8 @@ export function CardStampStrip({ business, target, stamps, accent, ink, backgrou
       width={1125} height={369} unoptimized loading="eager"
       className="block aspect-[375/123] h-auto w-full" style={{ backgroundColor: GOURMEAL.green }} />;
   }
-  if (business.businessType === "CAFE" && /loretto/i.test(business.slug + business.name)) {
-    const count = Math.min(12, Math.max(1, target));
-    return <div aria-label={`${stamps} out of ${target} stamps`} className="flex min-h-[130px] flex-col items-center justify-center gap-4 border-y px-4 py-5" style={{ backgroundColor: "#E9E4D8", color: "#2E2E2E", borderColor: "rgba(82,79,71,.2)" }}><p className="text-[10px] font-semibold uppercase tracking-[.22em]" style={{ color: "#524F47" }}>A little closer to your reward</p><div className="flex flex-wrap items-center justify-center gap-2">{Array.from({ length: count }, (_, i) => <span key={i} className={`grid size-9 place-items-center rounded-full border ${i === newStampIndex ? "motion-safe:animate-pulse" : ""}`} style={{ backgroundColor: i < stamps ? "#2E2E2E" : "transparent", borderColor: "#2E2E2E", color: i < stamps ? "#E9E4D8" : "#524F47" }}>{i < stamps ? <Check size={16}/> : <Coffee size={14}/>}</span>)}</div><p className="text-xs font-semibold tracking-widest">{stamps} / {target} STAMPS</p></div>;
-  }
+  const demoBrand = getDemoCafeCard(business);
+  if (demoBrand) return <DemoCafeStampStrip brand={demoBrand} target={target} stamps={stamps} newStampIndex={newStampIndex} />;
   if (business.businessType === "VAPE") {
     const count = Math.min(target, 99);
     return <Image
@@ -125,6 +149,46 @@ export function CardStampStrip({ business, target, stamps, accent, ink, backgrou
           {index < filled && business.businessType !== "BARBERSHOP" ? <Check size={16} /> : <Icon size={16} />}
         </span>
       ))}
+    </div>
+  );
+}
+
+function DemoCafeStampStrip({ brand, target, stamps, newStampIndex }: {
+  brand: DemoCafeCard; target: number; stamps: number; newStampIndex?: number | null;
+}) {
+  const { count, columns, filled } = demoCafeStampSlots(stamps, target);
+  return (
+    <div className="px-4 min-[380px]:px-5" aria-hidden="true">
+      <div
+        className="relative isolate grid min-h-[106px] place-items-center overflow-hidden rounded-[18px] px-3 py-4 shadow-[inset_0_1px_1px_#ffffff20] min-[380px]:px-5"
+        style={{
+          background: `repeating-radial-gradient(circle at 100% 122%, transparent 0 19px, ${brand.stamp}18 20px, transparent 21px 29px), linear-gradient(135deg, ${brand.panel}, ${brand.panelEnd})`,
+        }}
+      >
+        <div className="pointer-events-none absolute inset-[6px] -z-10 rounded-[13px] border" style={{ borderColor: `${brand.stamp}28` }} />
+        <div className="flex w-full flex-wrap justify-center gap-1.5 min-[380px]:gap-2" dir="ltr"
+          style={{ maxWidth: `calc(${columns} * 2.5rem + ${columns - 1} * .5rem)` }}>
+          {Array.from({ length: count }, (_, index) => {
+            const active = index < filled;
+            return (
+              <span key={index}
+                className={`grid aspect-square max-w-10 place-items-center rounded-full border ${index === newStampIndex && target <= 12 ? "motion-safe:animate-pulse" : ""}`}
+                style={{
+                  width: `calc((100% - ${columns - 1} * .5rem) / ${columns})`,
+                  backgroundColor: active ? brand.stamp : `${brand.stamp}0D`,
+                  borderColor: active ? brand.stamp : `${brand.stamp}75`,
+                  color: brand.panelEnd,
+                }}>
+                {active ? (
+                  <svg viewBox="0 0 500 500" className="size-3/4" aria-hidden="true">
+                    <path d={brand.mark} fill="currentColor" fillRule="evenodd" />
+                  </svg>
+                ) : <span className="size-[3px] rounded-full" style={{ backgroundColor: `${brand.stamp}99` }} />}
+              </span>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }

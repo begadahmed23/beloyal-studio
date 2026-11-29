@@ -1,5 +1,6 @@
 import sharp from "sharp";
-import { renderLorettoArtwork } from "@/lib/wallet/loretto-artwork";
+import { demoCafeCards } from "@/lib/business/demo-cafe-cards";
+import { renderDemoCafeIcon, renderDemoCafeStrip, renderLorettoWordmark } from "@/lib/wallet/demo-cafe-artwork";
 import { businessCardArtwork, isArtworkBusinessType } from "@/lib/business/card-artwork";
 import { getBusinessBrandColors, getDefaultBusinessTheme } from "@/lib/cafe-theme";
 import { renderMbVapeAppleStrip, renderMbVapeGoogleArtwork, renderMbVapeGoogleLogo, renderMbVapeLogo } from "@/lib/wallet/mb-vape-artwork";
@@ -34,14 +35,21 @@ export async function GET(request: Request, { params }: { params: Promise<{ busi
     }
     return imageResponse(await renderGourmealStrip(stamps, target, asset === "google-strip" ? "google" : "apple"));
   }
-  if (businessType === "loretto") {
+  if (businessType === "kato" || businessType === "loretto") {
+    const brand = demoCafeCards[businessType];
     const asset = colors.get("asset");
-    if (asset === "logo" || asset === "icon") return imageResponse(await renderLorettoArtwork(0, 6, asset));
-    if (asset !== "strip") return new Response(null, { status: 404 });
+    if (asset === "icon") return imageResponse(await renderDemoCafeIcon(brand, 660));
+    if (asset === "logo" && businessType === "loretto") return imageResponse(await renderLorettoWordmark());
+    if (asset !== "strip" && asset !== "google-strip") return new Response(null, { status: 404 });
+
     const stampText = colors.get("stamps") ?? "0";
     const targetText = colors.get("target") ?? "6";
-    if (!/^\d{1,2}$/.test(stampText) || !/^[1-9]\d?$/.test(targetText) || Number(stampText) > Number(targetText)) return new Response(null, { status: 400 });
-    return imageResponse(await renderLorettoArtwork(Number(stampText), Number(targetText)));
+    const stamps = Number(stampText);
+    const target = Number(targetText);
+    if (!/^\d{1,2}$/.test(stampText) || !/^[1-9]\d?$/.test(targetText) || stamps > target) {
+      return new Response(null, { status: 400 });
+    }
+    return imageResponse(await renderDemoCafeStrip(brand, stamps, target, asset === "google-strip" ? "google" : "apple"));
   }
   if (businessType === "mb-vape") {
     const asset = colors.get("asset");

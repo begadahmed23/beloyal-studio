@@ -2,6 +2,7 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/require-auth";
 import { scheduleBusinessWalletUpdate } from "@/lib/wallet/updates";
 import { prisma } from "@/lib/prisma";
+import { getDemoCafeCard } from "@/lib/business/demo-cafe-cards";
 import { fireyNashBrand } from "@/lib/business/points";
 import { googleWalletEnabled, updateGoogleWalletClass } from "@/lib/wallet/google";
 import { getWalletNotificationSettings } from "@/lib/wallet/notification-settings";
@@ -23,15 +24,15 @@ export async function POST(request: NextRequest) {
   const cafe = await prisma.cafe.update({
     where: { id: auth.cafeId },
     data: { updatedAt: new Date() },
-    select: { id: true, name: true, slug: true, theme: true, businessType: true, logoUrl: true,
+    select: { id: true, name: true, slug: true, theme: true, businessType: true, loyaltyMode: true, logoUrl: true,
       primaryColor: true, secondaryColor: true, backgroundColor: true, rewardTarget: true, rewardName: true, updatedAt: true },
   });
-  if (cafe.slug === fireyNashBrand.slug && googleWalletEnabled()) {
+  if ((cafe.slug === fireyNashBrand.slug || getDemoCafeCard(cafe)) && googleWalletEnabled()) {
     after(async () => {
       try {
         await updateGoogleWalletClass(cafe, await getWalletNotificationSettings(cafe.id));
       } catch {
-        console.error("Firey Nash Google Wallet branding refresh failed.");
+        console.error("Google Wallet branding refresh failed.", { cafeId: cafe.id });
       }
     });
   }

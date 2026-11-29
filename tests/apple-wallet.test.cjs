@@ -124,6 +124,40 @@ test('Gourmeal signs its shaker artwork, native progress and existing scanner QR
   assert.equal(new Set(strips.map(strip => strip.toString('base64'))).size, 3);
 });
 
+test('Kato and Loretto sign branded Apple artwork and expose matching Google stamp progress', async () => {
+  const { createAppleWalletPass } = load('lib/wallet/apple.ts');
+  const { GET } = load('app/api/wallet/artwork/[businessType]/route.ts');
+  const { demoCafeCards } = load('lib/business/demo-cafe-cards.ts');
+  const { renderDemoCafeIcon, renderDemoCafeStrip } = load('lib/wallet/demo-cafe-artwork.ts');
+  const sharp = require('sharp');
+  for (const [name, slug, background] of [
+    ['KATŌ', 'kato', 'rgb(13, 37, 66)'],
+    ['Loretto', 'loretto', 'rgb(233, 228, 216)'],
+  ]) {
+    const branded = { ...member, cafe: { ...member.cafe, name, slug } };
+    const zip = unzipSync(await createAppleWalletPass(branded));
+    const pass = JSON.parse(strFromU8(zip['pass.json']));
+    assert.equal(pass.logoText, name);
+    assert.equal(pass.backgroundColor, background);
+    assert.equal(pass.storeCard.headerFields[0].value, '3/6');
+    assert.equal(pass.barcodes[0].message, `BL:${member.publicToken}`);
+    assert.deepEqual(zip['icon@3x.png'], await renderDemoCafeIcon(demoCafeCards[slug], 87));
+    assert.deepEqual(zip['strip@3x.png'], await renderDemoCafeStrip(demoCafeCards[slug], 3, 6));
+    const readyZip = unzipSync(await createAppleWalletPass({ ...branded, rewardEarnedAt: new Date() }));
+    const readyPass = JSON.parse(strFromU8(readyZip['pass.json']));
+    assert.equal(readyPass.storeCard.headerFields[0].value, '6/6');
+    assert.deepEqual(readyZip['strip@3x.png'], await renderDemoCafeStrip(demoCafeCards[slug], 6, 6));
+    const response = await GET(new Request(`https://example.com/api/wallet/artwork/${slug}?asset=google-strip&stamps=3&target=6`), {
+      params: Promise.resolve({ businessType: slug }),
+    });
+    assert.equal(response.headers.get('Content-Type'), 'image/png');
+    const png = Buffer.from(await response.arrayBuffer());
+    const { width, height } = await sharp(png).metadata();
+    assert.deepEqual([width, height], [1032, 336]);
+    assert.deepEqual(png, await renderDemoCafeStrip(demoCafeCards[slug], 3, 6, 'google'));
+  }
+});
+
 test('signed artwork, stamp progress, auth and existing scanner payload', async () => {
   const { createAppleWalletPass } = load('lib/wallet/apple.ts');
   const bytes = await createAppleWalletPass(member);

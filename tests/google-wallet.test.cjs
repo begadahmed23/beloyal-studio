@@ -17,7 +17,7 @@ const compile = filename => ts.transpileModule(fs.readFileSync(filename, 'utf8')
 }).outputText;
 function loadPureModule(filename) {
  const exports = {};
- vm.runInNewContext(compile(filename), { exports, require });
+ vm.runInNewContext(compile(filename), { exports, require, URLSearchParams });
  return exports;
 }
 const source = compile('lib/wallet/google.ts');
@@ -56,6 +56,27 @@ test('Gourmeal shows a single brand title with a monogram and the updated stamp 
  assert.equal(ready.loyaltyPoints.label, 'REWARD READY');
  assert.match(ready.heroImage.sourceUri.uri, /stamps=7&target=7/);
 });
+test('Kato and Loretto use versioned logos, the matching stamp strip, and one brand title', () => {
+ for (const [slug, name, displayName, color, version] of [
+   ['kato', 'Katō', 'KATŌ', '#0D2542', '1'], ['loretto', 'Loretto', 'Loretto', '#E9E4D8', '4'],
+ ]) {
+   const cafe = { ...member.cafe, name, slug };
+   const brand = wallet.googleClassBrand(cafe);
+   assert.equal(brand.programName, displayName);
+   assert.equal(brand.issuerName, 'BeLoyal');
+   assert.equal(brand.hexBackgroundColor, color);
+   assert.equal(new URL(brand.programLogo.sourceUri.uri).search, `?asset=icon&v=${version}`);
+   assert.equal(brand.classTemplateInfo.cardBarcodeSectionDetails.firstTopDetail.fieldSelector.fields[0].fieldPath, "object.textModulesData['progress']");
+   const object = wallet.googleWalletObject({ ...member, cafe, rewardEarnedAt: new Date() });
+   assert.match(object.heroImage.sourceUri.uri, new RegExp(`/artwork/${slug}\\?asset=google-strip&v=${version}&stamps=6&target=6$`));
+   assert.equal(object.loyaltyPoints.balance.string, '6/6');
+   const progress = object.textModulesData.find(field => field.id === 'progress');
+   assert.equal(progress.header, 'REWARD READY');
+   assert.equal(progress.body, '6/6');
+   assert.equal(object.barcode.value, `BL:${member.publicToken}`);
+ }
+});
+
 test('save flow signs a verifiable JWT and handles existing classes and objects', async () => {
  const url = await wallet.createGoogleWalletLink(member);
  const token = url.split('/save/')[1]; const [header, payload, signature] = token.split('.');

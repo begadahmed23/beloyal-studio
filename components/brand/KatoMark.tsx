@@ -1,5 +1,7 @@
 "use client";
 
+import { KATO_MARK } from "@/lib/business/demo-cafe-cards";
+
 type Props = {
   active?: boolean;
   size?: number;
@@ -23,16 +25,7 @@ export default function KatoMark({
         overflow: "visible",
       }}
     >
-      <path
-        fill="currentColor"
-        fillRule="evenodd"
-        d="M250 140 A150 150 0 1 0 250 440 A150 150 0 1 0 250 140 Z M250 174 A116 116 0 1 1 250 406 A116 116 0 1 1 250 174 Z"
-      />
-
-      <path
-        fill="currentColor"
-        d="M180 60 L180 98 C220 120 280 120 320 98 L320 60 C275 90 225 90 180 60 Z"
-      />
+      <path fill="currentColor" fillRule="evenodd" d={KATO_MARK} />
     </svg>
   );
 }

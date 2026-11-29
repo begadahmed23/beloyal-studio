@@ -8,7 +8,7 @@ import { getMbVapeBrandColors, isMbVape, MB_VAPE_ARTWORK_PATH, walletBusinessNam
 import { GOURMEAL, gourmealStripPath, isGourmeal } from "../business/gourmeal";
 import { walletLocations } from "./notification-text";
 import type { WalletMember } from "./apple";
-import { LORETTO_BG, displayWalletReward } from "./loretto-artwork";
+import { demoCafeArtworkPath, displayWalletReward, getDemoCafeCard } from "../business/demo-cafe-cards";
 
 export class GoogleWalletError extends Error {
   constructor(public readonly stage: string, public readonly status?: number) {
@@ -74,14 +74,14 @@ export function googleWalletObject(member: WalletMember) {
   const site = process.env.GOOGLE_WALLET_SITE_URL!;
   const mbVape = isMbVape(member.cafe);
   const gourmeal = isGourmeal(member.cafe);
-  const loretto = member.cafe.businessType === "CAFE" && /loretto/i.test(member.cafe.slug + member.cafe.name);
+  const demoBrand = getDemoCafeCard(member.cafe);
   const artTarget = Math.min(target, 99);
   const artStamps = ready ? artTarget : Math.min(stamps, artTarget);
   const progress = ready ? "Reward ready" : `${stamps}/${target} stamps`;
   const points = member.cafe.loyaltyMode === "POINTS";
   const firey = member.cafe.slug === fireyNashBrand.slug;
   const heroImage = firey ? walletImage(new URL(fireyNashBrand.walletStrip, site), "Firey Nash") : points ? undefined : gourmeal ? walletImage(new URL(gourmealStripPath(artStamps, artTarget, "google-strip"), site), progress)
-    : loretto ? walletImage(new URL("/api/wallet/artwork/loretto?asset=strip&stamps=" + artStamps + "&target=" + artTarget, site), progress) : mbVape
+    : demoBrand ? walletImage(new URL(demoCafeArtworkPath(demoBrand, "google-strip", { stamps: artStamps, target: artTarget }), site), progress) : mbVape
     ? walletImage(new URL(`${MB_VAPE_ARTWORK_PATH}?asset=strip&stamps=${artStamps}&target=${artTarget}`, site),
         ready ? "All stamps collected. Reward ready." : `${stamps} of ${target} stamps collected.`)
     : undefined;
@@ -89,13 +89,14 @@ export function googleWalletObject(member: WalletMember) {
     accountId: member.memberNumber, accountName: member.name,
     barcode: { type: "QR_CODE", value: `BL:${member.publicToken}`, alternateText: member.memberNumber },
     loyaltyPoints: { label: points ? (firey ? "FLAMES" : "POINTS") : ready ? "REWARD READY" : member.cafe.businessType === "BARBERSHOP" ? "VISITS" : "STAMPS",
-      balance: { string: points ? walletPointsValue(member.pointsBalance, "0") : `${gourmeal && ready ? target : stamps}/${target}` } },
+      balance: { string: points ? walletPointsValue(member.pointsBalance, "0") : `${(gourmeal || demoBrand) && ready ? target : stamps}/${target}` } },
     ...(heroImage ? { heroImage } : {}),
     textModulesData: points ? [
       { id: "checkout", header: "AT CHECKOUT", body: firey ? "Show your membership QR at checkout." : "Show your code to collect points or redeem a reward." },
     ] : [
-      { id: "reward", header: "YOUR REWARD", body: loretto ? displayWalletReward(getRewardName(member.cafe)) : getRewardName(member.cafe) },
+      { id: "reward", header: "YOUR REWARD", body: demoBrand?.id === "loretto" ? displayWalletReward(getRewardName(member.cafe)) : getRewardName(member.cafe) },
       ...(mbVape ? [{ id: "progress", header: "STAMPS", body: progress }] : []),
+      ...(demoBrand ? [{ id: "progress", header: ready ? "REWARD READY" : "STAMPS", body: `${ready ? target : stamps}/${target}` }] : []),
     ],
     linksModuleData: { uris: [{ id: "card", uri: new URL(`/card/${member.publicToken}`, site).href, description: "Open your BeLoyal card" }] } };
 }
@@ -105,8 +106,8 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
   const cafe = getMbVapeBrandColors(savedCafe);
   const mbVape = isMbVape(cafe);
   const gourmeal = isGourmeal(cafe);
-  const loretto = cafe.businessType === "CAFE" && /loretto/i.test(cafe.slug + cafe.name);
-  const displayName = walletBusinessName(cafe);
+  const demoBrand = getDemoCafeCard(cafe);
+  const displayName = demoBrand?.id === "kato" ? demoBrand.name : walletBusinessName(cafe);
   const fallback = new URL(process.env.GOOGLE_WALLET_LOGO_URL!);
   let logo = fallback;
   try { if (cafe.logoUrl) { const candidate = new URL(cafe.logoUrl); if (candidate.protocol === "https:") logo = candidate; } } catch { /* use fallback */ }
@@ -114,34 +115,22 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
   const firey = cafe.slug === fireyNashBrand.slug;
   if (firey) logo = new URL(fireyNashBrand.walletIcon, site);
   if (mbVape) logo = new URL(MB_VAPE_ARTWORK_PATH + "?asset=icon&v=2", site);
-  if (loretto) logo = new URL("/api/wallet/artwork/loretto?asset=icon&v=3", site);
+  if (demoBrand) logo = new URL(demoCafeArtworkPath(demoBrand, "icon"), site);
   if (gourmeal) logo = new URL(GOURMEAL.artwork + "?asset=icon&v=3", site);
   return {
-    issuerName: gourmeal || firey ? "BeLoyal" : displayName,
-    programName: mbVape || loretto || gourmeal || firey ? displayName : `${displayName} Rewards`,
+    issuerName: gourmeal || firey || demoBrand ? "BeLoyal" : displayName,
+    programName: mbVape || demoBrand || gourmeal || firey ? displayName : `${displayName} Rewards`,
     programLogo: walletImage(logo, displayName),
-    ...(loretto ? { accountNameLabel: "MEMBER" } : {}),
-    ...(gourmeal ? {
-      wideProgramLogo: walletImage(new URL(GOURMEAL.artwork + "?asset=wide-icon&v=3", site), displayName),
+    ...(gourmeal || mbVape || demoBrand ? {
+      ...(gourmeal ? { wideProgramLogo: walletImage(new URL(GOURMEAL.artwork + "?asset=wide-icon&v=3", site), displayName) } : {}),
+      ...(mbVape ? { wideProgramLogo: walletImage(new URL(MB_VAPE_ARTWORK_PATH + "?asset=google-logo&v=2", site), displayName) } : {}),
       accountNameLabel: "MEMBER",
       classTemplateInfo: {
-        cardTemplateOverride: {
-          cardRowTemplateInfos: [{
-            twoItems: {
-              startItem: { firstValue: { fields: [{ fieldPath: "object.accountName" }] } },
-              endItem: { firstValue: { fields: [{ fieldPath: "object.textModulesData['reward']" }] } },
-            },
-          }],
-        },
-      },
-    } : {}),
-    ...(mbVape ? {
-      wideProgramLogo: walletImage(new URL(MB_VAPE_ARTWORK_PATH + "?asset=google-logo&v=2", site), displayName),
-      accountNameLabel: "MEMBER",
-      classTemplateInfo: {
-        cardBarcodeSectionDetails: {
-          firstTopDetail: { fieldSelector: { fields: [{ fieldPath: "object.textModulesData['progress']" }] } },
-        },
+        ...(mbVape || demoBrand ? {
+          cardBarcodeSectionDetails: {
+            firstTopDetail: { fieldSelector: { fields: [{ fieldPath: "object.textModulesData['progress']" }] } },
+          },
+        } : {}),
         cardTemplateOverride: {
           cardRowTemplateInfos: [{
             twoItems: {
@@ -153,7 +142,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
       },
     } : {}),
     reviewStatus: "UNDER_REVIEW",
-    hexBackgroundColor: firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : loretto ? LORETTO_BG : /^#[0-9a-f]{6}$/i.test(cafe.backgroundColor) ? cafe.backgroundColor : "#111111",
+    hexBackgroundColor: firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? (/^#[0-9a-f]{6}$/i.test(cafe.backgroundColor) ? cafe.backgroundColor : "#111111"),
     ...(settings ? { merchantLocations: walletLocations(settings).map(({ latitude, longitude }) => ({ latitude, longitude })) } : {}),
   };
 }
