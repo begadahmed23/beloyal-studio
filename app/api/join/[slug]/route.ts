@@ -1,3 +1,5 @@
+import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
+import { isEligibleForDirectPharmacyConsent, PHARMACY_CONSENT_VERSION } from "@/lib/pharmacy/consent";
 import { randomBytes } from "crypto";
 
 import { Prisma } from "@prisma/client";
@@ -33,6 +35,8 @@ const joinRequestSchema = z
     locationId: z.string().min(1).max(40).regex(/^[a-z0-9]+$/).optional(),
     privacyAccepted: z.boolean().optional(),
     marketingConsent: z.boolean().optional(),
+    pharmacyWalletConsent: z.literal(true).optional(),
+    pharmacyConsent: z.literal(PHARMACY_CONSENT_VERSION).optional(),
 
     name: z
       .string()
@@ -379,6 +383,7 @@ export async function POST(
       select: {
         id: true,
         isActive: true,
+        businessType: true,
       },
     });
 
@@ -390,6 +395,13 @@ export async function POST(
         },
         404
       );
+    }
+
+    const pharmacy = cafe.businessType === "PHARMACY";
+    const medicationConsentRequired = pharmacy && pharmacyProcessingEnabled(slug);
+    if (action === "join" && pharmacy && (!validationResult.data.privacyAccepted ||
+      !validationResult.data.marketingConsent || (medicationConsentRequired && (!validationResult.data.pharmacyConsent || !validationResult.data.pharmacyWalletConsent)))) {
+      return jsonResponse({ error: "Check every consent box to create your card." }, 400);
     }
 
     async function openExistingCard(customer: { id: string; publicToken: string | null; phone: string | null }) {
@@ -456,6 +468,10 @@ export async function POST(
       );
     }
 
+    if (medicationConsentRequired && !isEligibleForDirectPharmacyConsent(birthday)) {
+      return jsonResponse({ error: "Contact the pharmacy about consent for children under 15." }, 400);
+    }
+
     const locationId = validationResult.data.locationId;
     const joinLocation = locationId
       ? await prisma.cafeLocation.findUnique({
@@ -481,6 +497,9 @@ export async function POST(
             privacyAcceptedAt: acceptedAt,
             privacyVersion: "2026-11-18",
             marketingConsentAt: acceptedAt,
+            ...(medicationConsentRequired && {
+              pharmacyConsentAt: acceptedAt, pharmacyWalletConsentAt: acceptedAt, pharmacyConsentVersion: PHARMACY_CONSENT_VERSION,
+            }),
           },
           select: {
             publicToken: true,

@@ -638,3 +638,64 @@ test('the one-time production Wallet refresh is authenticated, tenant-scoped, an
     }
   }
 });
+
+test("only the verified pharmacy Apple pass carries medication names and the staff pass contains a generic reminder", async () => {
+  const pharmacy = { ...member, cafe: { ...member.cafe, name: "Test Pharmacy", slug: "test-pharmacy",
+    businessType: "PHARMACY", backgroundColor: "#FFF6E7", primaryColor: "#651E35", secondaryColor: "#AD864A" } };
+  const medicationName = "دواء اختبار XR 5mg";
+  const { createAppleWalletPass } = load("lib/wallet/apple.ts");
+  const { createPrivatePharmacyApplePass, staffPharmacyNotice } = load("lib/pharmacy/apple.ts");
+  const ordinary = unzipSync(await createAppleWalletPass(pharmacy));
+  assert.equal(JSON.stringify(JSON.parse(ordinary["pass.json"].toString())).includes(medicationName), false);
+  const serial = "pharmacy-member-test";
+  const verified = unzipSync(await createAppleWalletPass(pharmacy, undefined, undefined, undefined,
+    { serial, notice: `غير متوفر / Missing: ${medicationName}`, monthlyMedications: [medicationName, "Test Capsule 2"] }));
+  const verifiedPass = JSON.parse(verified["pass.json"]);
+  assert.equal(verifiedPass.serialNumber, serial);
+  assert.notEqual(verifiedPass.authenticationToken, JSON.parse(ordinary["pass.json"]).authenticationToken);
+  assert.equal(verifiedPass.sharingProhibited, true);
+  const notification = verifiedPass.storeCard.backFields.find(field => field.key === "pharmacy-availability");
+  assert.equal(notification.changeMessage, "%@");
+  assert.match(notification.value, /دواء اختبار XR 5mg/);
+  const monthly = verifiedPass.storeCard.backFields.find(field => field.key === "pharmacy-monthly-medications");
+  assert.equal(monthly.value, `${medicationName}\nTest Capsule 2`);
+  assert.equal(Object.hasOwn(monthly, "changeMessage"), false);
+  assert.equal(verifiedPass.barcodes[0].message, `BL:${pharmacy.publicToken}`);
+  assert.notDeepEqual(verified["strip.png"], undefined);
+
+  const keyBefore = process.env.PHARMACY_ENCRYPTION_KEY;
+  process.env.PHARMACY_ENCRYPTION_KEY = "34".repeat(32);
+  try {
+    const scope = { cafeId: "tenant-test", customerId: pharmacy.id };
+    const recurring = { id: "recurring-test", encryptedName: load("lib/pharmacy/medications.ts").encryptMedication(medicationName, { ...scope, id: "recurring-test" }) };
+    const db = {
+      pharmacyMedication: { findMany: async ({ where }) => {
+        assert.deepEqual(where, { ...scope, archivedAt: null });
+        return [recurring];
+      } },
+      pharmacyMissingMedication: { findMany: async ({ where }) => {
+        assert.deepEqual(where, { ...scope, id: { in: ["missing-test"] }, resolvedAt: null });
+        return [];
+      } },
+      pharmacyAudit: { create: async ({ data }) => assert.equal(JSON.stringify(data).includes(medicationName), false) },
+    };
+    const pass = { ...scope, customer: pharmacy, noticeIds: ["missing-test"] };
+    const current = unzipSync(await createPrivatePharmacyApplePass({ kind: "customer", pass, serial }, undefined, db));
+    const details = JSON.parse(current["pass.json"]).storeCard.backFields;
+    assert.equal(details.find(field => field.key === "pharmacy-monthly-medications").value, medicationName);
+    assert.equal(Object.hasOwn(details.find(field => field.key === "pharmacy-availability"), "changeMessage"), false);
+  } finally {
+    if (keyBefore === undefined) delete process.env.PHARMACY_ENCRYPTION_KEY;
+    else process.env.PHARMACY_ENCRYPTION_KEY = keyBefore;
+  }
+
+  const staff = unzipSync(await createPrivatePharmacyApplePass({ kind: "staff", serial: "pharmacy-staff-test",
+    pass: { cafe: pharmacy.cafe, noticeId: "abcdefgh-staff-id" } }));
+  const staffPass = JSON.parse(staff["pass.json"]);
+  assert.equal(staffPass.generic.backFields[0].value, staffPharmacyNotice("abcdefgh-staff-id"));
+  assert.equal(staffPass.generic.backFields[0].changeMessage, "%@");
+  assert.match(staffPass.generic.backFields[1].value, /\/dashboard\/missing-medications$/);
+  assert.equal(JSON.stringify(staffPass).includes(medicationName), false);
+  assert.equal(JSON.stringify(staffPass).includes(member.name), false);
+  assert.equal(Object.hasOwn(staffPass, "barcodes"), false);
+});

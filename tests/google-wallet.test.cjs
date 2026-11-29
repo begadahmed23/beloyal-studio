@@ -25,6 +25,7 @@ const moduleObject = { exports: {} };
 vm.runInNewContext(source, { exports: moduleObject.exports, require: id => {
   if (id === '@/lib/prisma') return { prisma: { customer: { findUnique: async () => savedMember } } };
   if (id.includes('loyalty-target')) return loadPureModule('lib/business/loyalty-target.ts');
+  if (id === '../pharmacy/branding') return loadPureModule('lib/pharmacy/branding.ts');
   if (id.startsWith('../business/')) return loadPureModule(`lib/business/${id.slice('../business/'.length)}.ts`);
   if (id.startsWith('./')) return loadPureModule(`lib/wallet/${id.slice(2)}.ts`);
   return require(id);
@@ -194,4 +195,17 @@ test('Google campaigns request notifications for manual and repeated birthday co
  passSaved = false;
  assert.equal(await wallet.sendGoogleWalletMessage(member.id, 'unsaved', 'Gourmeal', birthday), false);
  assert.equal(sends().length, 4);
+});
+
+test("pharmacy Google art uses capsule slots and pharmacy updates contain generic text", async () => {
+ const cafe = { ...member.cafe, name: "Test Pharmacy", slug: "test-pharmacy", businessType: "PHARMACY", backgroundColor: "#FFF6E7" };
+ const object = wallet.googleWalletObject({ ...member, cafe });
+ assert.match(object.heroImage.sourceUri.uri, /artwork\/pharmacy\?stamps=3&target=6$/);
+ assert.equal(wallet.googleClassBrand(cafe).hexBackgroundColor, "#FFF6E7");
+ messageStatus = 200;
+ passSaved = true;
+ assert.equal(await wallet.sendGooglePharmacyUpdate("one", "sample-job", cafe.name), "sent");
+ assert.deepEqual(JSON.parse(calls.at(-1).body).message, {
+   id: "sample-job", header: cafe.name, body: "Please contact the pharmacy for a private update about your visit.", messageType: "TEXT_AND_NOTIFY",
+ });
 });

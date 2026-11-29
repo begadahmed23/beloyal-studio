@@ -1,3 +1,4 @@
+import { createPrivatePharmacyApplePass, findPrivatePharmacyPass, isPharmacyAppleSerial, privateWalletPassResponse } from "@/lib/pharmacy/apple";
 import { getWalletNotificationSettings } from "@/lib/wallet/notification-settings";
 import { getWalletMessage } from "@/lib/wallet/messages";
 import { isGourmeal } from "@/lib/business/gourmeal";
@@ -46,21 +47,26 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
       if (!ids.length) return reply(204);
       const since = request.nextUrl.searchParams.get("passesUpdatedSince");
       if (since && !/^\d{1,16}$/.test(since)) return reply(400);
+      const pharmacyPasses = await Promise.all(ids.filter(isPharmacyAppleSerial).map(id => findPrivatePharmacyPass(id, type)));
       const registered = await prisma.customer.findMany({ where: { id: { in: ids }, cafe: { isActive: true } },
         select: { id: true, updatedAt: true, cafe: { select: { slug: true, updatedAt: true } } } });
       const members = registered.filter(member => walletPassTypeForBusiness(type, member.cafe.slug));
       const messageVersions = new Map(await Promise.all(members.map(async (member) => [member.id, (await getWalletMessage(member.id))?.updatedAt ?? 0] as const)));
       const version = (member: typeof members[number]) => Math.max(designVersion(member.cafe.slug), member.updatedAt.getTime(), member.cafe.updatedAt.getTime(), messageVersions.get(member.id) ?? 0);
-      const changed = members.filter((member) => !since || version(member) > Number(since));
+      const versions = members.map(member => ({ serial: member.id, version: version(member) }));
+      for (const pass of pharmacyPasses) if (pass) versions.push({ serial: pass.serial, version: pass.version });
+      const changed = versions.filter(pass => !since || pass.version > Number(since));
       if (!changed.length) return reply(204);
-      return NextResponse.json({ serialNumbers: changed.map((member) => member.id),
-        lastUpdated: String(Math.max(...members.map(version))) }, { headers });
+      return NextResponse.json({ serialNumbers: changed.map(pass => pass.serial),
+        lastUpdated: String(Math.max(...versions.map(pass => pass.version))) }, { headers });
     }
     const serial = downloading ? path[2] : path[4];
     if (!identifier(serial) || (registering && !identifier(path[1]))) return reply(400);
     if (!validWalletAuth(serial, request.headers.get("authorization"), type)) return reply(401);
-    const member = await prisma.customer.findFirst({ where: { id: serial, cafe: { isActive: true } }, select });
-    if (!member || !walletPassTypeForBusiness(type, member.cafe.slug)) return reply(404);
+    const isPrivatePharmacy = isPharmacyAppleSerial(serial);
+    const privatePass = isPrivatePharmacy ? await findPrivatePharmacyPass(serial, type) : null;
+    const member = isPrivatePharmacy ? null : await prisma.customer.findFirst({ where: { id: serial, cafe: { isActive: true } }, select });
+    if (!privatePass && (!member || !walletPassTypeForBusiness(type, member.cafe.slug))) return reply(404);
     if (registering) {
       if (method === "DELETE") { await unregisterWalletDevice(path[1], serial, type); return reply(200); }
       if (method !== "POST") return reply(405);
@@ -84,6 +90,8 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
       return reply(added ? 201 : 200);
     }
     if (method !== "GET") return reply(405);
+    if (privatePass) return privateWalletPassResponse(await createPrivatePharmacyApplePass(privatePass, type));
+    if (!member) return reply(404);
     const message = await getWalletMessage(member.id);
     const modified = Math.max(designVersion(member.cafe.slug), member.updatedAt.getTime(), member.cafe.updatedAt.getTime(), message?.updatedAt ?? 0);
     // Authenticated Wallet pass downloads always return the freshly generated

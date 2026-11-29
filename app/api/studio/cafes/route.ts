@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { PHARMACY_COLORS } from "@/lib/pharmacy/branding";
 import { dashboardPaletteSelect, dashboardPaletteUpdate, getDashboardPalette } from "@/lib/business/dashboard-palette";
 import { NextRequest, NextResponse } from "next/server";
 import { BusinessType, Prisma, RestaurantCategory } from "@prisma/client";
@@ -562,6 +564,15 @@ export async function POST(
           ? (body.businessType as BusinessType)
           : null;
 
+    const pharmacy = businessType === "PHARMACY";
+    const pharmacySettings = pharmacy ? z.object({
+      branches: z.array(z.string().trim().min(1).max(80)).min(1).max(50)
+        .refine(names => new Set(names.map(name => name.toLowerCase())).size === names.length),
+      cashiersPerBranch: z.number().int().min(1).max(5),
+    }).safeParse(body.pharmacy) : null;
+    if (pharmacySettings && (!pharmacySettings.success || body.storeLimit !== pharmacySettings.data.branches.length)) {
+      return NextResponse.json({ message: "Enter a unique name for each branch and a cashier limit from 1 to 5." }, { status: 400 });
+    }
     const firey = businessType === "RESTAURANT" &&
       (isFireyNashName(cafeName) || createSlug(requestedSlug) === fireyNashBrand.slug);
     const minimumStores = firey ? fireyNashBrand.branches.length : 1;
@@ -570,7 +581,7 @@ export async function POST(
       return NextResponse.json({ message: `Enter a whole number of stores, at least ${minimumStores}.` }, { status: 400 });
     }
 
-    const loyaltyMode = firey ? "POINTS" : body.loyaltyMode ?? (businessType === "RESTAURANT" ? "POINTS" : "STAMPS");
+    const loyaltyMode = pharmacy ? "STAMPS" : firey ? "POINTS" : body.loyaltyMode ?? (businessType === "RESTAURANT" ? "POINTS" : "STAMPS");
     const rate = earningRateSchema.safeParse(body.pointsPerHundred ?? "10");
     const period = body.billingPeriod;
     if ((loyaltyMode !== "STAMPS" && loyaltyMode !== "POINTS") || !rate.success ||
@@ -758,7 +769,7 @@ export async function POST(
 
     const savedTheme = dashboardThemeOptions
       .find(option => option.value === body.theme)?.value ?? DEFAULT_DASHBOARD_THEME;
-    const theme = firey && !isRestaurantPalette(savedTheme) ? "RED_ORANGE_DARK" : savedTheme;
+    const theme = pharmacy ? "MODERN_MINIMAL" : firey && !isRestaurantPalette(savedTheme) ? "RED_ORANGE_DARK" : savedTheme;
 
     const cardTheme = isRestaurantPalette(theme) ? theme : getDefaultBusinessTheme(businessType);
     const useFireyPalette = firey && cardTheme === "RED_ORANGE_DARK";
@@ -767,7 +778,7 @@ export async function POST(
 
     const baseDashboardTheme = theme === APPLE_GREEN_DASHBOARD_THEME ? DEFAULT_DASHBOARD_THEME : theme;
     const [dashboardPrimaryColor, dashboardSecondaryColor, dashboardBackgroundColor] = useFireyPalette
-      ? FIREY_NASH_COLORS : getDashboardThemeColors(baseDashboardTheme);
+      ? FIREY_NASH_COLORS : pharmacy ? PHARMACY_COLORS : getDashboardThemeColors(baseDashboardTheme);
 
     const cafe =
       await prisma.cafe.create({
@@ -780,6 +791,10 @@ export async function POST(
           pointsPerHundred: rate.data,
           proposedBillingPeriod: period,
           storeLimit,
+          ...(pharmacySettings?.success && {
+            pharmacyCashiersPerBranch: pharmacySettings.data.cashiersPerBranch,
+            locations: { create: pharmacySettings.data.branches.map(name => ({ name })) },
+          }),
           ...(firey && {
             logoUrl: fireyNashBrand.logo,
             instagramUrl: fireyNashBrand.instagramUrl,
@@ -798,7 +813,7 @@ export async function POST(
           dashboardPrimaryColor,
           dashboardSecondaryColor,
           dashboardBackgroundColor,
-          ...(savedTheme === APPLE_GREEN_DASHBOARD_THEME && dashboardPaletteUpdate({ theme: savedTheme })),
+          ...(!pharmacy && savedTheme === APPLE_GREEN_DASHBOARD_THEME && dashboardPaletteUpdate({ theme: savedTheme })),
 
           rewardTarget,
 

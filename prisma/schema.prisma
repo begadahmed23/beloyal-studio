@@ -18,6 +18,8 @@ model Cafe {
   pointsRewards                 PointsReward[]
   pointsTransactions            PointsTransaction[]
   proposedBillingPeriod         BillingPeriod?
+  pharmacyCashiersPerBranch     Int?
+  pharmacyStaffPass             PharmacyStaffPass?
   storeLimit                    Int                        @default(1)
   spendingTrackingEnabled       Boolean                    @default(true)
   instagramUrl                  String?
@@ -138,6 +140,15 @@ model Customer {
   joinLocation         CafeLocation?              @relation("CustomerJoinLocation", fields: [cafeId, joinLocationId], references: [cafeId, id], onDelete: NoAction)
   review               CustomerReview?
   feedbackRewardedAt   DateTime?
+  pharmacyConsentVersion String?
+  pharmacyConsentAt DateTime?
+  pharmacyWalletConsentAt DateTime?
+  pharmacyIdentityVerifiedAt DateTime?
+  pharmacyConsentWithdrawnAt DateTime?
+  pharmacyMedications PharmacyMedication[]
+  pharmacyVisits PharmacyVisit[]
+  pharmacyWalletJobs PharmacyWalletJob[]
+  pharmacyCustomerPass PharmacyCustomerPass?
   privacyAcceptedAt DateTime?
   privacyVersion String?
   marketingConsentAt DateTime?
@@ -336,6 +347,7 @@ enum BusinessType {
   VAPE
   OTHER
   RESTAURANT
+  PHARMACY
 }
 
 enum CafeTheme {
@@ -472,4 +484,95 @@ model PointsTransaction {
   @@index([cafeId, customerId, createdAt])
   @@index([cafeId, createdAt])
   @@index([cafeId, purchaseId])
+}
+
+model PharmacyMedication {
+  id            String @id @default(uuid())
+  cafeId        String
+  customerId    String
+  encryptedName String
+  updatedAt     DateTime @updatedAt
+  archivedAt    DateTime?
+  customer      Customer @relation(fields: [cafeId, customerId], references: [cafeId, id], onDelete: Cascade)
+  missing       PharmacyMissingMedication[]
+
+  @@unique([cafeId, customerId, id])
+  @@index([cafeId, customerId, archivedAt])
+}
+
+model PharmacyMissingMedication {
+  id            String @id @default(uuid())
+  cafeId        String
+  customerId    String
+  medicationId  String
+  encryptedName String
+  recordedAt    DateTime @default(now())
+  resolvedAt    DateTime?
+  resolution    String?
+  reminderDueAt DateTime
+  remindedAt    DateTime?
+  medication    PharmacyMedication @relation(fields: [cafeId, customerId, medicationId], references: [cafeId, customerId, id], onDelete: Cascade)
+
+  @@index([cafeId, resolvedAt, recordedAt])
+  @@index([resolvedAt, remindedAt, reminderDueAt])
+}
+
+model PharmacyVisit {
+  cafeId     String
+  customerId String
+  requestId  String @db.Uuid
+  actorId    String
+  createdAt  DateTime @default(now())
+  customer   Customer @relation(fields: [cafeId, customerId], references: [cafeId, id], onDelete: Cascade)
+
+  @@id([cafeId, customerId, requestId])
+}
+
+model PharmacyAudit {
+  id          String @id @default(uuid())
+  cafeId      String
+  actorId     String
+  subjectId   String?
+  action      String
+  createdAt   DateTime @default(now())
+
+  @@index([cafeId, createdAt])
+}
+
+model PharmacyWalletJob {
+  id          String @id @default(uuid())
+  cafeId      String
+  subjectId   String
+  kind        String
+  dedupeKey   String @unique
+  missingIds  String[]
+  nextRunAt   DateTime @default(now())
+  attempts    Int @default(0)
+  completedAt DateTime?
+  cancelledAt DateTime?
+  customer    Customer @relation(fields: [cafeId, subjectId], references: [cafeId, id], onDelete: Cascade)
+
+  @@index([completedAt, cancelledAt, nextRunAt])
+}
+
+model PharmacyStaffPass {
+  serial     String @id @default(uuid())
+  cafeId     String @unique
+  ownerId    String
+  updatedAt  DateTime @updatedAt
+  noticeId   String?
+  cafe       Cafe @relation(fields: [cafeId], references: [id], onDelete: Cascade)
+}
+
+model PharmacyCustomerPass {
+  serial     String @id @default(uuid())
+  cafeId     String
+  customerId String
+  updatedAt  DateTime @updatedAt
+  claimHash  String? @unique
+  claimUntil DateTime?
+  noticeIds  String[]
+  customer   Customer @relation(fields: [cafeId, customerId], references: [cafeId, id], onDelete: Cascade)
+
+  @@unique([cafeId, customerId])
 }

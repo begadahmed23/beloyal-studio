@@ -1,4 +1,5 @@
 "use client";
+import { PHARMACY_PROCESSING_CONSENT_TEXT, PHARMACY_WALLET_CONSENT_TEXT, PHARMACY_CONSENT_VERSION } from "@/lib/pharmacy/consent";
 import { phoneDigits } from "@/lib/business/phone-digits";
 import LanguageToggle, { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 import { fireyNashBrand, restaurantCategories } from "@/lib/business/points";
@@ -15,6 +16,7 @@ type JoinFormProps = {
   locationId?: string;
   cafeName: string;
   businessType: BusinessType;
+  medicationConsentRequired?: boolean;
   pointsMode?: boolean;
   restaurantCategory?: RestaurantCategory;
   theme: JoinTheme;
@@ -36,6 +38,7 @@ export default function JoinForm({
   locationId,
   cafeName,
   businessType,
+  medicationConsentRequired = false,
   pointsMode,
   restaurantCategory,
   theme,
@@ -57,13 +60,18 @@ export default function JoinForm({
   const [phone, setPhone] = useState("");
   const [instagram, setInstagram] = useState("");
   const [birthday, setBirthday] = useState("");
-  const [privacyAccepted, setPrivacyAccepted] = useState(true);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [pharmacyConsent, setPharmacyConsent] = useState(false);
+  const [pharmacyWalletConsent, setPharmacyWalletConsent] = useState(false);
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [error, setError] = useState("");
   const [showConsentError, setShowConsentError] = useState(false);
   const consentAlert = useRef<HTMLDivElement>(null);
+  const medicationConsentMissing = medicationConsentRequired && (!pharmacyConsent || !pharmacyWalletConsent);
   const consentError =
-    mode === "join" && showConsentError && (!privacyAccepted || !marketingConsent)
+    mode === "join" && showConsentError && medicationConsentMissing
+      ? (arabic ? "وافق على جميع الخانات لإنشاء البطاقة." : "Check every consent box to create your card.")
+      : mode === "join" && showConsentError && (!privacyAccepted || !marketingConsent)
       ? !privacyAccepted && !marketingConsent
         ? t("Check both boxes to create your card.")
         : !privacyAccepted
@@ -136,6 +144,8 @@ export default function JoinForm({
       birthday?: string;
       privacyAccepted?: boolean;
       marketingConsent?: boolean;
+      pharmacyWalletConsent?: boolean;
+      pharmacyConsent?: typeof PHARMACY_CONSENT_VERSION;
     } = {
       action: mode,
       ...(cleanPhone ? { phone: cleanPhone } : {}),
@@ -155,13 +165,17 @@ export default function JoinForm({
         return;
       }
 
-      if (!privacyAccepted || !marketingConsent) {
+      if (!privacyAccepted || !marketingConsent || medicationConsentMissing) {
         setShowConsentError(true);
         return;
       }
       requestBody.locationId = locationId;
       requestBody.privacyAccepted = privacyAccepted;
       requestBody.marketingConsent = marketingConsent;
+      if (medicationConsentRequired) {
+        requestBody.pharmacyConsent = PHARMACY_CONSENT_VERSION;
+        requestBody.pharmacyWalletConsent = pharmacyWalletConsent;
+      }
       requestBody.name = cleanName;
       requestBody.birthday = birthday;
     }
@@ -424,15 +438,25 @@ export default function JoinForm({
                 onInvalid={handleConsentInvalid} aria-invalid={Boolean(consentError) && !privacyAccepted}
                 aria-describedby={consentError && !privacyAccepted ? "join-consent-error" : undefined}
                 className="mt-0.5 h-5 w-5 shrink-0" />
-              <span>{t("I agree to the") + " "}<a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">{t("Privacy Policy")}</a>{" " + t("and use of my data for loyalty membership.")}</span>
+              <span>{t("I agree to the") + " "}<a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">{arabic ? "الشروط والأحكام" : "Terms and Conditions"}</a>{arabic ? " و" : " and "}<a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">{t("Privacy Policy")}</a>{" " + t("and use of my data for loyalty membership.")}</span>
             </label>
             <label className="flex min-h-11 items-start gap-3 py-1.5">
               <input type="checkbox" required checked={marketingConsent} onChange={event => setMarketingConsent(event.target.checked)}
                 onInvalid={handleConsentInvalid} aria-invalid={Boolean(consentError) && !marketingConsent}
                 aria-describedby={consentError && !marketingConsent ? "join-consent-error" : undefined}
                 className="mt-0.5 h-5 w-5 shrink-0" />
-              <span>{arabic ? <>أنا موافق على استلام عروض من <bdi>{cafeName}</bdi>.</> : <>I agree to receive offers from {cafeName}.</>}</span>
+              <span>{arabic ? <>أنا موافق على استلام عروض وإشعارات من <bdi>{cafeName}</bdi>.</> : <>I agree to receive offers and notifications from {cafeName}.</>}</span>
             </label>
+            {medicationConsentRequired && <label className="flex min-h-11 items-start gap-3 py-1.5">
+              <input type="checkbox" required checked={pharmacyConsent} onChange={event => setPharmacyConsent(event.target.checked)}
+                onInvalid={handleConsentInvalid} className="mt-0.5 h-5 w-5 shrink-0" />
+              <span>{PHARMACY_PROCESSING_CONSENT_TEXT[arabic ? "ar" : "en"]}</span>
+            </label>}
+            {medicationConsentRequired && <label className="flex min-h-11 items-start gap-3 py-1.5">
+              <input type="checkbox" required checked={pharmacyWalletConsent} onChange={event => setPharmacyWalletConsent(event.target.checked)}
+                onInvalid={handleConsentInvalid} className="mt-0.5 h-5 w-5 shrink-0" />
+              <span>{PHARMACY_WALLET_CONSENT_TEXT[arabic ? "ar" : "en"]}</span>
+            </label>}
             {consentError && (
               <div id="join-consent-error" ref={consentAlert} role="alert"
                 className={`scroll-m-4 rounded-xl border px-3 py-2.5 text-sm font-medium leading-5 ${theme.light ? "border-rose-200 bg-rose-50 text-rose-900" : "border-rose-300/35 bg-rose-950 text-rose-100"}`}>

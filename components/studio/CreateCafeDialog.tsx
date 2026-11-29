@@ -59,6 +59,8 @@ export default function CreateCafeDialog({
   const [cafeName, setCafeName] = useState("");
   const [slug, setSlug] = useState("");
   const [storeLimit, setStoreLimit] = useState("1");
+  const [branches, setBranches] = useState<string[]>([]);
+  const [cashiersPerBranch, setCashiersPerBranch] = useState("5");
   const [accountName, setAccountName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -77,6 +79,7 @@ export default function CreateCafeDialog({
   const terminology =
     getBusinessTerminology(businessType);
   const businessLabel = businessTypeLabels[businessType];
+  const pharmacy = businessType === "PHARMACY";
   const firey = businessType === "RESTAURANT" && isFireyNashName(cafeName);
 
   function applyFireyDefaults() {
@@ -92,6 +95,8 @@ export default function CreateCafeDialog({
     setCafeName("");
     setSlug("");
     setStoreLimit("1");
+    setBranches([]);
+    setCashiersPerBranch("5");
     setAccountName("");
     setEmail("");
     setPassword("");
@@ -115,6 +120,7 @@ export default function CreateCafeDialog({
       getBusinessTerminology(nextBusinessType);
 
     setBusinessType(nextBusinessType);
+    if (nextBusinessType === "PHARMACY" && Number(storeLimit) > 50) setStoreLimit("1");
     setLoyaltyMode(nextBusinessType === "RESTAURANT" ? "POINTS" : "STAMPS");
     if (nextBusinessType === "RESTAURANT" && isFireyNashName(cafeName)) applyFireyDefaults();
     else if (nextBusinessType === "RESTAURANT") setTheme("RED_ORANGE_LIGHT");
@@ -174,11 +180,15 @@ export default function CreateCafeDialog({
           cafeName,
           slug,
           storeLimit: Number(storeLimit),
+          ...(pharmacy && { pharmacy: {
+            branches: Array.from({ length: Number(storeLimit) }, (_, index) => branches[index] ?? ""),
+            cashiersPerBranch: Number(cashiersPerBranch),
+          } }),
           ownerName: accountName,
           email,
           password,
           rewardName,
-          rewardTarget: Number(rewardTarget),
+          rewardTarget: Number(rewardTarget) + (pharmacy ? 1 : 0),
           ...(monthlyPrice !== null && monthlyPrice !== "" && { monthlyPrice: Number(monthlyPrice) }),
           theme,
         }),
@@ -350,11 +360,26 @@ export default function CreateCafeDialog({
                 <label htmlFor="studio-store-limit" className="mb-2 block text-sm font-medium text-[#48484D]">
                   Number of stores
                 </label>
-                <input id="studio-store-limit" type="number" min={firey ? fireyNashBrand.branches.length : 1} max={2147483647} step={1}
+                <input id="studio-store-limit" type="number" min={firey ? fireyNashBrand.branches.length : 1} max={pharmacy ? 50 : 2147483647} step={1}
                   value={storeLimit} onChange={event => setStoreLimit(event.target.value)} required
                   disabled={loading} className={inputClassName} />
-                <p className="mt-2 text-xs text-[#686871]">{firey ? "سيدي جابر and النقل والهندسة are added with the Firey Nash logo and flame card." : "Each store includes one cashier account and one signup QR."}</p>
+                <p className="mt-2 text-xs text-[#686871]">{firey ? "سيدي جابر and النقل والهندسة are added with the Firey Nash logo and flame card." : "Each branch has its own signup QR."}</p>
               </div>
+              {pharmacy && <>
+                <label className="text-sm">Cashier accounts per branch
+                  <input type="number" min={1} max={5} required value={cashiersPerBranch}
+                    onChange={event => setCashiersPerBranch(event.target.value)} className={inputClassName} />
+                </label>
+                {Array.from({ length: Math.max(0, Math.min(Number(storeLimit) || 0, 50)) }, (_, index) =>
+                  <label key={index} className="text-sm">Branch {index + 1} name
+                    <input dir="auto" required maxLength={80} className={inputClassName} value={branches[index] ?? ""}
+                      onChange={event => {
+                        const name = event.target.value;
+                        setBranches(current => Object.assign([...current], { [index]: name }));
+                      }} />
+                  </label>
+                )}
+              </>}
             </div>
           </section>
 
@@ -478,7 +503,7 @@ export default function CreateCafeDialog({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="text-sm">Loyalty mode
-                <select className={inputClassName} value={loyaltyMode} disabled={firey} onChange={event => setLoyaltyMode(event.target.value === "POINTS" ? "POINTS" : "STAMPS")}>
+                <select className={inputClassName} value={loyaltyMode} disabled={firey || pharmacy} onChange={event => setLoyaltyMode(event.target.value === "POINTS" ? "POINTS" : "STAMPS")}>
                   <option value="STAMPS">Stamps</option><option value="POINTS">Points</option>
                 </select>
               </label>
@@ -513,13 +538,13 @@ export default function CreateCafeDialog({
 
               {loyaltyMode === "STAMPS" && <div>
                 <label className="mb-2 block text-sm font-medium text-[#48484D]">
-                  Reward visit
+                  {pharmacy ? "Stamp target" : "Reward visit"}
                 </label>
 
                 <input
                   type="number"
-                  min={2}
-                  max={30}
+                  min={pharmacy ? 1 : 2}
+                  max={pharmacy ? 29 : 30}
                   value={rewardTarget}
                   onChange={(event) =>
                     setRewardTarget(event.target.value)
@@ -529,7 +554,7 @@ export default function CreateCafeDialog({
                   className={inputClassName}
                 />
                 <p className="mt-1.5 text-sm text-[#626267]">
-                  A target of 7 means 6 paid visits, then the reward on visit 7.
+                  {pharmacy ? "The reward unlocks after this many stamps." : "A target of 7 means 6 paid visits, then the reward on visit 7."}
                 </p>
               </div>}
               <label className="text-sm">Quote period
@@ -565,7 +590,7 @@ export default function CreateCafeDialog({
             </div>
             <div className="mt-5">
               <p className="mb-2 text-sm font-medium text-[#48484D]">Dashboard theme</p>
-              <ThemeGallery businessType={businessType} value={theme} onChange={setTheme} disabled={loading} />
+              {pharmacy ? <p className="text-sm text-[#686871]">Burgundy, cream and gold</p> : <ThemeGallery businessType={businessType} value={theme} onChange={setTheme} disabled={loading} />}
             </div>
 
             <div className="mt-5 flex items-start gap-3 rounded-xl border border-black/[0.06] bg-gradient-to-r from-[#F4F5F6] to-[#FAFAFB] px-4 py-3.5">

@@ -1,3 +1,4 @@
+import { pharmacyArtworkPath } from "../pharmacy/branding";
 import { fireyNashBrand, walletPointsValue } from "../business/points";
 import { getRewardName } from "../business/terminology";
 import { createHash, sign } from "node:crypto";
@@ -84,7 +85,7 @@ export function googleWalletObject(member: WalletMember) {
     : demoBrand ? walletImage(new URL(demoCafeArtworkPath(demoBrand, "google-strip", { stamps: artStamps, target: artTarget }), site), progress) : mbVape
     ? walletImage(new URL(`${MB_VAPE_ARTWORK_PATH}?asset=strip&stamps=${artStamps}&target=${artTarget}`, site),
         ready ? "All stamps collected. Reward ready." : `${stamps} of ${target} stamps collected.`)
-    : undefined;
+    : member.cafe.businessType === "PHARMACY" ? walletImage(new URL(pharmacyArtworkPath(artStamps, artTarget), site), progress) : undefined;
   return { id: objectId(member.id), classId: classId(member.cafe.slug), state: "ACTIVE",
     accountId: member.memberNumber, accountName: member.name,
     barcode: { type: "QR_CODE", value: `BL:${member.publicToken}`, alternateText: member.memberNumber },
@@ -113,6 +114,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
   try { if (cafe.logoUrl) { const candidate = new URL(cafe.logoUrl); if (candidate.protocol === "https:") logo = candidate; } } catch { /* use fallback */ }
   const site = process.env.GOOGLE_WALLET_SITE_URL!;
   const firey = cafe.slug === fireyNashBrand.slug;
+  if (cafe.businessType === "PHARMACY" && logo === fallback) logo = new URL("/api/wallet/artwork/pharmacy?asset=icon", site);
   if (firey) logo = new URL(fireyNashBrand.walletIcon, site);
   if (mbVape) logo = new URL(MB_VAPE_ARTWORK_PATH + "?asset=icon&v=2", site);
   if (demoBrand) logo = new URL(demoCafeArtworkPath(demoBrand, "icon"), site);
@@ -220,3 +222,18 @@ export async function googleWalletSavedObjects(slug: string) {
   throw new GoogleWalletError("audience-pagination");
 }
 export const googleWalletObjectId = objectId;
+
+export async function sendGooglePharmacyUpdate(id: string, noticeId: string, business: string) {
+  if (!googleWalletEnabled()) return "disabled";
+  const response = await api(`loyaltyObject/${objectId(id)}`, "GET");
+  if (response.status === 404) return "no-pass";
+  if (!response.ok) throw new GoogleWalletError("pharmacy-audience", response.status);
+  const object = await response.json();
+  if (object.hasUsers !== true) return "no-pass";
+  if (object.messages?.some((message: { id?: string }) => message.id === noticeId)) return "sent";
+  const delivered = await api(`loyaltyObject/${objectId(id)}/addMessage`, "POST", {
+    message: { id: noticeId, header: business, body: "Please contact the pharmacy for a private update about your visit.", messageType: "TEXT_AND_NOTIFY" },
+  });
+  if (!delivered.ok) throw new GoogleWalletError("pharmacy-message", delivered.status);
+  return "sent";
+}

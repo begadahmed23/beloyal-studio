@@ -17,6 +17,7 @@ import { useCafeTheme } from "@/components/theme/CafeThemeProvider";
 import PointsScanCheckout, { type PointsScanResult } from "@/components/dashboard/PointsScanCheckout";
 import { parseLoyaltyScan } from "@/lib/business/loyalty-scan";
 import { fireyNashBrand } from "@/lib/business/points";
+import type { PharmacyVisitInput } from "@/lib/pharmacy/input";
 import PurchaseConfirmation from "@/components/dashboard/PurchaseConfirmation";
 import { isSpendingTrackingEnabled } from "@/lib/business/spending-tracking";
 
@@ -96,7 +97,7 @@ function playSuccessSound() {
 }
 export default function ScannerPage() {
   const { t, arabic } = useBeLoyalLanguage();
-  const { cafe } = useCafeTheme();
+  const { cafe, pharmacyEnabled } = useCafeTheme();
   const pointsMode = cafe.loyaltyMode === "POINTS";
   const units = cafe.slug === fireyNashBrand.slug ? (arabic ? "لهب" : "flames") : (arabic ? "نقطة" : "points");
   const isBarbershop = cafe.businessType === "BARBERSHOP";
@@ -197,7 +198,7 @@ export default function ScannerPage() {
     submitScan(value);
   }, AUTO_SCAN_DELAY);
 }
-  async function submitScan(value: string, confirmed = false, amount: number | null = null) {
+  async function submitScan(value: string, confirmed = false, amount: number | null = null, pharmacyVisit?: PharmacyVisitInput) {
     const cleanedValue = value.trim();
     const now = Date.now();
 
@@ -234,7 +235,7 @@ if (autoScanTimeoutRef.current) {
       return;
     }
 
-    if ((pointsMode || spendingEnabled) && !confirmed) {
+    if ((pointsMode || spendingEnabled || pharmacyEnabled) && !confirmed) {
       setPendingToken(cleanedValue);
       setScanValue("");
       setStatus("confirm");
@@ -256,6 +257,7 @@ if (autoScanTimeoutRef.current) {
           body: JSON.stringify({
             token: cleanedValue,
             ...(spendingEnabled ? { purchaseAmount: amount } : {}),
+            ...(pharmacyVisit ? { pharmacyVisit } : {}),
           }),
         }
       );
@@ -347,7 +349,7 @@ playSuccessSound();
             playSuccessSound();
             resetTimeoutRef.current = setTimeout(resetScanner, RESET_DELAY);
           }} />
-        : <PurchaseConfirmation onConfirm={(amount) => { void submitScan(pendingToken, true, amount); }} onCancel={resetScanner} />
+        : <PurchaseConfirmation pharmacyMember={{ token: pendingToken }} onConfirm={(amount, visit) => { void submitScan(pendingToken, true, amount, visit); }} onCancel={resetScanner} />
       )}
 
       <form

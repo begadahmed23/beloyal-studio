@@ -24,6 +24,7 @@ import MbVapeStamp from "@/components/brand/MbVapeStamp";
 import KatoMark from "@/components/brand/KatoMark";
 import { useCafeTheme } from "@/components/theme/CafeThemeProvider";
 import { isSpendingTrackingEnabled } from "@/lib/business/spending-tracking";
+import type { PharmacyVisitInput } from "@/lib/pharmacy/input";
 import PurchaseConfirmation from "@/components/dashboard/PurchaseConfirmation";
 import RewardCycleSpending from "@/components/customers/RewardCycleSpending";
 
@@ -53,7 +54,7 @@ type CashierMembersResponse = {
 
 export default function CashierMemberList() {
   const { t } = useBeLoyalLanguage();
-  const { theme, cafe } = useCafeTheme();
+  const { theme, cafe, pharmacyEnabled } = useCafeTheme();
   const spendingEnabled = isSpendingTrackingEnabled(cafe);
   const [pendingMember, setPendingMember] = useState<Member | null>(null);
   const [pendingOperation, setPendingOperation] = useState<"stamp" | "redeem" | null>(null);
@@ -150,6 +151,7 @@ export default function CashierMemberList() {
     memberId: string,
     operation: "stamp" | "redeem",
     purchaseAmount?: number | null,
+    pharmacyVisit?: PharmacyVisitInput,
   ) {
     if (requests.current.has(memberId)) return;
     requests.current.add(memberId);
@@ -167,6 +169,7 @@ export default function CashierMemberList() {
         },
         body: JSON.stringify({
           id: memberId,
+          ...(pharmacyVisit ? { pharmacyVisit } : {}),
           ...(operation === "stamp" && spendingEnabled ? { purchaseAmount: purchaseAmount ?? null } : {}),
         }),
       });
@@ -469,7 +472,7 @@ export default function CashierMemberList() {
                   pending={busy && action?.operation === "stamp"}
                   icon={action?.status === "success" && action.operation === "stamp" ? <CheckCircle2 size={16} /> : <StampIcon size={16} />}
                   onClick={() => {
-                    if (spendingEnabled) {
+                    if (spendingEnabled || pharmacyEnabled) {
                       setPendingMember(member);
                       setPendingOperation("stamp");
                     } else void runAction(member.id, "stamp");
@@ -522,13 +525,14 @@ export default function CashierMemberList() {
         })}
       </div>
 
-      {pendingMember && pendingOperation === "stamp" && spendingEnabled && (
+      {pendingMember && pendingOperation === "stamp" && (spendingEnabled || pharmacyEnabled) && (
         <PurchaseConfirmation
           submitting={confirming}
           error={actions[pendingMember.id]?.status === "error" ? actions[pendingMember.id]?.text : undefined}
-          onConfirm={amount => {
+          pharmacyMember={{ id: pendingMember.id }}
+          onConfirm={(amount, visit) => {
             setConfirming(true);
-            void runAction(pendingMember.id, "stamp", amount).finally(() => setConfirming(false));
+            void runAction(pendingMember.id, "stamp", amount, visit).finally(() => setConfirming(false));
           }}
           onCancel={() => { if (!confirming) { setPendingMember(null); setPendingOperation(null); } }}
         />

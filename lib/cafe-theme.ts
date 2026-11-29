@@ -1,3 +1,4 @@
+import { PHARMACY_COLORS } from "./pharmacy/branding";
 import type { CSSProperties } from "react";
 import type { BusinessType } from "@prisma/client";
 export type CafeThemeName =
@@ -295,6 +296,7 @@ const barberThemes: Partial<
 export function getDefaultBusinessTheme(businessType: ThemeBusinessType): CafeThemeName {
   switch (businessType) {
     case "BARBERSHOP": return "DARK_LUXURY";
+    case "PHARMACY": return "MODERN_MINIMAL";
     case "VAPE": return "MODERN_MINIMAL";
     case "OTHER": return "ORGANIC";
     case "RESTAURANT": return "RED_ORANGE_LIGHT";
@@ -331,7 +333,7 @@ export function getBusinessTheme(
     ? barberThemes[themeName as CafeThemeName] ?? barberThemes.DARK_LUXURY!
     : getCafeTheme(themeName);
   const defaults = getBusinessThemeColors(themeName, businessType);
-  const retail = businessType === "VAPE" || businessType === "OTHER";
+  const retail = businessType === "VAPE" || businessType === "OTHER" || businessType === "PHARMACY";
   if (!retail && getBusinessBrandColors(themeName, businessType, saved).every((color, i) => color.toLowerCase() === defaults[i].toLowerCase())) return base;
   return applyBrandColors(base, getBusinessBrandColors(themeName, businessType, saved));
 }
@@ -368,6 +370,7 @@ export function getBusinessThemeColors(
   businessType: ThemeBusinessType,
 ): [string, string, string] {
   if (businessType === "RESTAURANT" && isRestaurantPalette(themeName)) return getDashboardThemeColors(themeName);
+  if (businessType === "PHARMACY") return [...PHARMACY_COLORS];
   if (businessType === "VAPE" && themeName === "MODERN_MINIMAL") {
     return ["#71523d", "#b49072", "#f8f5ef"];
   }

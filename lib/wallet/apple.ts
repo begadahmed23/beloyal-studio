@@ -1,3 +1,4 @@
+import { renderPharmacyWalletIcon, renderPharmacyWalletStrip } from "./pharmacy-artwork";
 import { getRewardName } from "../business/terminology";
 import type { BusinessType, LoyaltyMode } from "@prisma/client";
 import { walletCampaignFieldValue, walletLocations } from "./notification-text";
@@ -75,6 +76,7 @@ export async function createAppleWalletPass(
   message?: WalletMessage | null,
   notificationSettings?: WalletNotificationSettings,
   passType = businessWalletPassType(member.cafe.slug) ?? process.env.APPLE_WALLET_PASS_TYPE_ID!,
+  privatePharmacy?: { serial: string; notice?: string; monthlyMedications?: string[] },
 ) {
   const site = new URL(process.env.APPLE_WALLET_SITE_URL!);
   if (site.protocol !== "https:" && site.hostname !== "localhost") {
@@ -91,6 +93,8 @@ export async function createAppleWalletPass(
   const mbVape = isMbVape(cafe);
   const gourmeal = isGourmeal(cafe);
   const displayName = demoBrand?.id === "kato" ? demoBrand.name : walletBusinessName(cafe);
+  const pharmacy = businessType === "PHARMACY";
+  const serial = privatePharmacy?.serial ?? member.id;
   const vapeShop = businessType === "VAPE";
   const barber = businessType === "BARBERSHOP";
   const walid = barber && member.cafe.slug === "walid-saad";
@@ -127,7 +131,7 @@ export async function createAppleWalletPass(
     return marker + check;
   }).join("");
   // Wallet crops the sides of store-card strips; keep stamps within the safe centre.
-  const strip = points || firey ? await renderPointsStrip(background, firey) : gourmeal ? await renderGourmealStrip(ready ? target : stamps, target) : demoBrand ? await renderDemoCafeStrip(demoBrand, ready ? target : stamps, target) : vapeShop ? await renderMbVapeAppleStrip(ready ? target : stamps, target) : await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369" viewBox="0 0 375 123"><rect width="375" height="123" fill="${background}"/>${artwork}${circles}</svg>`))
+  const strip = pharmacy ? await renderPharmacyWalletStrip(ready ? target : stamps, target, "apple") : points || firey ? await renderPointsStrip(background, firey) : gourmeal ? await renderGourmealStrip(ready ? target : stamps, target) : demoBrand ? await renderDemoCafeStrip(demoBrand, ready ? target : stamps, target) : vapeShop ? await renderMbVapeAppleStrip(ready ? target : stamps, target) : await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369" viewBox="0 0 375 123"><rect width="375" height="123" fill="${background}"/>${artwork}${circles}</svg>`))
     .composite([
       { input: await textImage(ready ? "YOUR REWARD IS READY" : "A LITTLE CLOSER TO YOUR REWARD", 840, 35), left: 142, top: 30 },
       { input: await textImage(ready ? rewardName : `${stamps} of ${target} ${barber ? "visits" : "stamps"}`, 800, 44), left: 162, top: 292 },
@@ -136,7 +140,7 @@ export async function createAppleWalletPass(
     .map(word => Array.from(word)[0]).join("").toUpperCase() || "B";
   const customLogo = mbVape || demoBrand || gourmeal ? null : await uploadedLogo(member.cafe.logoUrl);
   const iconSize = gourmeal ? 38 : 29;
-  const icon = firey ? await renderFireyWalletMark("wallet-icon", 87, 87) : gourmeal ? await renderGourmealIcon(iconSize * 3) : demoBrand ? await renderDemoCafeIcon(demoBrand, iconSize * 3) : mbVape ? await renderMbVapeLogo(87, 87, "#ffffff", 8) : await sharp({ create: { width: 87, height: 87, channels: 4, background } })
+  const icon = pharmacy ? await renderPharmacyWalletIcon(87) : firey ? await renderFireyWalletMark("wallet-icon", 87, 87) : gourmeal ? await renderGourmealIcon(iconSize * 3) : demoBrand ? await renderDemoCafeIcon(demoBrand, iconSize * 3) : mbVape ? await renderMbVapeLogo(87, 87, "#ffffff", 8) : await sharp({ create: { width: 87, height: 87, channels: 4, background } })
     .composite([{ input: await textImage(initials, 66, 60), left: 10, top: 13 }]).png().toBuffer();
   const logoWidth = firey ? 106 : gourmeal ? 118 : mbVape ? 60 : customLogo ? 40 : 32;
   const logoHeight = gourmeal || mbVape ? 42 : 32;
@@ -157,14 +161,15 @@ export async function createAppleWalletPass(
       "strip@3x.png": strip },
     { signerCert: await credential("CERT", passType), signerKey: await credential("KEY", passType),
       wwdr: await credential("WWDR"), signerKeyPassphrase: walletKeyPassphrase(passType) },
-    { serialNumber: member.id,
+    { serialNumber: serial,
       passTypeIdentifier: passType,
       teamIdentifier: process.env.APPLE_WALLET_TEAM_ID!,
       ...(nearby ? { maxDistance: nearby.nearbyMaxDistance ?? 150 } : walid ? { maxDistance: 150 } : {}),
       organizationName: displayName,
       ...(gourmeal || firey ? {} : { logoText: displayName }),
       description: `${displayName} loyalty card`,
-      ...(walletUpdatesEnabled() ? { webServiceURL: process.env.APPLE_WALLET_WEB_SERVICE_URL!.replace(/\/$/, ""), authenticationToken: walletAuthToken(member.id, passType) } : {}),
+      ...(privatePharmacy ? { sharingProhibited: true } : {}),
+      ...(walletUpdatesEnabled() ? { webServiceURL: process.env.APPLE_WALLET_WEB_SERVICE_URL!.replace(/\/$/, ""), authenticationToken: walletAuthToken(serial, passType) } : {}),
       backgroundColor: rgb(background), foregroundColor: rgb(foreground), labelColor: rgb(gourmeal ? GOURMEAL.sand : demoBrand?.muted ?? foreground) },
   );
   pass.type = "storeCard";
@@ -183,13 +188,20 @@ export async function createAppleWalletPass(
   const balanceChangeMessage = points ? (firey ? "Your flame balance is now %@." : "Your points balance is now %@.") : notificationSettings
     ? walletProgressChangeMessage(ready, rewardName, notificationSettings, !ready && stamps === 0)
     : "Your loyalty progress is now %@.";
-  pass.headerFields.push({ key: "balance", label: points ? (firey ? "FLAMES" : "POINTS") : ready ? "REWARD READY" : barber ? "VISITS" : "STAMPS", value: points ? pointsValue : `${(gourmeal || demoBrand) && ready ? target : stamps}/${target}`, ...(walid ? {} : { changeMessage: balanceChangeMessage }) });
+  pass.headerFields.push({ key: "balance", label: points ? (firey ? "FLAMES" : "POINTS") : ready ? "REWARD READY" : barber ? "VISITS" : "STAMPS", value: points ? pointsValue : `${(gourmeal || demoBrand) && ready ? target : stamps}/${target}`, ...(walid || privatePharmacy ? {} : { changeMessage: balanceChangeMessage }) });
   pass.secondaryFields.push({ key: "member", label: "MEMBER", value: member.name });
   if (!firey) pass.auxiliaryFields.push(points
     ? { key: "collect", label: "AT CHECKOUT", value: "Show your membership QR" }
     : { key: "reward", label: "YOUR REWARD", value: rewardName });
-  pass.backFields.push({ key: "member-message", label: "CARD UPDATE",
+  if (!privatePharmacy) pass.backFields.push({ key: "member-message", label: "CARD UPDATE",
     value: walletCampaignFieldValue(message), changeMessage: "%@" });
+  if (privatePharmacy) pass.backFields.push({ key: "pharmacy-availability", label: "PHARMACY UPDATE",
+    value: privatePharmacy.notice ?? "No current medication availability update.",
+    ...(privatePharmacy.notice ? { changeMessage: "%@" } : {}) });
+  if (privatePharmacy?.monthlyMedications?.length) pass.backFields.push({
+    key: "pharmacy-monthly-medications", label: "الأدوية الشهرية / MONTHLY MEDICATIONS",
+    value: privatePharmacy.monthlyMedications.join("\n"),
+  });
   pass.backFields.push(
     { key: "progress", label: points ? (firey ? "Flames & rewards" : "Points & rewards") : "Live stamps & rewards", value: cardUrl },
     { key: "instructions", label: "How to use", value: points ? (firey ? "Show your membership QR at checkout." : "Show this QR code at checkout to collect points or redeem rewards.") : "Show this QR code at checkout. Open your online card for your current stamps and rewards." },

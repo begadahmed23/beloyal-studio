@@ -1,4 +1,5 @@
 "use client";
+import { Pill } from "lucide-react";
 import { getReadableText } from "@/app/card/[token]/card-theme-utils";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
@@ -23,6 +24,8 @@ import {
 
 import { ActionButton } from "@/components/ui/action-button";
 import MbVapeStamp from "@/components/brand/MbVapeStamp";
+import type { PharmacyVisitInput } from "@/lib/pharmacy/input";
+import PharmacyProfileDialog from "@/components/pharmacy/PharmacyProfileDialog";
 import PurchaseConfirmation from "@/components/dashboard/PurchaseConfirmation";
 import RewardCycleSpending from "@/components/customers/RewardCycleSpending";
 import { isSpendingTrackingEnabled } from "@/lib/business/spending-tracking";
@@ -76,11 +79,11 @@ export default function MemberCard({
   customer: originalCustomer,
 }: Props) {
   const { t, arabic } = useBeLoyalLanguage();
-  const { theme, cafe } = useCafeTheme();
+  const { theme, cafe, pharmacyEnabled } = useCafeTheme();
   const isBarbershop = cafe.businessType === "BARBERSHOP";
   const spendingEnabled = isSpendingTrackingEnabled(cafe);
   const [purchaseOpen, setPurchaseOpen] = useState(false);
-  const LoyaltyIcon = { CAFE: Coffee, BARBERSHOP: Scissors, VAPE: MbVapeStamp, OTHER: Store, RESTAURANT: Store }[cafe.businessType];
+  const LoyaltyIcon = { CAFE: Coffee, BARBERSHOP: Scissors, VAPE: MbVapeStamp, OTHER: Store, RESTAURANT: Store, PHARMACY: Pill }[cafe.businessType];
   const personLabel = isBarbershop ? "client" : "member";
   const loyaltyUnit = isBarbershop ? "visit" : "stamp";
 
@@ -91,6 +94,7 @@ export default function MemberCard({
         originalCustomer.stampDates ?? [],
     });
 
+  const [medicationProfileOpen, setMedicationProfileOpen] = useState(false);
   const [profileOpen, setProfileOpen] =
     useState(false);
 
@@ -279,7 +283,7 @@ export default function MemberCard({
     }
   }
 
-  async function addStamp(amount: number | null = null) {
+  async function addStamp(amount: number | null = null, pharmacyVisit?: PharmacyVisitInput) {
     if (requestInFlight.current || rewardReady) {
       return;
     }
@@ -301,6 +305,7 @@ export default function MemberCard({
           body: JSON.stringify({
             id: customer.id,
             ...(spendingEnabled ? { purchaseAmount: amount } : {}),
+            ...(pharmacyVisit ? { pharmacyVisit } : {}),
           }),
         },
       );
@@ -770,6 +775,11 @@ export default function MemberCard({
           </div>
 
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-5 sm:px-6 sm:pb-6">
+            {pharmacyEnabled && <button type="button" onClick={() => setMedicationProfileOpen(true)}
+              className="min-h-11 rounded-xl border border-border bg-card px-4 text-sm font-medium text-primary">
+              {arabic ? "إدارة الأدوية الشهرية" : "Manage monthly medications"}
+            </button>}
+            {medicationProfileOpen && <PharmacyProfileDialog id={customer.id} onClose={() => setMedicationProfileOpen(false)} />}
             {spendingEnabled && <CustomerSpendingHistory customerId={customer.id} active={profileOpen} />}
             <div
               className="overflow-hidden border"
@@ -1091,7 +1101,7 @@ export default function MemberCard({
             style={{ borderColor: theme.border }}
           >
             <ActionButton
-              onClick={rewardReady ? () => setRedeemOpen(true) : spendingEnabled ? () => setPurchaseOpen(true) : () => void addStamp()}
+              onClick={rewardReady ? () => setRedeemOpen(true) : (spendingEnabled || pharmacyEnabled) ? () => setPurchaseOpen(true) : () => void addStamp()}
               disabled={loading}
               pending={pendingAction === "stamp"}
               icon={rewardReady ? <Gift size={18} /> : stampFeedback?.type === "success" ? <CheckCircle2 size={18} /> : <LoyaltyIcon size={18} />}
@@ -1116,11 +1126,12 @@ export default function MemberCard({
                 : stampFeedback && t(stampFeedback.text)}
             </p>
           </div>
-          {spendingEnabled && purchaseOpen && (
+          {(spendingEnabled || pharmacyEnabled) && purchaseOpen && (
             <PurchaseConfirmation
               submitting={pendingAction === "stamp"}
               onCancel={() => setPurchaseOpen(false)}
-              onConfirm={amount => { setPurchaseOpen(false); void addStamp(amount); }}
+              pharmacyMember={{ id: customer.id }}
+              onConfirm={(amount, visit) => { setPurchaseOpen(false); void addStamp(amount, visit); }}
             />
           )}
         </DialogContent>

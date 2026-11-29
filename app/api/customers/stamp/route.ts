@@ -1,3 +1,8 @@
+import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
+import { hasPharmacyConsent, isEligibleForDirectPharmacyConsent } from "@/lib/pharmacy/consent";
+import { pharmacyVisitInput } from "@/lib/pharmacy/input";
+import { consentFields, PharmacyError, recordPharmacyVisit } from "@/lib/pharmacy/medications";
+import { refreshPharmacyPrivatePass, schedulePharmacyWalletJobs } from "@/lib/pharmacy/wallet-jobs";
 import { scheduleWalletUpdate } from "@/lib/wallet/updates";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
@@ -15,6 +20,7 @@ const requestSchema = z
   .object({
     id: z.string().trim().min(1).max(100).optional(),
     token: z.string().trim().max(100).optional(),
+    pharmacyVisit: pharmacyVisitInput.optional(),
     purchaseAmount: z.number().finite().nonnegative().max(9999999999.99).refine(v => Math.round(v * 100) === v * 100 || Math.abs(Math.round(v * 100) - v * 100) < 0.000001, "Up to two decimal places allowed").nullable().optional(),
   })
   .strict()
@@ -48,7 +54,7 @@ function jsonResponse(
   });
 }
 
-async function readRequestBody(request: NextRequest) {
+async function readRequestBody(request: NextRequest, maxBytes: number) {
   const contentType = request.headers.get("content-type");
 
   if (
@@ -71,7 +77,7 @@ async function readRequestBody(request: NextRequest) {
 
   if (
     Number.isFinite(declaredLength) &&
-    declaredLength > MAX_REQUEST_BODY_BYTES
+    declaredLength > maxBytes
   ) {
     return {
       error: jsonResponse(
@@ -83,10 +89,20 @@ async function readRequestBody(request: NextRequest) {
     };
   }
 
-  const rawBody = await request.text();
-
-  const bodySize =
-    new TextEncoder().encode(rawBody).length;
+  const reader = request.body?.getReader();
+  const parts: Uint8Array[] = [];
+  let bodySize = 0;
+  while (reader) {
+    const part = await reader.read();
+    if (part.done) break;
+    bodySize += part.value.length;
+    if (bodySize > maxBytes) {
+      await reader.cancel();
+      return { error: jsonResponse({ message: "Request body is too large." }, 413) };
+    }
+    parts.push(part.value);
+  }
+  const rawBody = Buffer.concat(parts).toString("utf8");
 
   if (bodySize === 0) {
     return {
@@ -100,7 +116,7 @@ async function readRequestBody(request: NextRequest) {
     };
   }
 
-  if (bodySize > MAX_REQUEST_BODY_BYTES) {
+  if (bodySize > maxBytes) {
     return {
       error: jsonResponse(
         {
@@ -153,8 +169,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const cafeId = authData.cafeId;
+  const pharmacy = authData.cafe.businessType === "PHARMACY" && pharmacyProcessingEnabled(authData.cafe.slug);
+  const authorizedPharmacyStaff = authData.user.role === "CAFE_ADMIN" ||
+    (authData.user.role === "CASHIER" && Boolean(authData.user.cashierLocationId));
+  if (pharmacy && (!authorizedPharmacyStaff || request.headers.get("origin") !== request.nextUrl.origin)) {
+    return jsonResponse({ message: "Pharmacy staff access required." }, 403);
+  }
   try {
-    const bodyResult = await readRequestBody(request);
+    const bodyResult = await readRequestBody(request, pharmacy ? 24_000 : MAX_REQUEST_BODY_BYTES);
 
     if (bodyResult.error) {
       return bodyResult.error;
@@ -174,6 +197,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const visit = validationResult.data.pharmacyVisit;
+    if (visit && !pharmacy) return jsonResponse({ message: "Medication tracking is unavailable." }, 403);
     const spendingEnabled = isSpendingTrackingEnabled(authData.cafe);
     if (!spendingEnabled && validationResult.data.purchaseAmount !== undefined) {
       return jsonResponse({ message: "Purchase tracking is not enabled for this business." }, 400);
@@ -262,6 +287,8 @@ export async function POST(request: NextRequest) {
                   id: true,
                   stamps: true,
                   rewardEarnedAt: true,
+                  birthday: true,
+                  ...consentFields,
                 },
               });
 
@@ -269,6 +296,16 @@ export async function POST(request: NextRequest) {
               return {
                 type: "not-found" as const,
               };
+            }
+
+            if (pharmacy) {
+              const consented = hasPharmacyConsent(currentCustomer) && isEligibleForDirectPharmacyConsent(currentCustomer.birthday);
+              if (visit && !consented) throw new PharmacyError("Customer medication consent is required.", 403);
+              if (!visit && consented) throw new PharmacyError("Review the medication checklist before saving the visit.", 409);
+              if (visit && await transaction.pharmacyVisit.findUnique({
+                where: { cafeId_customerId_requestId: { cafeId, customerId: customer.id, requestId: visit.requestId } },
+                select: { requestId: true },
+              })) return { type: "already-saved" as const };
             }
 
             /*
@@ -370,6 +407,10 @@ export async function POST(request: NextRequest) {
                 },
               });
 
+            if (visit) {
+              await recordPharmacyVisit(transaction, { cafeId, customerId: customer.id }, authData.user.id, visit);
+            }
+
             const updatedCustomer =
               await transaction.customer.findUniqueOrThrow({
                 where: {
@@ -412,6 +453,7 @@ export async function POST(request: NextRequest) {
           );
         }
 
+        if (result.type === "already-saved") return jsonResponse({ message: "Visit already recorded. Refresh the member list to see the updated balance." }, 409);
         if (result.type === "reward-ready") {
           return jsonResponse(
             {
@@ -424,6 +466,10 @@ export async function POST(request: NextRequest) {
           );
         }
 
+        if (visit) {
+          schedulePharmacyWalletJobs(cafeId, result.updatedCustomer.id);
+          refreshPharmacyPrivatePass(cafeId, result.updatedCustomer.id, authData.cafe.slug);
+        }
         scheduleWalletUpdate(result.updatedCustomer.id);
 
         const rewardReady = Boolean(
@@ -459,7 +505,7 @@ export async function POST(request: NextRequest) {
         if (
           error instanceof
             Prisma.PrismaClientKnownRequestError &&
-          error.code === "P2034" &&
+          (error.code === "P2034" || (visit && error.code === "P2002")) &&
           attempt < MAX_TRANSACTION_ATTEMPTS - 1
         ) {
           continue;
@@ -477,7 +523,9 @@ export async function POST(request: NextRequest) {
       409,
     );
   } catch (error) {
-    console.error("Add stamp error:", error);
+    if (error instanceof PharmacyError) return jsonResponse({ message: error.message }, error.status);
+    if (pharmacy) console.error("Pharmacy stamp failed.");
+    else console.error("Add stamp error:", error);
 
     return jsonResponse(
       {

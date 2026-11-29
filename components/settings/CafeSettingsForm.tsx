@@ -1,5 +1,6 @@
 "use client";
 import MbVapeStamp from "@/components/brand/MbVapeStamp";
+import { Pill } from "lucide-react";
 import { getBusinessTerminology } from "@/lib/business/terminology";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
@@ -102,7 +103,7 @@ export default function CafeSettingsForm() {
   const isKato = isCafe && (cafe.slug.toLowerCase().includes("kato") || normalizedCafeName.includes("kato"));
   const isKeka = isCafe && (cafe.slug.toLowerCase().includes("keka") || normalizedCafeName.includes("keka"));
 
-  const PreviewIcon = { CAFE: Coffee, BARBERSHOP: Scissors, VAPE: MbVapeStamp, OTHER: Store, RESTAURANT: Store }[cafe.businessType];
+  const PreviewIcon = { CAFE: Coffee, BARBERSHOP: Scissors, VAPE: MbVapeStamp, OTHER: Store, RESTAURANT: Store, PHARMACY: Pill }[cafe.businessType];
 
   const createInitialState = (): FormState => ({
     name: cafe.name,

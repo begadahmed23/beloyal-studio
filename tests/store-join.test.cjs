@@ -39,6 +39,11 @@ test("new members record a valid signup store and existing cards keep their sour
     if (id === "@/lib/public-api-security") {
       return { applyPublicRateLimit: async () => null, publicApiRateLimiters: {} };
     }
+    if (id.startsWith("@/lib/pharmacy/")) {
+      const exports = {};
+      new Function("exports", "require", compileRoute(id.slice(2) + ".ts"))(exports, require);
+      return exports;
+    }
     return require(id);
   });
 
@@ -123,13 +128,15 @@ test("only the owning business admin can remove a store, and adding its name res
   assert.equal(store.archivedAt, null);
 });
 
-test("the cashier allowance is capped and each store has at most one cashier account", async () => {
+test("the pharmacy cashier limit is configurable and existing businesses retain five slots per branch", async () => {
   const capacity = {};
   new Function("exports", "require", compileRoute("lib/business/store-capacity.ts"))(capacity,
     id => id === "@/lib/prisma" ? { prisma: {} } : require(id));
   const cashiers = [{ cashierLocationId: "greenplaza" }];
   const locations = [{ id: "greenplaza" }, { id: "secondstore" }];
+  let perBranch = 1;
   const db = {
+    cafe: { findUniqueOrThrow: async () => ({ pharmacyCashiersPerBranch: perBranch }) },
     user: { findMany: async ({ where }) => {
       assert.equal(where.OR[0].staffCafeId, "gourmeal");
       return cashiers;
@@ -142,10 +149,13 @@ test("the cashier allowance is capped and each store has at most one cashier acc
   const branch = (limit, request, requireSelection) =>
     capacity.getCashierLocation(db, "gourmeal", limit, request, requireSelection);
   await assert.rejects(() => branch(1, "secondstore"), { status: 409, message: /cashier account limit/ });
-  await assert.rejects(() => branch(2, "greenplaza"), { status: 409, message: /already has a cashier/ });
+  await assert.rejects(() => branch(2, "greenplaza"), { status: 409, message: /limit of 1 active cashier/ });
   await assert.rejects(() => branch(2, "foreign"), { status: 400 });
   assert.equal(await branch(2, "secondstore"), "secondstore");
   assert.equal(await branch(2, "", false), "secondstore");
   cashiers.push({ cashierLocationId: "secondstore" });
   await assert.rejects(() => branch(2, ""), { status: 409 });
+  perBranch = null;
+  assert.equal(await branch(2, "greenplaza"), "greenplaza");
+  assert.equal(capacity.CASHIERS_PER_STORE, 5);
 });

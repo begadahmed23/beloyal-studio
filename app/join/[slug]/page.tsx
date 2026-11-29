@@ -1,3 +1,4 @@
+import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
 import { getRewardName } from "@/lib/business/terminology";
 import { CardBrandHeader, cardFrame } from "@/components/loyalty/CardBrand";
 import GourmealWordmark from "@/components/brand/GourmealWordmark";
@@ -121,6 +122,7 @@ export default async function JoinPage({
               locationId={locationId}
               cafeName={cafe.name}
               businessType={cafe.businessType}
+              medicationConsentRequired={cafe.businessType === "PHARMACY" && pharmacyProcessingEnabled(cafe.slug)}
               pointsMode={cafe.loyaltyMode === "POINTS"}
               restaurantCategory={cafe.restaurantCategory ?? undefined}
               theme={businessTheme}
