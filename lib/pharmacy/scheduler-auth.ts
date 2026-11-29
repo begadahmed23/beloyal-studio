@@ -21,13 +21,20 @@ export async function isPharmacySchedulerAuthorized(authorization: string | null
   if (!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) return false;
   try {
     const { payload } = await jwtVerify(token, keys, {
-      issuer, audience, subject: `repo:${repository}:ref:${main}`,
+      issuer, audience,
       algorithms: ["RS256"], requiredClaims: ["exp"], maxTokenAge: "10 minutes", clockTolerance: 15,
     });
-    return payload.repository_id === "1307692155" && payload.ref === main &&
-      payload.workflow_ref === `${repository}/.github/workflows/pharmacy-wallet-jobs.yml@${main}` &&
-      (payload.event_name === "schedule" || payload.event_name === "workflow_dispatch");
-  } catch {
+    const expectedRepository = String(payload.repository_id) === "1307692155";
+    const expectedBranch = payload.ref === main;
+    const expectedWorkflow = payload.workflow_ref === `${repository}/.github/workflows/pharmacy-wallet-jobs.yml@${main}`;
+    const expectedEvent = payload.event_name === "schedule" || payload.event_name === "workflow_dispatch";
+    const authorized = expectedRepository && expectedBranch && expectedWorkflow && expectedEvent;
+    if (!authorized) console.warn("Pharmacy scheduler claims rejected", { expectedRepository, expectedBranch, expectedWorkflow, expectedEvent });
+    return authorized;
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error && typeof error.code === "string" ? error.code : "unavailable";
+    const claim = error && typeof error === "object" && "claim" in error && typeof error.claim === "string" ? error.claim : undefined;
+    console.warn("Pharmacy scheduler token verification failed", { code, claim });
     return false;
   }
 }

@@ -32,6 +32,7 @@ test("wallet jobs accept the verified main workflow and reject other claims and 
   assert.equal(await authorize(signed({ event_name: "workflow_dispatch" })), true);
   assert.equal(await authorize(signed({ event_name: "pull_request" })), false);
   assert.equal(await authorize(signed({ repository_id: "other" })), false);
+  assert.equal(await authorize(signed({ ref: "refs/heads/preview" })), false);
   assert.equal(await authorize(signed({ workflow_ref: "other-workflow" })), false);
   assert.equal(await authorize(signed({}, other.privateKey)), false);
   assert.equal(await scheduler.isPharmacySchedulerAuthorized(null, keys), false);
