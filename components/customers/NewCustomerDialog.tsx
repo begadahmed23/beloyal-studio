@@ -1,4 +1,6 @@
 "use client";
+import { PHARMACY_CONSENT_VERSION } from "@/lib/pharmacy/consent";
+import StaffConsentFields, { noStaffConsent } from "@/components/pharmacy/StaffConsentFields";
 import { phoneDigits } from "@/lib/business/phone-digits";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
@@ -24,10 +26,11 @@ import { Input } from "@/components/ui/input";
 
 export default function NewCustomerDialog() {
   const { t } = useBeLoyalLanguage();
-  const { theme, cafe } = useCafeTheme();
+  const { theme, cafe, pharmacyEnabled, userRole } = useCafeTheme();
   const isBarbershop = cafe.businessType === "BARBERSHOP";
   const personLabel = isBarbershop ? "client" : "member";
 
+  const [consent, setConsent] = useState(noStaffConsent);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -42,6 +45,7 @@ export default function NewCustomerDialog() {
     setPhone("");
     setInstagram("");
     setBirthday("");
+    setConsent(noStaffConsent);
     setError("");
   }
 
@@ -101,6 +105,9 @@ export default function NewCustomerDialog() {
             ? { instagram: cleanInstagram }
             : {}),
           birthday,
+          ...(pharmacyEnabled && userRole === "CAFE_ADMIN" && consent.processing && {
+            pharmacyConsent: { version: PHARMACY_CONSENT_VERSION, processing: true, wallet: consent.wallet },
+          }),
         }),
       });
 
@@ -426,6 +433,7 @@ export default function NewCustomerDialog() {
               />
             </div>
 
+            {pharmacyEnabled && userRole === "CAFE_ADMIN" && <StaffConsentFields value={consent} onChange={setConsent} disabled={loading} />}
           </div>
 
           <div

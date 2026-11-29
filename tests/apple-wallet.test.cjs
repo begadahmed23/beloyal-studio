@@ -674,7 +674,7 @@ test("only the verified pharmacy Apple pass carries medication names and the sta
         return [recurring];
       } },
       pharmacyMissingMedication: { findMany: async ({ where }) => {
-        assert.deepEqual(where, { ...scope, id: { in: ["missing-test"] }, resolvedAt: null });
+        assert.deepEqual(where, { ...scope, resolvedAt: null });
         return [];
       } },
       pharmacyAudit: { create: async ({ data }) => assert.equal(JSON.stringify(data).includes(medicationName), false) },

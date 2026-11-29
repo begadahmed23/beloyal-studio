@@ -1,7 +1,9 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
-const { readFileSync } = require("node:fs");
+const { readFileSync, mkdtempSync, rmSync } = require("node:fs");
+const { tmpdir } = require("node:os");
+const { execFileSync } = require("node:child_process");
 const path = require("node:path");
 const { test } = require("node:test");
 const { PrismaClient } = require("@prisma/client");
@@ -86,13 +88,18 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
     role: "CASHIER", staffCafeId: cafe.id, cashierLocationId: branch.id } });
   let user = actor;
   const pushes = [];
+  const deviceSerials = new Set();
   let pushAccepted = 0;
   const after = [];
   const load = loader({
     "@/lib/prisma": { prisma },
+    "@/lib/public-api-security": { applyPublicRateLimit: async () => null, publicApiRateLimiters: {} },
     "@/lib/require-active-cafe": { requireActiveCafe: async () => ({ allowed: true,
       authData: { cafeId: cafe.id, cafe, user, isCashier: user.role === "CASHIER" } }) },
-    "@/lib/wallet/updates": { scheduleWalletUpdate: () => {}, notifyWalletMember: async (...args) => {
+    "@/lib/wallet/updates": { deviceKey: () => "test-device", registerWalletDevice: async (_device, serial) => {
+      deviceSerials.add(serial);
+      return 1;
+    }, walletRedis: () => ({ smembers: async () => [...deviceSerials] }), scheduleWalletUpdate: () => {}, notifyWalletMember: async (...args) => {
       pushes.push(args); return { accepted: pushAccepted };
     } },
     "next/server": { ...require("next/server"), after: fn => after.push(fn) },
@@ -112,13 +119,14 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   assert.equal((await read(other.id)).status, 404);
   assert.equal((await profile.POST(request("/api/pharmacy/profile", "POST", { id: member.id }, "https://elsewhere.test"))).status, 403);
   assert.equal((await (await read(regular.id)).json()).profile, null);
-  assert.equal((await checkout({ id: regular.id, purchaseAmount: 130 })).status, 200);
+  assert.equal((await checkout({ id: regular.id, purchaseAmount: 130 })).status, 400);
+  assert.equal((await checkout({ id: regular.id })).status, 200);
   assert.equal((await checkout({ id: member.id })).status, 409);
   const empty = (await (await read(member.id)).json()).profile;
   assert.deepEqual(empty.medications, []);
   const visit = { revision: empty.revision, identityConfirmed: true, requestId: randomUUID(), medications: [{ name: medication, supplied: false }] };
   assert.equal((await checkout({ id: member.id, pharmacyVisit: { ...visit, identityConfirmed: undefined } })).status, 400);
-  const first = await checkout({ token: `BL:${member.publicToken}`, purchaseAmount: 139.99, pharmacyVisit: visit });
+  const first = await checkout({ token: `BL:${member.publicToken}`, pharmacyVisit: visit });
   assert.equal(first.status, 200, JSON.stringify(await first.clone().json()));
   assert.equal((await first.json()).customer.stamps, 1);
   assert.equal((await checkout({ id: member.id, pharmacyVisit: visit })).status, 409);
@@ -134,8 +142,8 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   assert.equal(await prisma.pharmacyMissingMedication.count(), 1);
   const outstanding = await prisma.pharmacyMissingMedication.findFirstOrThrow();
   assert.equal(outstanding.reminderDueAt.getTime() - outstanding.recordedAt.getTime(), 86_400_000);
-  const stampRow = await prisma.stampTransaction.findFirstOrThrow({ where: { customerId: member.id, purchaseAmount: { not: null } } });
-  assert.equal(stampRow.purchaseAmount.toFixed(2), "139.99");
+  const stampRow = await prisma.stampTransaction.findFirstOrThrow({ where: { customerId: member.id } });
+  assert.equal(stampRow.purchaseAmount, null);
   assert.equal(stampRow.locationId, branch.id);
   const { id, cafeId, customerId, medicationId, encryptedName, reminderDueAt } = outstanding;
   await assert.rejects(() => prisma.pharmacyMissingMedication.create({ data: { cafeId, customerId, medicationId, encryptedName, reminderDueAt } }),
@@ -157,12 +165,90 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
     data: { id: randomUUID(), cafeId: cafe.id, name: "Test Owner", email: "owner@example.test", role: "CAFE_ADMIN" },
   });
   user = owner;
+  const memberRoute = load("app/api/customers/route.ts");
+  const make = (phone, pharmacyConsent) => memberRoute.POST(request("/api/customers", "POST", {
+    name: "Synthetic pharmacy member", phone, birthday: "1995-10-02", pharmacyConsent,
+  }));
+  const noConsent = await (await make("01098760001")).json();
+  const doctorConsent = { version: PHARMACY_CONSENT_VERSION, processing: true, wallet: true };
+  const optedInResult = await make("01098760002", doctorConsent);
+  assert.equal(optedInResult.status, 201);
+  const optedIn = await optedInResult.json();
+  const readOptedIn = () => prisma.customer.findUniqueOrThrow({ where: { id: optedIn.id } });
+  assert.equal((await prisma.customer.findUniqueOrThrow({ where: { id: noConsent.id } })).pharmacyConsentAt, null);
+  assert.ok((await readOptedIn()).pharmacyWalletConsentAt);
+  assert.equal(await prisma.pharmacyAudit.count({ where: {
+    cafeId: cafe.id, actorId: owner.id, subjectId: optedIn.id, action: "WRITTEN_MEDICATION_AND_WALLET_CONSENT_VERIFIED",
+  } }), 1);
+
+  const signed = mkdtempSync(path.join(tmpdir(), "beloyal-test-wallet-"));
+  t.after(() => rmSync(signed, { recursive: true, force: true }));
+  const key = path.join(signed, "key.pem");
+  const cert = path.join(signed, "cert.pem");
+  execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert,
+    "-days", "1", "-subj", "/CN=BeLoyal Synthetic Wallet"], { stdio: "ignore" });
   Object.assign(process.env, {
     APPLE_WALLET_ENABLED: "true", APPLE_WALLET_TEAM_ID: "TEAMTEST", APPLE_WALLET_PASS_TYPE_ID: "pass.com.example.test",
-    APPLE_WALLET_CERT_PATH: "test", APPLE_WALLET_KEY_PATH: "test", APPLE_WALLET_WWDR_PATH: "test",
+    APPLE_WALLET_CERT_PATH: cert, APPLE_WALLET_KEY_PATH: key, APPLE_WALLET_WWDR_PATH: cert,
+    PHARMACY_NAMED_APPLE_NOTICES: "true",
     APPLE_WALLET_SITE_URL: "https://example.com", APPLE_WALLET_WEB_SERVICE_URL: "https://example.com/service",
     APPLE_WALLET_AUTH_SECRET: "test-only-secret-value".repeat(2),
   });
+  const optedProfile = (await (await read(optedIn.id)).json()).profile;
+  const optedMedication = "دواء Wallet QA 25mg";
+  assert.equal((await profile.PATCH(request("/api/pharmacy/profile", "PATCH", {
+    member: { id: optedIn.id }, profile: { revision: optedProfile.revision, medications: [{ name: optedMedication, supplied: false }] },
+  }))).status, 200);
+  const claimRoute = load("app/api/pharmacy/customer-pass/route.ts");
+  const claim = await claimRoute.POST(request("/api/pharmacy/customer-pass", "POST", { id: optedIn.id }));
+  assert.equal(claim.status, 200);
+  const secret = (await claim.json()).path.split("#")[1];
+  const passRequest = () => new NextRequest("https://example.com/api/pharmacy/customer-pass", {
+    method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", origin: "https://example.com" },
+    body: new URLSearchParams({ claim: secret }),
+  });
+  const pkpass = await claimRoute.POST(passRequest());
+  assert.equal(pkpass.status, 200);
+  assert.equal(pkpass.headers.get("content-type"), "application/vnd.apple.pkpass");
+  const pathToPass = path.join(signed, "test.pkpass");
+  const { writeFileSync } = require("node:fs");
+  writeFileSync(pathToPass, Buffer.from(await pkpass.arrayBuffer()));
+  const readPass = () => JSON.parse(execFileSync("unzip", ["-p", pathToPass, "pass.json"], { encoding: "utf8" }));
+  const detail = (pass, key) => pass.storeCard.backFields.find(field => field.key === key);
+  const installed = readPass();
+  assert.equal(detail(installed, "pharmacy-monthly-medications").value, optedMedication);
+  assert.equal((await claimRoute.POST(passRequest())).status, 404);
+  const walletService = load("app/api/wallet/service/v1/[...path]/route.ts");
+  const registration = ["devices", "test-device", "registrations", installed.passTypeIdentifier, installed.serialNumber];
+  const passPath = ["passes", installed.passTypeIdentifier, installed.serialNumber];
+  const walletCall = (method, parts, auth, body) => walletService[method](new NextRequest(
+    `https://example.com/service/v1/${parts.join("/")}`,
+    { method, headers: auth ? { authorization: `ApplePass ${auth}` } : {}, ...(body ? { body: JSON.stringify(body) } : {}) },
+  ), { params: Promise.resolve({ path: parts }) });
+  assert.equal((await walletCall("GET", passPath, "bad-token")).status, 401);
+  assert.equal((await walletCall("POST", registration, installed.authenticationToken, { pushToken: "21".repeat(32) })).status, 201);
+
+  const latest = (await (await read(optedIn.id)).json()).profile;
+  const missed = await checkout({ id: optedIn.id, pharmacyVisit: {
+    revision: latest.revision, requestId: randomUUID(), medications: latest.medications.map(item => ({ ...item, supplied: false })),
+  } });
+  assert.equal(missed.status, 200);
+  pushAccepted = 1;
+  const jobs = load("lib/pharmacy/wallet-jobs.ts");
+  await jobs.runPharmacyWalletJobs({ cafeId: cafe.id, subjectId: optedIn.id });
+  assert.ok(pushes.some(([serial]) => serial === installed.serialNumber));
+  const discovered = await walletCall("GET", registration.slice(0, -1));
+  assert.deepEqual((await discovered.json()).serialNumbers, [installed.serialNumber]);
+  const updatedPass = await walletCall("GET", passPath, installed.authenticationToken);
+  assert.equal(updatedPass.status, 200);
+  writeFileSync(pathToPass, Buffer.from(await updatedPass.arrayBuffer()));
+  const updated = readPass();
+  assert.equal(detail(updated, "pharmacy-availability").changeMessage, "%@");
+  assert.match(detail(updated, "pharmacy-availability").value, /دواء Wallet QA 25mg/);
+  assert.equal(detail(updated, "pharmacy-missing-items").value, optedMedication);
+  assert.ok(await prisma.pharmacyWalletJob.findFirst({ where: { subjectId: optedIn.id, kind: "CUSTOMER_APPLE", completedAt: { not: null } } }));
+  pushes.length = 0;
+  pushAccepted = 0;
   const staffPass = await load("lib/pharmacy/apple.ts").getStaffWalletPass(cafe.id, owner.id);
   const checkoutAgain = await checkout({ id: member.id, pharmacyVisit: {
     requestId: randomUUID(), revision: current.revision, medications: current.medications.map(item => ({ ...item, supplied: false })),
@@ -192,10 +278,10 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   assert.equal(edit.status, 200);
   const edited = (await (await read(member.id)).json()).profile;
   assert.equal(edited.medications[0].name, "اسم جديد New");
-  assert.equal(await prisma.pharmacyMissingMedication.count({ where: { resolvedAt: null } }), 1);
+  assert.equal(await prisma.pharmacyMissingMedication.count({ where: { customerId: member.id, resolvedAt: null } }), 1);
   assert.equal((await profile.PATCH(request("/api/pharmacy/profile", "PATCH", { member: { id: member.id },
     profile: { revision: edited.revision, medications: [] } }))).status, 200);
-  assert.equal(await prisma.pharmacyMissingMedication.count({ where: { resolvedAt: null } }), 0);
+  assert.equal(await prisma.pharmacyMissingMedication.count({ where: { customerId: member.id, resolvedAt: null } }), 0);
   assert.equal((await profile.DELETE(request("/api/pharmacy/profile", "DELETE", { id: member.id }))).status, 200);
   assert.equal((await (await read(member.id)).json()).profile, null);
   assert.equal(await prisma.pharmacyMedication.count({ where: { customerId: member.id } }), 0);

@@ -4,7 +4,9 @@ import { walletUpdatesEnabled } from "@/lib/wallet/config";
 import { NextRequest } from "next/server";
 import { pharmacyMember, pharmacyRequest, pharmacyResponse, pharmacyRouteError } from "@/lib/pharmacy/access";
 import { pharmacyEditInput, pharmacyMemberInput } from "@/lib/pharmacy/input";
-import { editPharmacyProfile, readMedicationProfile, withdrawPharmacyConsent } from "@/lib/pharmacy/medications";
+import { hasPharmacyWalletConsent } from "@/lib/pharmacy/consent";
+import { prisma } from "@/lib/prisma";
+import { consentFields, editPharmacyProfile, readMedicationProfile, withdrawPharmacyConsent } from "@/lib/pharmacy/medications";
 import { pharmacyNamedAppleEnabled } from "@/lib/pharmacy/config";
 
 export async function POST(request: NextRequest) {
@@ -13,9 +15,18 @@ export async function POST(request: NextRequest) {
     const input = pharmacyMemberInput.safeParse(body);
     if (!input.success) return pharmacyResponse({ message: "Select a customer." }, 400);
     const scope = await pharmacyMember(cafeId, input.data);
-    return pharmacyResponse({
-      profile: await readMedicationProfile(scope, user.id),
-      canIssuePass: user.role === "CAFE_ADMIN" && pharmacyNamedAppleEnabled(cafe.slug) && walletUpdatesEnabled(),
+    const profile = await readMedicationProfile(scope, user.id);
+    const admin = user.role === "CAFE_ADMIN";
+    const member = admin ? await prisma.customer.findUnique({
+      where: { cafeId_id: { cafeId, id: scope.customerId } }, select: consentFields,
+    }) : null;
+    const canIssuePass = Boolean(profile && member && hasPharmacyWalletConsent(member) && pharmacyNamedAppleEnabled(cafe.slug) && walletUpdatesEnabled());
+    const wallet = canIssuePass ? await prisma.pharmacyCustomerPass.findUnique({
+      where: { cafeId_customerId: scope }, select: { claimHash: true, claimUntil: true },
+    }) : null;
+    return pharmacyResponse({ profile, canIssuePass,
+      canRecordConsent: admin && (!profile || !profile.identityVerified || !member?.pharmacyWalletConsentAt),
+      passStatus: wallet ? (wallet.claimHash ? "awaiting_install" : "claimed") : "not_issued",
     });
   } catch (error) { return pharmacyRouteError(error); }
 }

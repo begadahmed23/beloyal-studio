@@ -1,3 +1,6 @@
+import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
+import { auditStaffConsent, staffConsentFields, staffConsentInput } from "@/lib/pharmacy/record-consent";
+import { PharmacyError } from "@/lib/pharmacy/medications";
 import { randomBytes } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
@@ -23,6 +26,7 @@ const createCustomerSchema = z
     phone: z.string().optional(),
     instagram: z.string().optional(),
     birthday: z.string(),
+    pharmacyConsent: staffConsentInput.optional(),
   })
   .strict();
 
@@ -616,6 +620,21 @@ export async function POST(
     const cafeId =
       access.authData.cafeId;
 
+    const consent = validationResult.data.pharmacyConsent;
+    let recordedConsent: ReturnType<typeof staffConsentFields> | undefined;
+    if (consent) {
+      const { cafe, user } = access.authData;
+      if (user.role !== "CAFE_ADMIN" || cafe?.businessType !== "PHARMACY" ||
+        !pharmacyProcessingEnabled(cafe.slug) || request.headers.get("origin") !== request.nextUrl.origin) {
+        return jsonResponse({ message: "Only pharmacy administrators can record written consent." }, 403);
+      }
+      try { recordedConsent = staffConsentFields(birthday, consent.wallet); }
+      catch (error) {
+        if (error instanceof PharmacyError) return jsonResponse({ message: error.message }, error.status);
+        throw error;
+      }
+    }
+
     const existingCustomer =
       await prisma.customer.findFirst({
         where: {
@@ -662,8 +681,7 @@ export async function POST(
       attempt += 1
     ) {
       try {
-        const customer =
-          await prisma.customer.create({
+        const createCustomer = (db: Prisma.TransactionClient) => db.customer.create({
             data: {
               cafeId,
 
@@ -679,6 +697,7 @@ export async function POST(
               phone: phone || null,
               instagram: instagram || null,
               birthday,
+              ...recordedConsent,
             },
 
             select: {
@@ -698,6 +717,11 @@ export async function POST(
               updatedAt: true,
             },
           });
+        const customer = consent ? await prisma.$transaction(async tx => {
+          const created = await createCustomer(tx);
+          await auditStaffConsent(tx, cafeId, access.authData.user.id, created.id, consent.wallet);
+          return created;
+        }) : await createCustomer(prisma);
 
         return jsonResponse(
           {

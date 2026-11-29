@@ -2,7 +2,8 @@ import { createPrivatePharmacyApplePass, findPrivatePharmacyPass, isPharmacyAppl
 import { getWalletNotificationSettings } from "@/lib/wallet/notification-settings";
 import { getWalletMessage } from "@/lib/wallet/messages";
 import { isGourmeal } from "@/lib/business/gourmeal";
-import { NextRequest, NextResponse } from "next/server";
+import { expeditePharmacyAppleJobs } from "@/lib/pharmacy/wallet-jobs";
+import { after, NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { applyPublicRateLimit, publicApiRateLimiters } from "@/lib/public-api-security";
 import { createAppleWalletPass } from "@/lib/wallet/apple";
@@ -87,6 +88,13 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
       try { body = JSON.parse(Buffer.concat(chunks).toString()); } catch { return reply(400); }
       if (!body || typeof body.pushToken !== "string" || !/^[a-f0-9]{32,256}$/i.test(body.pushToken)) return reply(400);
       const added = await registerWalletDevice(path[1], serial, body.pushToken, type);
+      if (added && privatePass?.kind === "customer") {
+        const { cafeId, customerId } = privatePass.pass;
+        after(async () => {
+          try { await expeditePharmacyAppleJobs(cafeId, customerId); }
+          catch { console.error("Pharmacy Apple Wallet registration follow-up failed."); }
+        });
+      }
       return reply(added ? 201 : 200);
     }
     if (method !== "GET") return reply(405);

@@ -4,8 +4,8 @@ import type { PharmacyWalletJob } from "@prisma/client";
 import { notifyWalletMember } from "@/lib/wallet/updates";
 import { sendGooglePharmacyUpdate } from "@/lib/wallet/google";
 import { walletUpdatesEnabled } from "@/lib/wallet/config";
-import { findPrivatePharmacyPass, pharmacyAccountActive } from "./apple";
-import { pharmacyNamedAppleEnabled, pharmacyProcessingEnabled } from "./config";
+import { findPrivatePharmacyPass, pharmacyAccountActive } from "./apple-records";
+import { pharmacyNamedAppleEnabled, pharmacyProcessingSlugs } from "./config";
 import { hasPharmacyConsent, hasPharmacyWalletConsent } from "./consent";
 import { consentFields, pharmacyAudit } from "./medications";
 
@@ -105,10 +105,10 @@ async function runJob(job: PharmacyWalletJob) {
 }
 
 export async function runPharmacyWalletJobs(scope?: { cafeId: string; subjectId: string }) {
-  const slugs = (process.env.PHARMACY_APPROVED_SLUGS ?? "").split(",").map(value => value.trim()).filter(pharmacyProcessingEnabled);
+  const slugs = pharmacyProcessingSlugs();
   if (!slugs.length) return 0;
   const approved = await prisma.cafe.findMany({
-    where: { id: scope?.cafeId, businessType: "PHARMACY", slug: { in: slugs } }, select: { id: true },
+    where: { id: scope?.cafeId, businessType: "PHARMACY", ...(slugs.includes("*") ? {} : { slug: { in: slugs } }) }, select: { id: true },
   });
   const jobs = await prisma.pharmacyWalletJob.findMany({
     where: { cafeId: { in: approved.map(cafe => cafe.id) }, subjectId: scope?.subjectId,
@@ -136,4 +136,13 @@ export function refreshPharmacyPrivatePass(cafeId: string, customerId: string, s
       if (pass) await notifyWalletMember(pass.serial, false, slug);
     } catch { console.error("Pharmacy Wallet refresh failed."); }
   });
+}
+
+export async function expeditePharmacyAppleJobs(cafeId: string, customerId: string) {
+  await prisma.pharmacyWalletJob.updateMany({
+    where: { cafeId, subjectId: customerId, kind: "CUSTOMER_APPLE", completedAt: null,
+      cancelledAt: null, nextRunAt: { gt: new Date() } },
+    data: { nextRunAt: new Date() },
+  });
+  await runPharmacyWalletJobs({ cafeId, subjectId: customerId });
 }

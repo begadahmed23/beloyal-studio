@@ -139,11 +139,11 @@ export function CardStampStrip({ business, target, stamps, accent, ink, backgrou
   }
 
   if (business.businessType === "PHARMACY") {
-    return <div className="flex flex-wrap justify-center gap-2 px-4 py-5" aria-hidden="true"
-      style={{ background: "#651E35", color: "#F5D59B" }}>
+    return <div className="relative flex flex-wrap justify-center gap-2 px-4 py-6 shadow-inner" aria-hidden="true"
+      style={{ background: "radial-gradient(ellipse at 18% 0%, #90415e 0%, transparent 65%), linear-gradient(125deg,#651e35,#461326)", color: "#F5D59B" }}>
       {Array.from({ length: target }, (_, index) => <span key={index}
-        className={`grid h-7 w-12 place-items-center rounded-full border ${index === newStampIndex ? "motion-safe:animate-pulse" : ""}`}
-        style={index < stamps ? { background: "#F5D59B", color: "#651E35" } : { opacity: .65 }}>
+        className={`grid h-8 w-[3.1rem] place-items-center rounded-full border shadow-sm ${index === newStampIndex ? "motion-safe:animate-pulse" : ""}`}
+        style={index < stamps ? { background: "linear-gradient(145deg,#fff1c8,#dfae67)", color: "#58182e" } : { opacity: .65 }}>
         <Pill size={15} />
       </span>)}
     </div>;

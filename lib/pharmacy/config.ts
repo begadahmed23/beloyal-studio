@@ -1,7 +1,12 @@
+export function pharmacyProcessingSlugs() {
+  if (!process.env.PHARMACY_PRIVACY_RELEASE?.trim() ||
+    !/^[a-f0-9]{64}$/i.test(process.env.PHARMACY_ENCRYPTION_KEY ?? "")) return [];
+  return (process.env.PHARMACY_APPROVED_SLUGS ?? "").split(",").map(slug => slug.trim()).filter(Boolean);
+}
+
 export function pharmacyProcessingEnabled(slug: string) {
-  return Boolean(process.env.PHARMACY_PRIVACY_RELEASE?.trim()) &&
-    (process.env.PHARMACY_APPROVED_SLUGS ?? "").split(",").some(value => value.trim() === slug) &&
-    /^[a-f0-9]{64}$/i.test(process.env.PHARMACY_ENCRYPTION_KEY ?? "");
+  const allowed = pharmacyProcessingSlugs();
+  return allowed.includes("*") || allowed.includes(slug);
 }
 
 export function pharmacyNamedAppleEnabled(slug: string) {

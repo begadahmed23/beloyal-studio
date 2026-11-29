@@ -4,7 +4,7 @@ import type { BusinessType, LoyaltyMode } from "@prisma/client";
 import { walletCampaignFieldValue, walletLocations } from "./notification-text";
 import type { WalletMessage } from "./messages";
 import { walletProgressChangeMessage, type WalletNotificationSettings } from "./notification-text";
-import { businessWalletPassType, walletCredential as credential, walletKeyPassphrase, walletUpdatesEnabled, walletAuthToken } from "./config";
+import { pharmacyWalletServiceUrl, businessWalletPassType, walletCredential as credential, walletKeyPassphrase, walletUpdatesEnabled, walletAuthToken } from "./config";
 export { appleWalletEnabled } from "./config";
 import { businessCardArtwork } from "../business/card-artwork";
 import { getLoyaltyProgressTarget } from "../business/loyalty-target";
@@ -76,7 +76,7 @@ export async function createAppleWalletPass(
   message?: WalletMessage | null,
   notificationSettings?: WalletNotificationSettings,
   passType = businessWalletPassType(member.cafe.slug) ?? process.env.APPLE_WALLET_PASS_TYPE_ID!,
-  privatePharmacy?: { serial: string; notice?: string; monthlyMedications?: string[] },
+  privatePharmacy?: { serial: string; notice?: string; monthlyMedications?: string[]; missingMedications?: string[] },
 ) {
   const site = new URL(process.env.APPLE_WALLET_SITE_URL!);
   if (site.protocol !== "https:" && site.hostname !== "localhost") {
@@ -169,7 +169,7 @@ export async function createAppleWalletPass(
       ...(gourmeal || firey ? {} : { logoText: displayName }),
       description: `${displayName} loyalty card`,
       ...(privatePharmacy ? { sharingProhibited: true } : {}),
-      ...(walletUpdatesEnabled() ? { webServiceURL: process.env.APPLE_WALLET_WEB_SERVICE_URL!.replace(/\/$/, ""), authenticationToken: walletAuthToken(serial, passType) } : {}),
+      ...(walletUpdatesEnabled() ? { webServiceURL: privatePharmacy ? pharmacyWalletServiceUrl() : process.env.APPLE_WALLET_WEB_SERVICE_URL!.replace(/\/$/, ""), authenticationToken: walletAuthToken(serial, passType) } : {}),
       backgroundColor: rgb(background), foregroundColor: rgb(foreground), labelColor: rgb(gourmeal ? GOURMEAL.sand : demoBrand?.muted ?? foreground) },
   );
   pass.type = "storeCard";
@@ -198,6 +198,10 @@ export async function createAppleWalletPass(
   if (privatePharmacy) pass.backFields.push({ key: "pharmacy-availability", label: "PHARMACY UPDATE",
     value: privatePharmacy.notice ?? "No current medication availability update.",
     ...(privatePharmacy.notice ? { changeMessage: "%@" } : {}) });
+  if (privatePharmacy?.missingMedications?.length) pass.backFields.push({
+    key: "pharmacy-missing-items", label: "الأدوية غير المتوفرة / MISSING MEDICATIONS",
+    value: privatePharmacy.missingMedications.join("\n"),
+  });
   if (privatePharmacy?.monthlyMedications?.length) pass.backFields.push({
     key: "pharmacy-monthly-medications", label: "الأدوية الشهرية / MONTHLY MEDICATIONS",
     value: privatePharmacy.monthlyMedications.join("\n"),

@@ -16,6 +16,7 @@ import {
 
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 import SignupBranchFilter from "@/components/customers/SignupBranchFilter";
+import { isSpendingTrackingEnabled } from "@/lib/business/spending-tracking";
 import { useCafeTheme } from "@/components/theme/CafeThemeProvider";
 
 type Customer = {
@@ -171,7 +172,8 @@ function BranchDetails({ customer }: { customer: Customer }) {
 
 export default function AdminCustomerDatabase() {
   const { arabic } = useBeLoyalLanguage();
-  const { theme } = useCafeTheme();
+  const { theme, cafe } = useCafeTheme();
+  const spending = isSpendingTrackingEnabled(cafe);
 
   const [data, setData] =
     useState<ApiResponse | null>(null);
@@ -464,7 +466,7 @@ export default function AdminCustomerDatabase() {
               className="mt-2 max-w-2xl text-sm leading-6"
               style={{ color: theme.textMuted }}
             >
-              See customers, visits, rewards, and spending. Download the list you need.
+              {spending ? "See customers, visits, rewards, and spending." : "See customers, visits, and rewards."} Download the list you need.
             </p>
           </div>
 
@@ -802,10 +804,10 @@ export default function AdminCustomerDatabase() {
                           "Rewards",
                           customer.rewardsRedeemed,
                         ],
-                        [
+                        ...(spending ? [[
                           "Customer spending",
                           customer.recordedPurchaseCount > 0 ? `${customer.recordedSpending.toLocaleString("en-EG", { maximumFractionDigits: 2 })} EGP` : "Not recorded",
-                        ],
+                        ]] : []),
                         [
                           "Joined",
                           formatDate(
@@ -878,7 +880,7 @@ export default function AdminCustomerDatabase() {
                 <th className="px-5 py-3">Stamps</th>
                 <th className="px-5 py-3">Last visit</th>
                 <th className="px-5 py-3">Rewards</th>
-                <th className="px-5 py-3">Recorded spending</th>
+                {spending && <th className="px-5 py-3">Recorded spending</th>}
                 <th className="px-5 py-3">Joined</th>
               </tr>
             </thead>
@@ -928,9 +930,9 @@ export default function AdminCustomerDatabase() {
                     {customer.rewardsRedeemed}
                   </td>
 
-                  <td className="px-5 py-4 tabular-nums">
+                  {spending && <td className="px-5 py-4 tabular-nums">
                     {customer.recordedPurchaseCount > 0 ? `${customer.recordedSpending.toLocaleString("en-EG", { maximumFractionDigits: 2 })} EGP` : "Not recorded"}
-                  </td>
+                  </td>}
 
                   <td className="px-5 py-4">
                     {formatDate(customer.createdAt)}

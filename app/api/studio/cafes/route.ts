@@ -786,6 +786,7 @@ export async function POST(
           name: cafeName,
           slug,
           businessType,
+          ...(pharmacy && { spendingTrackingEnabled: false }),
           loyaltyMode,
           restaurantCategory,
           pointsPerHundred: rate.data,

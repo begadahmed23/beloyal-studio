@@ -29,12 +29,16 @@ export function renderPharmacyWalletStrip(stamps: number, target: number, format
     const y = (height - rows * yStep + 7) / 2 + row * yStep;
     const filled = index < stamps;
     return `<g transform="translate(${x},${y})">
-      <rect width="${marker}" height="19" rx="9.5" fill="${filled ? cream : "none"}" stroke="${filled ? cream : "#D7B576"}"/>
+      <rect width="${marker}" height="19" rx="9.5" fill="${filled ? "url(#capsule)" : "#fff6e713"}" stroke="${filled ? cream : "#D7B576"}"/>
       <path d="M${marker / 2} 1v17" stroke="${filled ? burgundy : "#D7B576"}" opacity=".72"/>
     </g>`;
   }).join("");
   return sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="${height * 3}" viewBox="0 0 375 ${height}">
-    <rect width="375" height="${height}" fill="${burgundy}"/>
+    <defs>
+      <linearGradient id="panel" x2="100%" y2="100%"><stop stop-color="#8a3856"/><stop offset="1" stop-color="#461326"/></linearGradient>
+      <linearGradient id="capsule" x2="100%" y2="100%"><stop stop-color="#fff1c8"/><stop offset="1" stop-color="#dfae67"/></linearGradient>
+    </defs>
+    <rect width="375" height="${height}" fill="url(#panel)"/>
     <rect x="16" y="9" width="343" height="${height - 18}" rx="9" fill="none" stroke="${gold}" opacity=".5"/>
     ${capsules}
   </svg>`)).png().toBuffer();

@@ -62,6 +62,12 @@ export function walletUpdatesEnabled() {
   try { return new URL(url).protocol === "https:"; } catch { return false; }
 }
 
+export function pharmacyWalletServiceUrl() {
+  const url = new URL(process.env.APPLE_WALLET_WEB_SERVICE_URL!);
+  if (url.hostname === "getbeloyal.app") url.hostname = "www.getbeloyal.app";
+  return url.href.replace(/\/$/, "");
+}
+
 export async function walletCredential(name: "CERT" | "KEY" | "WWDR", passType = process.env.APPLE_WALLET_PASS_TYPE_ID) {
   const prefix = name === "WWDR" ? "APPLE_WALLET" : credentialPrefix(passType);
   const pem = process.env[`${prefix}_${name}_PEM`];

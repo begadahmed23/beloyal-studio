@@ -1,3 +1,3 @@
-export function isSpendingTrackingEnabled(business: { spendingTrackingEnabled: boolean }): boolean {
-  return business.spendingTrackingEnabled;
+export function isSpendingTrackingEnabled(business: { spendingTrackingEnabled: boolean; businessType?: string }): boolean {
+  return business.businessType !== "PHARMACY" && business.spendingTrackingEnabled;
 }

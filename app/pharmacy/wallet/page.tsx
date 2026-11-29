@@ -1,36 +1,36 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { Pill } from "lucide-react";
+
+const subscribeToClaim = (onChange: () => void) => {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+};
+const readClaim = () => window.location.hash.slice(1);
+const emptyClaim = () => "";
 
 export default function PharmacyWalletClaim() {
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("");
-  async function download() {
-    if (busy) return;
-    setBusy(true);
-    setStatus("");
-    try {
-      const token = window.location.hash.slice(1);
-      const response = await fetch("/api/pharmacy/customer-pass", { method: "PUT", body: token });
-      if (!response.ok) throw new Error((await response.json()).message);
-      const url = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "beloyal-pharmacy.pkpass";
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      history.replaceState(null, "", location.pathname);
-      setStatus("Wallet pass downloaded. Open it on your iPhone to add it to Apple Wallet.");
-    } catch (error) {
-      setStatus(error instanceof Error ? error.message : "The Wallet pass could not be downloaded.");
-    } finally { setBusy(false); }
-  }
-  return <main className="mx-auto max-w-md space-y-4 rounded-3xl bg-[#FFF6E7] p-6 text-[#651E35] sm:mt-16">
-    <h1 className="text-2xl font-semibold">Your verified pharmacy pass</h1>
-    <p className="text-sm">Your pass shows your monthly medications and missing items. Medication names may appear on your device’s lock screen. Add the pass only to a device you control.</p>
-    <button type="button" disabled={busy} className="min-h-11 rounded-xl bg-[#651E35] px-4 text-sm font-semibold text-white" onClick={() => void download()}>
-      {busy ? "Preparing pass…" : "Download Apple Wallet pass"}
-    </button>
-    {status && <p role="status" className="text-sm">{status}</p>}
+  const claim = useSyncExternalStore(subscribeToClaim, readClaim, emptyClaim);
+  const [submitted, setSubmitted] = useState(false);
+
+  return <main className="grid min-h-dvh place-items-center bg-[#f3e7d8] p-5">
+    <section className="w-full max-w-md overflow-hidden rounded-[30px] border border-[#ad864a]/50 bg-[#fff6e7] text-[#4b1628] shadow-[0_20px_70px_#51172b22]">
+      <header className="flex items-center gap-4 bg-gradient-to-br from-[#792a48] to-[#461126] px-7 py-8 text-[#fff6e7]">
+        <span className="grid size-12 shrink-0 place-items-center rounded-full border border-[#dbb77b] text-[#f2cf91]"><Pill size={25} /></span>
+        <h1 className="font-serif text-3xl leading-tight">Your verified pharmacy pass</h1>
+      </header>
+      <div className="space-y-5 p-7">
+        <p className="text-sm leading-relaxed">Open Pass Details in Apple Wallet to see your monthly medications and missing items. Medication names may appear on your lock screen. Add the pass only to a device you control.</p>
+        <form action="/api/pharmacy/customer-pass" method="post" onSubmit={() => setSubmitted(true)}>
+          <input type="hidden" name="claim" value={claim} />
+          <button type="submit" disabled={submitted || !/^[a-f0-9]{64}$/.test(claim)}
+            className="min-h-12 w-full rounded-xl bg-[#651e35] px-4 text-sm font-semibold text-white disabled:opacity-50">
+            {submitted ? "Opening Wallet pass…" : "Open Apple Wallet pass"}
+          </button>
+        </form>
+        {submitted && <p role="status" className="text-xs">If Safari downloaded the pass, open it from Downloads and tap Add.</p>}
+      </div>
+    </section>
   </main>;
 }

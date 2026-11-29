@@ -1,62 +1,17 @@
+import { customerPrefix, staffPrefix, findPrivatePharmacyPass } from "./apple-records";
+export { isPharmacyAppleSerial, findPrivatePharmacyPass } from "./apple-records";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { PKPass } from "passkit-generator";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createAppleWalletPass } from "@/lib/wallet/apple";
 import { renderPharmacyWalletIcon } from "@/lib/wallet/pharmacy-artwork";
-import { businessWalletPassType, walletAuthToken, walletCredential, walletKeyPassphrase, walletPassTypeForBusiness, walletUpdatesEnabled } from "@/lib/wallet/config";
-import { pharmacyNamedAppleEnabled, pharmacyProcessingEnabled } from "./config";
+import { pharmacyWalletServiceUrl, businessWalletPassType, walletAuthToken, walletCredential, walletKeyPassphrase, walletUpdatesEnabled } from "@/lib/wallet/config";
+import { pharmacyNamedAppleEnabled } from "./config";
 import { hasPharmacyWalletConsent } from "./consent";
 import { consentFields, decryptMedication, pharmacyAudit, PharmacyError } from "./medications";
 
-const customerPrefix = "pharmacy-member-";
-const staffPrefix = "pharmacy-staff-";
-export const isPharmacyAppleSerial = (id: string) => id.startsWith(customerPrefix) || id.startsWith(staffPrefix);
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
-
-const cafe = {
-  id: true, name: true, slug: true, businessType: true, isActive: true,
-  subscriptionStatus: true, trialEndsAt: true, subscriptionEndsAt: true,
-  theme: true, primaryColor: true, secondaryColor: true, backgroundColor: true,
-  logoUrl: true, rewardTarget: true, rewardName: true, updatedAt: true,
-} as const;
-
-export function pharmacyAccountActive(business: {
-  isActive: boolean; businessType: string; subscriptionStatus: string;
-  trialEndsAt: Date | null; subscriptionEndsAt: Date | null; slug: string;
-}) {
-  const endsAt = business.subscriptionStatus === "TRIAL" ? business.trialEndsAt :
-    business.subscriptionStatus === "ACTIVE" ? business.subscriptionEndsAt : null;
-  return business.isActive && business.businessType === "PHARMACY" && Boolean(endsAt && endsAt.getTime() > Date.now()) &&
-    pharmacyProcessingEnabled(business.slug);
-}
-
-const memberFields = {
-  ...consentFields, id: true, publicToken: true, memberNumber: true, name: true, stamps: true,
-  rewardEarnedAt: true, updatedAt: true, cafe: { select: cafe },
-} as const;
-
-export async function findPrivatePharmacyPass(serial: string, type?: string, db: Prisma.TransactionClient = prisma) {
-  if (serial.startsWith(customerPrefix)) {
-    const pass = await db.pharmacyCustomerPass.findUnique({
-      where: { serial }, include: { customer: { select: memberFields } },
-    });
-    if (!pass || !pass.customer.publicToken || !pass.customer.pharmacyIdentityVerifiedAt || !hasPharmacyWalletConsent(pass.customer) ||
-      !pharmacyAccountActive(pass.customer.cafe) || !pharmacyNamedAppleEnabled(pass.customer.cafe.slug) ||
-      (type && !walletPassTypeForBusiness(type, pass.customer.cafe.slug))) return null;
-    return { kind: "customer" as const, serial, pass, version: Math.max(pass.updatedAt.getTime(),
-      pass.customer.updatedAt.getTime(), pass.customer.cafe.updatedAt.getTime()) };
-  }
-  if (!serial.startsWith(staffPrefix)) return null;
-  const pass = await db.pharmacyStaffPass.findUnique({ where: { serial }, include: { cafe: { select: cafe } } });
-  if (!pass || !pharmacyAccountActive(pass.cafe) || (type && !walletPassTypeForBusiness(type, pass.cafe.slug))) return null;
-  const owner = await db.user.findFirst({
-    where: { id: pass.ownerId, cafeId: pass.cafeId, role: "CAFE_ADMIN", isEnabled: true },
-    select: { id: true },
-  });
-  if (!owner) return null;
-  return { kind: "staff" as const, serial, pass, version: Math.max(pass.updatedAt.getTime(), pass.cafe.updatedAt.getTime()) };
-}
 
 export async function issueCustomerWalletClaim(scope: { cafeId: string; customerId: string }, actorId: string) {
   const token = randomBytes(32).toString("hex");
@@ -88,7 +43,7 @@ export async function redeemCustomerWalletClaim(token: string) {
       where: { claimHash: hash(token) }, select: { serial: true, cafeId: true, customerId: true },
     });
     if (!claim) return null;
-    const pass = await findPrivatePharmacyPass(claim.serial, undefined, db);
+    const pass = await findPrivatePharmacyPass(claim.serial, undefined, db, true);
     if (!pass || pass.kind !== "customer") return null;
     const result = await db.pharmacyCustomerPass.updateMany({
       where: { serial: claim.serial, claimHash: hash(token), claimUntil: { gt: new Date() } },
@@ -126,20 +81,24 @@ export async function createPrivatePharmacyApplePass(
   const passType = type ?? businessWalletPassType(business.slug) ?? process.env.APPLE_WALLET_PASS_TYPE_ID!;
   if (entry.kind === "customer") {
     const { customer, cafeId, customerId, noticeIds } = entry.pass;
-    const notices = includeMedicationNotice && noticeIds.length ? await db.pharmacyMissingMedication.findMany({
-      where: { cafeId, customerId, id: { in: noticeIds }, resolvedAt: null },
-      select: { medicationId: true, encryptedName: true }, orderBy: { recordedAt: "asc" },
-    }) : [];
+    const missing = await db.pharmacyMissingMedication.findMany({
+      where: { cafeId, customerId, resolvedAt: null },
+      select: { id: true, medicationId: true, encryptedName: true }, orderBy: [{ recordedAt: "asc" }, { id: "asc" }],
+    });
     const recurring = await db.pharmacyMedication.findMany({
       where: { cafeId, customerId, archivedAt: null },
       select: { id: true, encryptedName: true }, orderBy: { id: "asc" },
     });
     const monthlyMedications = recurring.map(row => decryptMedication(row.encryptedName, { cafeId, customerId, id: row.id }));
     if (monthlyMedications.length) await pharmacyAudit(db, cafeId, "customer-wallet", "MONTHLY_MEDICATION_LIST_SERVED", customerId);
-    const names = notices.map(row => decryptMedication(row.encryptedName, { cafeId, customerId, id: row.medicationId }));
+    const missingItems = missing.map(row => ({
+      id: row.id, name: decryptMedication(row.encryptedName, { cafeId, customerId, id: row.medicationId }),
+    }));
+    const notifyIds = new Set(noticeIds);
+    const names = includeMedicationNotice ? missingItems.filter(item => notifyIds.has(item.id)).map(item => item.name) : [];
     if (names.length) await pharmacyAudit(db, cafeId, "customer-wallet", "MEDICATION_NOTICE_SERVED", customerId);
     const notice = names.length ? `غير متوفر / Missing: ${names.join(" · ")}` : undefined;
-    return createAppleWalletPass({ ...customer, publicToken: customer.publicToken! }, undefined, undefined, passType, { serial: entry.serial, notice, monthlyMedications });
+    return createAppleWalletPass({ ...customer, publicToken: customer.publicToken! }, undefined, undefined, passType, { serial: entry.serial, notice, monthlyMedications, missingMedications: missingItems.map(item => item.name) });
   }
 
   const icon = await renderPharmacyWalletIcon(87);
@@ -150,7 +109,7 @@ export async function createPrivatePharmacyApplePass(
     {
       serialNumber: entry.serial, passTypeIdentifier: passType, teamIdentifier: process.env.APPLE_WALLET_TEAM_ID!,
       description: "BeLoyal Pharmacy Staff", organizationName: "BeLoyal", logoText: "Pharmacy Staff", sharingProhibited: true,
-      webServiceURL: process.env.APPLE_WALLET_WEB_SERVICE_URL!.replace(/\/$/, ""),
+      webServiceURL: pharmacyWalletServiceUrl(),
       authenticationToken: walletAuthToken(entry.serial, passType),
       backgroundColor: "rgb(101,30,53)", foregroundColor: "rgb(255,246,231)", labelColor: "rgb(245,213,155)",
     },

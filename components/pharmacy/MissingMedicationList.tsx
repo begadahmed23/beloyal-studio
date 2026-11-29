@@ -10,8 +10,8 @@ type Row = {
   recordedAt: string; resolvedAt?: string; resolution: string | null; hasNext: boolean;
 };
 
-export default function MissingMedicationList({ rows, showResolved, page, timezone, showStaffPass }: {
-  rows: Row[]; showResolved: boolean; page: number; timezone: string; showStaffPass: boolean;
+export default function MissingMedicationList({ rows, showResolved, page, timezone, showStaffPass, overview = false }: {
+  rows: Row[]; showResolved: boolean; page: number; timezone: string; showStaffPass: boolean; overview?: boolean;
 }) {
   const router = useRouter();
   const { arabic } = useBeLoyalLanguage();
@@ -36,20 +36,23 @@ export default function MissingMedicationList({ rows, showResolved, page, timezo
     } finally { setPending(undefined); }
   }
 
-  return <section className="mx-auto max-w-5xl space-y-5">
+  return <section className={overview ? "space-y-4 rounded-[24px] border border-border bg-card p-4 sm:p-6" : "mx-auto max-w-5xl space-y-5"}>
     <div className="flex flex-wrap items-start justify-between gap-3">
       <h1 className="text-2xl font-semibold">{arabic ? "الأدوية غير المتوفرة" : "Missing Medications"}</h1>
+      {overview && <Link href="/dashboard/missing-medications" prefetch={false} className="text-sm font-semibold text-primary underline">
+        {arabic ? "عرض الكل والسجل" : "View all and history"}
+      </Link>}
       {showStaffPass && <a href="/api/pharmacy/staff-pass" className="rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold text-primary">
         {arabic ? "تحميل بطاقة الإدارة لـ Apple Wallet" : "Add administrator pass to Apple Wallet"}
       </a>}
     </div>
-    <nav className="flex gap-2" aria-label={arabic ? "حالة الصرف" : "Medication status"}>
+    {!overview && <nav className="flex gap-2" aria-label={arabic ? "حالة الصرف" : "Medication status"}>
       {[false, true].map(resolved => <Link key={String(resolved)} href={`?status=${resolved ? "resolved" : "open"}`} prefetch={false}
         aria-current={resolved === showResolved ? "page" : undefined}
         className={`rounded-lg px-4 py-2 text-sm font-medium ${resolved === showResolved ? "bg-primary text-primary-foreground" : "bg-card text-foreground"}`}>
         {resolved ? (arabic ? "تمت المعالجة" : "Resolved") : (arabic ? "قيد المتابعة" : "Unresolved")}
       </Link>)}
-    </nav>
+    </nav>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {!visible.length && <p className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">{arabic ? "لا توجد أدوية بهذه الحالة." : "No medications with this status."}</p>}
     <ul className="space-y-2">
@@ -64,6 +67,7 @@ export default function MissingMedicationList({ rows, showResolved, page, timezo
           <p className="text-xs text-muted-foreground"><bdi>{row.customer.phone ?? row.customer.memberNumber}</bdi></p>
         </div>
         <div className="text-xs text-muted-foreground">
+          <p className="font-medium">{arabic ? "تاريخ تسجيل النقص" : "Marked missing"}</p>
           <time dateTime={row.recordedAt}>{date.format(new Date(row.recordedAt))}</time>
           {row.resolvedAt && <p>{arabic ? "تمت المعالجة " : "Resolved "}<time dateTime={row.resolvedAt}>{date.format(new Date(row.resolvedAt))}</time></p>}
         </div>
@@ -73,9 +77,9 @@ export default function MissingMedicationList({ rows, showResolved, page, timezo
         </button>}
       </li>)}
     </ul>
-    <div className="flex gap-4 text-sm">
+    {!overview && <div className="flex gap-4 text-sm">
       {page > 1 && <Link prefetch={false} href={`${url}&page=${page - 1}`}>{arabic ? "السابق" : "Previous"}</Link>}
       {rows[0]?.hasNext && <Link prefetch={false} href={`${url}&page=${page + 1}`}>{arabic ? "التالي" : "Next"}</Link>}
-    </div>
+    </div>}
   </section>;
 }

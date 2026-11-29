@@ -4,6 +4,7 @@ import { pharmacyMemberInput } from "@/lib/pharmacy/input";
 import { issueCustomerWalletClaim, privateWalletPassResponse, redeemCustomerWalletClaim } from "@/lib/pharmacy/apple";
 
 export async function POST(request: NextRequest) {
+  if (request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded")) return redeem(request, true);
   try {
     const { body, cafeId, user } = await pharmacyRequest(request, true);
     const input = pharmacyMemberInput.safeParse(body);
@@ -14,6 +15,10 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
+  return redeem(request, false);
+}
+
+async function redeem(request: NextRequest, form: boolean) {
   try {
     if (request.headers.get("origin") !== request.nextUrl.origin || Number(request.headers.get("content-length")) > 100) {
       return pharmacyResponse({ message: "Invalid Wallet request." }, 400);
@@ -24,13 +29,14 @@ export async function PUT(request: NextRequest) {
     while (true) {
       const chunk = await reader.read();
       if (chunk.done) break;
-      if (chunk.value.length + token.length > 64) {
+      if (chunk.value.length + token.length > (form ? 70 : 64)) {
         await reader.cancel();
         return pharmacyResponse({ message: "Invalid Wallet request." }, 400);
       }
       token += Buffer.from(chunk.value).toString("utf8");
     }
-    const pass = await redeemCustomerWalletClaim(token);
+    const claim = form ? new URLSearchParams(token).get("claim") ?? "" : token;
+    const pass = await redeemCustomerWalletClaim(claim);
     return pass ? privateWalletPassResponse(pass) : pharmacyResponse({ message: "The Wallet link expired or was already used." }, 404);
   } catch (error) { return pharmacyRouteError(error); }
 }

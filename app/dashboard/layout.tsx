@@ -1,3 +1,4 @@
+import { isSpendingTrackingEnabled } from "@/lib/business/spending-tracking";
 import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
 import { ReactNode } from "react";
 import { headers } from "next/headers";
@@ -61,7 +62,7 @@ export default async function DashboardLayout({
         logoUrl: cafe.logoUrl,
         ...palette,
 
-        spendingTrackingEnabled: cafe.spendingTrackingEnabled,
+        spendingTrackingEnabled: isSpendingTrackingEnabled(cafe),
         rewardTarget: cafe.rewardTarget,
         rewardName: cafe.rewardName,
         rewardDescription:

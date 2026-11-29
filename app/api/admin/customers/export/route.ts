@@ -34,6 +34,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(url);
     }
 
+    const spending = authData.cafe?.businessType !== "PHARMACY";
     const ids = request.nextUrl.searchParams
       .get("ids")
       ?.split(",")
@@ -71,7 +72,7 @@ export async function GET(request: NextRequest) {
           },
           select: {
             type: true,
-            purchaseAmount: true,
+            purchaseAmount: spending,
             createdAt: true,
           },
         },
@@ -87,8 +88,7 @@ export async function GET(request: NextRequest) {
       "birthday",
       "current_stamps",
       "total_visits",
-      "recorded_spending_egp",
-      "recorded_purchase_count",
+      ...(spending ? ["recorded_spending_egp", "recorded_purchase_count"] : []),
       "rewards_redeemed",
       "last_visit_at",
       "reward_ready",
@@ -113,8 +113,8 @@ export async function GET(request: NextRequest) {
         formatDate(customer.birthday),
         customer.stamps,
         visits.length,
-        visits.some(transaction => transaction.purchaseAmount !== null) ? (Math.round(visits.reduce((sum, transaction) => sum + (transaction.purchaseAmount?.toNumber() ?? 0), 0) * 100) / 100).toFixed(2) : "",
-        visits.filter(transaction => transaction.purchaseAmount !== null).length,
+        ...(spending ? [visits.some(transaction => transaction.purchaseAmount !== null) ? (Math.round(visits.reduce((sum, transaction) => sum + (transaction.purchaseAmount?.toNumber() ?? 0), 0) * 100) / 100).toFixed(2) : "",
+        visits.filter(transaction => transaction.purchaseAmount !== null).length] : []),
         rewardsRedeemed,
         formatDate(visits[0]?.createdAt ?? null),
         customer.rewardEarnedAt ? "yes" : "no",

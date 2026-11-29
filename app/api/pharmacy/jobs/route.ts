@@ -1,5 +1,9 @@
 import { runPharmacyWalletJobs } from "@/lib/pharmacy/wallet-jobs";
-import { pharmacyResponse } from "@/lib/pharmacy/access";
+import { NextResponse } from "next/server";
+
+function pharmacyResponse(body: object, status = 200) {
+  return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+}
 import { isPharmacySchedulerAuthorized } from "@/lib/pharmacy/scheduler-auth";
 
 export const maxDuration = 60;

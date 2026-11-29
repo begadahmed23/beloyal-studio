@@ -13,6 +13,8 @@ export function useMedicationChecklist(member?: PharmacyMember) {
   const [error, setError] = useState("");
   const [identityVerified, setIdentityVerified] = useState(false);
   const [canIssuePass, setCanIssuePass] = useState(false);
+  const [canRecordConsent, setCanRecordConsent] = useState(false);
+  const [passStatus, setPassStatus] = useState("not_issued");
   const [requestId] = useState(() => crypto.randomUUID());
   const id = member && "id" in member ? member.id : undefined;
   const token = member && "token" in member ? member.token : undefined;
@@ -35,6 +37,8 @@ export function useMedicationChecklist(member?: PharmacyMember) {
         });
         setIdentityVerified(body.profile?.identityVerified === true);
         setCanIssuePass(body.canIssuePass);
+        setCanRecordConsent(body.canRecordConsent);
+        setPassStatus(body.passStatus);
       } catch (failure) {
         if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Could not load the medication list.");
       }
@@ -42,16 +46,17 @@ export function useMedicationChecklist(member?: PharmacyMember) {
     return () => controller.abort();
   }, [id, token]);
 
-  return { profile, setProfile, error, canIssuePass, requestId, identityVerified };
+  return { profile, setProfile, error, canIssuePass, requestId, identityVerified, canRecordConsent, passStatus };
 }
 
-export default function MedicationChecklist({ profile, setProfile, error, busy, canIssuePass, member, identityVerified, editOnly = false }: {
+export default function MedicationChecklist({ profile, setProfile, error, busy, canIssuePass, member, identityVerified, passStatus, editOnly = false }: {
   profile: Checklist;
   setProfile: (profile: Checklist) => void;
   error: string;
   busy: boolean;
   canIssuePass: boolean;
   identityVerified: boolean;
+  passStatus?: string;
   member: PharmacyMember;
   editOnly?: boolean;
 }) {
@@ -109,7 +114,10 @@ export default function MedicationChecklist({ profile, setProfile, error, busy, 
     </label>}
     {canIssuePass && identityVerified && <div className="space-y-1 border-t border-border pt-2">
       <button type="button" className="min-h-10 text-sm font-medium text-primary underline" disabled={issuing}
-        onClick={() => void createClaim()}>Create verified Apple Wallet link</button>
+        onClick={() => void createClaim()}>{passStatus === "claimed" ? (arabic ? "إصدار بطاقة Apple Wallet بديلة" : "Replace verified Apple Wallet pass") :
+          (arabic ? "إنشاء رابط بطاقة Apple Wallet الموثّقة" : "Create verified Apple Wallet link")}</button>
+      <p className="text-xs text-muted-foreground">{arabic ? "قائمة الأدوية والتنبيهات تظهر على البطاقة الموثّقة فقط." :
+        "The customer opens the verified pass in Wallet and taps Pass Details to see their medications. The standard loyalty pass carries stamps only."}</p>
       {link && <><p className="text-xs">Verify the customer in person. Share this single-use link only with them. It expires in 10 minutes.</p>
         <input aria-label="One-time Wallet link" readOnly value={link} onFocus={event => event.target.select()} className="w-full rounded-md border border-input p-2 text-xs" /></>}
       {issueError && <p role="alert" className="text-xs text-destructive">{issueError}</p>}

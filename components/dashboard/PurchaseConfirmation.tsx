@@ -67,7 +67,7 @@ export default function PurchaseConfirmation({ onConfirm, onCancel, submitting =
             <button type="button" disabled={submitting} onClick={onCancel} className="min-h-11 rounded-xl border border-border px-4 text-sm font-medium">{t("Cancel")}</button>
             <ActionButton type="submit" pending={submitting} disabled={!valid || !validMedication || checkout?.allowed === false} icon={checkout ? <Check size={16} /> : <Stamp size={16} />}
               className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50">
-              {checkout?.action ?? t(isBarber ? (normalized ? "Confirm & record visit" : "Record visit without amount") : (normalized ? "Confirm & add stamp" : "Add stamp without amount"))}
+              {checkout?.action ?? t(!cafe.spendingTrackingEnabled ? "Save visit & add stamp" : isBarber ? (normalized ? "Confirm & record visit" : "Record visit without amount") : (normalized ? "Confirm & add stamp" : "Add stamp without amount"))}
             </ActionButton>
           </div>
         </form>

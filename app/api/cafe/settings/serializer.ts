@@ -1,3 +1,4 @@
+import { isSpendingTrackingEnabled } from "@/lib/business/spending-tracking";
 import { getRewardName } from "@/lib/business/terminology";
 import { getDashboardPalette } from "@/lib/business/dashboard-palette";
 import {
@@ -68,7 +69,7 @@ export function serializeCafeSettings(cafe: CafeSettingsRecord) {
     logoUrl: cafe.logoUrl,
     ...getDashboardPalette(cafe),
 
-    spendingTrackingEnabled: cafe.spendingTrackingEnabled,
+    spendingTrackingEnabled: isSpendingTrackingEnabled(cafe),
     rewardTarget: cafe.rewardTarget,
     rewardName: getRewardName(cafe),
     rewardDescription: cafe.rewardDescription,
