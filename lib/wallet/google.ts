@@ -192,13 +192,14 @@ export async function createGoogleWalletLink(member: WalletMember & { cafe: Goog
   return `https://pay.google.com/gp/v/save/${jwt({ iss: process.env.GOOGLE_WALLET_CLIENT_EMAIL, aud: "google", typ: "savetowallet", iat: Math.floor(Date.now() / 1000), origins: [site.origin], payload: { loyaltyObjects: [{ id: object.id }] } })}`;
 }
 export async function syncGoogleWalletMember(id: string) {
-  if (!googleWalletEnabled()) return;
+  if (!googleWalletEnabled()) return false;
   const member = await prisma.customer.findUnique({ where: { id }, include: { cafe: true } });
-  if (!member) return;
+  if (!member) return false;
   // Do not create passes for customers who have never requested one.
   const object = googleWalletObject(member);
   const response = await api(`loyaltyObject/${object.id}`, "PATCH", { ...object, heroImage: object.heroImage ?? null });
-  if (!response.ok && response.status !== 404) throw new Error("Google Wallet balance sync failed.");
+  if (!response.ok && response.status !== 404) throw new GoogleWalletError("balance-sync", response.status);
+  return response.ok;
 }
 
 export async function googleWalletSavedObjects(slug: string) {

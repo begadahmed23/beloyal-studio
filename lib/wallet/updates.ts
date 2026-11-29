@@ -130,50 +130,51 @@ export function scheduleWalletUpdate(serial: string) {
   });
 }
 
-/**
- * Business settings (reward name/target/branding) change the same data used by
- * the existing Wallet passes. Refresh all installed passes, not only cards
- * whose stamp balance changed. Non-installed Google objects return 404 and
- * unregistered Apple passes have no push recipient.
- *
- * This is intentionally a bounded-concurrency post-response task so saving
- * settings is fast and the Apple and Google services are not flooded.
- */
+export async function refreshBusinessWalletMembers(cafeId: string) {
+  const apple = walletUpdatesEnabled();
+  const google = googleWalletEnabled();
+  const summary = { updated: 0, failures: 0, appleAccepted: 0, appleFailed: 0, googleUpdated: 0 };
+  if (!apple && !google) return summary;
+
+  let cursor: string | undefined;
+  while (true) {
+    const members = await prisma.customer.findMany({
+      where: { cafeId },
+      orderBy: { id: "asc" },
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      take: 60,
+      select: { id: true, cafe: { select: { slug: true } } },
+    });
+    if (!members.length) break;
+    cursor = members[members.length - 1].id;
+    for (let i = 0; i < members.length; i += 12) {
+      await Promise.all(members.slice(i, i + 12).map(async ({ id, cafe }) => {
+        const [push, sync] = await Promise.allSettled([
+          apple ? notifyWalletMember(id, false, cafe.slug) : Promise.resolve(),
+          google ? syncGoogleWalletMember(id) : Promise.resolve(false),
+        ]);
+        if (push.status === "fulfilled" && push.value) {
+          summary.appleAccepted += push.value.accepted;
+          summary.appleFailed += push.value.failed;
+        }
+        if (sync.status === "fulfilled" && sync.value) summary.googleUpdated++;
+        if (push.status === "rejected" || sync.status === "rejected") summary.failures++;
+        else summary.updated++;
+      }));
+    }
+    if (members.length < 60) break;
+  }
+  return summary;
+}
+
+// Settings changes refresh saved passes after the response completes.
 export function scheduleBusinessWalletUpdate(cafeId: string) {
   if (!walletUpdatesEnabled() && !googleWalletEnabled()) return;
   after(async () => {
-    let cursor: string | undefined;
-    let updated = 0;
-    let failures = 0;
     try {
-      while (true) {
-        const members = await prisma.customer.findMany({
-          where: { cafeId },
-          orderBy: { id: "asc" },
-          ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-          take: 60,
-          select: { id: true, cafe: { select: { slug: true } } },
-        });
-        if (!members.length) break;
-        cursor = members[members.length - 1].id;
-        for (let i = 0; i < members.length; i += 12) {
-          const results = await Promise.allSettled(members.slice(i, i + 12).map(async ({ id, cafe }) => {
-            const updates = await Promise.allSettled([
-              walletUpdatesEnabled() ? notifyWalletMember(id, false, cafe.slug) : Promise.resolve(),
-              googleWalletEnabled() ? syncGoogleWalletMember(id) : Promise.resolve(),
-            ]);
-            if (updates.some(result => result.status === "rejected")) {
-              throw new Error("Wallet member sync failed");
-            }
-          }));
-          updated += results.filter(result => result.status === "fulfilled").length;
-          failures += results.filter(result => result.status === "rejected").length;
-        }
-        if (members.length < 60) break;
-      }
-      console.info("Business Wallet sync completed", { cafeId, updated, failures });
+      console.info("Business Wallet sync completed", { cafeId, ...await refreshBusinessWalletMembers(cafeId) });
     } catch (error) {
-      console.error("Business Wallet sync interrupted", { cafeId, updated, failures, error });
+      console.error("Business Wallet sync interrupted", { cafeId, error });
     }
   });
 }
