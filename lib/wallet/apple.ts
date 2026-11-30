@@ -190,15 +190,14 @@ export async function createAppleWalletPass(
     pass.backFields.push({ key: "shop-location", label: "FIND WALEED SAAD",
       value: "467 Abou Quer, Fleming, Alexandria\nhttps://maps.app.goo.gl/DLqwQhwqEPJCnfpd8" });
   }
-  const balanceChangeMessage = points ? (firey ? "Your flame balance is now %@." : "Your points balance is now %@.") : notificationSettings
+  const balanceChangeMessage = pharmacy ? (ready ? "Your pharmacy reward is ready. Loyalty stamps: %@." : "Your pharmacy visit has been recorded. Loyalty stamps: %@.") : points ? (firey ? "Your flame balance is now %@." : "Your points balance is now %@.") : notificationSettings
     ? walletProgressChangeMessage(ready, rewardName, notificationSettings, !ready && stamps === 0)
     : "Your loyalty progress is now %@.";
-  pass.headerFields.push({ key: "balance", label: points ? (firey ? "FLAMES" : "POINTS") : ready ? "REWARD READY" : barber ? "VISITS" : "STAMPS", value: points ? pointsValue : `${(gourmeal || demoBrand) && ready ? target : stamps}/${target}`, ...(walid || (privatePharmacy && !notificationSettings) ? {} : { changeMessage: balanceChangeMessage }) });
+  pass.headerFields.push({ key: "balance", label: points ? (firey ? "FLAMES" : "POINTS") : ready ? "REWARD READY" : barber ? "VISITS" : "STAMPS", value: points ? pointsValue : `${(gourmeal || demoBrand) && ready ? target : stamps}/${target}`, ...(walid ? {} : { changeMessage: balanceChangeMessage }) });
   if (medicationOnFront) {
-    // The full list and designed capsule stamps share the strip artwork.
-    pass.auxiliaryFields.push({ key: "pharmacy-stamp-progress", label: "LOYALTY STAMPS", value: `${ready ? target : stamps} / ${target}` });
-    pass.backFields.push({ key: "member", label: "MEMBER", value: member.name },
-      { key: "reward", label: "YOUR REWARD", value: rewardName });
+    // Keep the member name in its own front-facing field. The strip and header already show stamp progress.
+    pass.secondaryFields.push({ key: "member", label: "MEMBER", value: member.name });
+    pass.backFields.push({ key: "reward", label: "YOUR REWARD", value: rewardName });
   } else {
     pass.secondaryFields.push({ key: "member", label: "MEMBER", value: member.name });
   }
@@ -212,14 +211,14 @@ export async function createAppleWalletPass(
     return pass.getAsBuffer();
   }
   pass.backFields.push({ key: "member-message", label: "CARD UPDATE",
-    value: walletCampaignFieldValue(message), changeMessage: "%@" });
+    value: walletCampaignFieldValue(message), ...(!pharmacy || message?.text ? { changeMessage: "%@" } : {}) });
   if (privatePharmacy?.monthlyMedications) pass.backFields.push({
     key: "pharmacy-monthly-medications", label: "الأدوية الشهرية / MONTHLY MEDICATIONS",
     value: privatePharmacy.monthlyMedications.join("\n") || "No monthly medications recorded.",
   });
   if (privatePharmacy) pass.backFields.push({ key: "pharmacy-availability", label: "PHARMACY UPDATE",
-    value: privatePharmacy.notice ?? "No current medication availability update.",
-    ...(privatePharmacy.notice ? { changeMessage: "%@" } : {}) });
+    value: privatePharmacy.notice ?? (privatePharmacy.missingMedications?.length ? "Your pharmacy is checking medication availability." : "No current medication availability update."),
+    ...(privatePharmacy.monthlyMedications && privatePharmacy.notice ? { changeMessage: "%@" } : {}) });
   if (privatePharmacy?.missingMedications?.length) pass.backFields.push({
     key: "pharmacy-missing-items", label: "الأدوية غير المتوفرة / MISSING MEDICATIONS",
     value: privatePharmacy.missingMedications.join("\n"),

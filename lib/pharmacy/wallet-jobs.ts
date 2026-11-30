@@ -88,7 +88,7 @@ async function runJob(job: PharmacyWalletJob) {
   if (!claim.count) return;
   try {
     const status = await deliver(job);
-    if (status === "retry") return;
+    if (status === "retry") return false;
     await prisma.$transaction(async tx => {
       if (status === "sent" && job.kind === "STAFF_APPLE") await tx.pharmacyMissingMedication.updateMany({
         where: { cafeId: job.cafeId, customerId: job.subjectId, id: { in: job.missingIds }, resolvedAt: null },
@@ -101,12 +101,13 @@ async function runJob(job: PharmacyWalletJob) {
       if (!update.count || status !== "sent") return;
       await pharmacyAudit(tx, job.cafeId, "wallet-worker", `${job.kind}_ACCEPTED`, job.subjectId);
     });
+    return status === "sent";
   } catch {
     console.error("Pharmacy Wallet delivery will retry.");
   }
 }
 
-export async function runPharmacyWalletJobs(scope?: { cafeId: string; subjectId: string }) {
+export async function runPharmacyWalletJobs(scope?: { cafeId: string; subjectId: string }, refreshSlug?: string) {
   const slugs = pharmacyProcessingSlugs();
   if (!slugs.length) return 0;
   const approved = await prisma.cafe.findMany({
@@ -117,27 +118,35 @@ export async function runPharmacyWalletJobs(scope?: { cafeId: string; subjectId:
       cancelledAt: null, completedAt: null, attempts: { lt: maxAttempts }, nextRunAt: { lte: new Date() } },
     orderBy: { nextRunAt: "asc" }, take: scope ? 4 : 15,
   });
-  await Promise.all(jobs.map(runJob));
+  const results = await Promise.all(jobs.map(runJob));
+  // A missing-medication push already refreshes the same pass. Only send a separate
+  // visit refresh if none of those customer Apple jobs was accepted.
+  if (scope && refreshSlug && !jobs.some((job, i) => job.kind === "CUSTOMER_APPLE" && results[i])) {
+    await refreshPrivatePassNow(scope.cafeId, scope.subjectId, refreshSlug);
+  }
   return jobs.length;
 }
 
-export function schedulePharmacyWalletJobs(cafeId: string, subjectId: string) {
+export function schedulePharmacyWalletJobs(cafeId: string, subjectId: string, refreshSlug?: string) {
   after(async () => {
-    try { await runPharmacyWalletJobs({ cafeId, subjectId }); }
+    try { await runPharmacyWalletJobs({ cafeId, subjectId }, refreshSlug); }
     catch { console.error("Immediate pharmacy Wallet delivery failed. Scheduled worker will retry."); }
   });
 }
 
+async function refreshPrivatePassNow(cafeId: string, customerId: string, slug: string) {
+  if (!pharmacyNamedAppleEnabled(slug) || !walletUpdatesEnabled()) return;
+  try {
+    const pass = await prisma.pharmacyCustomerPass.findUnique({
+      where: { cafeId_customerId: { cafeId, customerId } }, select: { serial: true },
+    });
+    if (pass) await notifyWalletMember(pass.serial, false, slug);
+  } catch { console.error("Pharmacy Wallet refresh failed."); }
+}
+
 export function refreshPharmacyPrivatePass(cafeId: string, customerId: string, slug: string) {
   if (!pharmacyNamedAppleEnabled(slug) || !walletUpdatesEnabled()) return;
-  after(async () => {
-    try {
-      const pass = await prisma.pharmacyCustomerPass.findUnique({
-        where: { cafeId_customerId: { cafeId, customerId } }, select: { serial: true },
-      });
-      if (pass) await notifyWalletMember(pass.serial, false, slug);
-    } catch { console.error("Pharmacy Wallet refresh failed."); }
-  });
+  after(() => refreshPrivatePassNow(cafeId, customerId, slug));
 }
 
 export async function expeditePharmacyAppleJobs(cafeId: string, customerId: string) {

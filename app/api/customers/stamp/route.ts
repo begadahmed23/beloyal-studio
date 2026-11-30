@@ -466,8 +466,8 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        if (visit) schedulePharmacyWalletJobs(cafeId, result.updatedCustomer.id);
-        if (pharmacy) refreshPharmacyPrivatePass(cafeId, result.updatedCustomer.id, authData.cafe.slug);
+        if (visit) schedulePharmacyWalletJobs(cafeId, result.updatedCustomer.id, authData.cafe.slug);
+        else if (pharmacy) refreshPharmacyPrivatePass(cafeId, result.updatedCustomer.id, authData.cafe.slug);
         scheduleWalletUpdate(result.updatedCustomer.id);
 
         const rewardReady = Boolean(

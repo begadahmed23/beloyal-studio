@@ -662,6 +662,8 @@ test("only the verified pharmacy Apple pass carries medication names and the sta
   assert.notEqual(verifiedPass.authenticationToken, JSON.parse(ordinary["pass.json"]).authenticationToken);
   assert.equal(verifiedPass.sharingProhibited, true);
   assert.ok(verified["strip.png"]);
+  assert.equal(verifiedPass.storeCard.secondaryFields.find(field => field.key === "member").value, pharmacy.name);
+  assert.match(verifiedPass.storeCard.headerFields.find(field => field.key === "balance").changeMessage, /pharmacy/);
   const artwork = load("lib/wallet/pharmacy-artwork.ts");
   const names = Array.from({ length: 24 }, (_, index) => `Test medication ${index + 1} XR 5 mg`);
   const layout = artwork.pharmacyMedicationLayout(names);
