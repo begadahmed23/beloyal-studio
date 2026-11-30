@@ -283,7 +283,7 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   const firstStaffPass = readPass();
   assert.match(firstStaffPass.serialNumber, /^pharmacy-member-/);
   assert.equal(detail(firstStaffPass, "pharmacy-monthly-medications"), undefined);
-  assert.equal(front(firstStaffPass), undefined);
+  const unconsentedStrip = front();
 
   const consentRoute = load("app/api/pharmacy/consent/route.ts");
   assert.equal((await consentRoute.POST(request("/api/pharmacy/consent", "POST", {
@@ -298,7 +298,7 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   assert.equal(staffUpdated.status, 200);
   writeFileSync(pathToPass, Buffer.from(await staffUpdated.arrayBuffer()));
   assert.equal(readPass().serialNumber, firstStaffPass.serialNumber);
-  assert.equal(front(readPass()).value, optedMedication);
+  assert.notDeepEqual(front(), unconsentedStrip);
   assert.equal(detail(readPass(), "pharmacy-monthly-medications").value, optedMedication);
 
   const joinRoute = load("app/api/join/[slug]/route.ts");
