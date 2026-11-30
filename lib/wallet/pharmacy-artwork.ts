@@ -51,10 +51,10 @@ export function pharmacyMedicationLayout(names: string[]) {
   const columns = names.length <= 3 ? 1 : names.length <= 12 ? 2 : 3;
   const rows = Math.max(1, Math.ceil(names.length / columns));
   const cellWidth = Math.floor((945 - (columns - 1) * 20) / columns);
-  const rowHeight = Math.floor(270 / rows);
+  const rowHeight = Math.floor(228 / rows);
   return names.map((name, index) => ({
     name, left: 90 + (index % columns) * (cellWidth + 20),
-    top: 66 + Math.floor(index / columns) * rowHeight,
+    top: 49 + Math.floor(index / columns) * rowHeight,
     width: cellWidth, height: rowHeight - 5,
   }));
 }
@@ -67,8 +67,8 @@ export async function renderPharmacyMedicationStrip(names: string[], background:
       font: `DejaVu Sans ${size}`, fontfile, rgba: true, width, wrap: "word-char" } })
       .resize(width, height, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
   const composites: { input: Buffer; left: number; top: number }[] = [];
-  const heading = await label("MONTHLY MEDICATIONS / الأدوية الشهرية", 945, 31, 35);
-  composites.push({ input: heading, left: 90, top: 31 });
+  const heading = await label("MONTHLY MEDICATIONS / الأدوية الشهرية", 945, 28, 35);
+  composites.push({ input: heading, left: 90, top: 16 });
   for (const cell of pharmacyMedicationLayout(names)) {
     // Never abbreviate medication names or omit entries. Wrap and fit each
     // complete name within its own allocated cell.
@@ -77,23 +77,31 @@ export async function renderPharmacyMedicationStrip(names: string[], background:
     composites.push({ input, left: cell.left, top: cell.top + Math.floor((cell.height - height) / 2) });
   }
   const count = Math.min(12, Math.max(1, target));
-  const width = Math.min(106, Math.floor((945 - (count - 1) * 12) / count));
-  const left = (1125 - (count * width + (count - 1) * 12)) / 2;
+  const step = Math.min(132, Math.floor(945 / count));
+  const diameter = Math.min(112, step - 12);
   const filledCount = target > 12 ? Math.floor(stamps / target * count) : stamps;
   const capsules = Array.from({ length: count }, (_, index) => {
-    const x = left + index * (width + 12);
+    const x = 562.5 + (index - (count - 1) / 2) * step;
     const filled = index < filledCount;
-    return `<g transform="translate(${x},348)">
-      <rect width="${width}" height="43" rx="21.5" fill="${filled ? "url(#gold)" : background}" stroke="${filled ? gold : foreground}" stroke-width="3"/>
-      ${filled ? `<path d="M${width/2} 2 h${width/2-21.5} a19.5 19.5 0 0 1 0 39 H${width/2} Z" fill="${cream}"/>` : ""}
-      <path d="M${width/2} 3v37" stroke="${filled ? burgundy : foreground}" stroke-width="2"/>
-      ${filled ? `<path d="M${width*.19} 21l5 5 9-12" fill="none" stroke="${burgundy}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
+    return `<g transform="translate(${x},352) scale(${diameter / 112})">
+      <circle r="54" fill="${filled ? "#3B1022" : "#F2E5D4"}" opacity=".28" transform="translate(0,4)"/>
+      <circle r="54" fill="${filled ? "url(#stamp)" : cream}" stroke="${filled ? gold : "#C9AB91"}" stroke-width="4"/>
+      <circle r="47" fill="none" stroke="${filled ? "#E7C995" : "#DECCB7"}" stroke-width="1.5"/>
+      <g transform="rotate(-42)" stroke="${filled ? "#F6E5C4" : burgundy}" stroke-width="2.7">
+        <rect x="-35" y="-15" width="70" height="30" rx="15" fill="${filled ? "url(#pill)" : "#F0DCE1"}"/>
+        <path d="M0 -15h20a15 15 0 0 1 0 30H0Z" fill="${filled ? cream : "#FFF9EF"}"/>
+        <path d="M0 -14v28" stroke="${filled ? burgundy : "#A37483"}"/>
+      </g>
+      ${filled ? '<circle cx="37" cy="37" r="16" fill="#F5DC9D" stroke="#651E35" stroke-width="2"/><path d="M30 37l5 5 9-11" stroke="#651E35" fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>' : ""}
     </g>`;
   }).join("");
   const panel = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="432">
-    <defs><linearGradient id="gold" x2="100%" y2="100%"><stop stop-color="#FFF1C8"/><stop offset="1" stop-color="#DFAE67"/></linearGradient></defs>
+    <defs>
+      <linearGradient id="stamp" x2="100%" y2="100%"><stop stop-color="#8A3856"/><stop offset="1" stop-color="#461326"/></linearGradient>
+      <linearGradient id="pill" x2="100%" y2="100%"><stop stop-color="#FFF1C8"/><stop offset="1" stop-color="#AD864A"/></linearGradient>
+    </defs>
     <rect width="1125" height="432" fill="${background}"/>
-    <path d="M90 338H1035" stroke="${foreground}" stroke-opacity=".25" stroke-width="2"/>
+    <rect x="76" y="282" width="973" height="136" rx="27" fill="#EBDDCC" stroke="#D8C1A5" stroke-width="2"/>
     ${capsules}
   </svg>`);
   return sharp(panel).composite(composites).png().toBuffer();
