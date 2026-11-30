@@ -59,7 +59,7 @@ function getCustomDashboardPalette(value: Prisma.JsonValue | undefined) {
 
 export function getDashboardPalette(cafe: Parameters<typeof getBaseDashboardPalette>[0] & {
   dashboardPaletteOverride?: Prisma.JsonValue;
-}) {
+}): { theme: DashboardThemeName; primaryColor: string; secondaryColor: string; backgroundColor: string; hasDashboardPalette: boolean } {
   const candidate = getCustomDashboardPalette(cafe.dashboardPaletteOverride);
   const override = candidate?.theme === PHARMACY_PURPLE_DASHBOARD_THEME && cafe.businessType !== "PHARMACY" ? null : candidate;
   const base = override ? { ...override, hasDashboardPalette: true } : getBaseDashboardPalette(cafe);
@@ -89,7 +89,7 @@ export function dashboardPaletteUpdate({ theme, primaryColor, secondaryColor, ba
   }
 
   return {
-    ...(theme !== undefined && theme !== PHARMACY_PURPLE_DASHBOARD_THEME && { dashboardTheme: theme, dashboardPaletteOverride: Prisma.DbNull }),
+    ...(theme !== undefined && { dashboardTheme: theme as CafeTheme, dashboardPaletteOverride: Prisma.DbNull }),
     ...(primaryColor !== undefined && { dashboardPrimaryColor: primaryColor }),
     ...(secondaryColor !== undefined && { dashboardSecondaryColor: secondaryColor }),
     ...(backgroundColor !== undefined && { dashboardBackgroundColor: backgroundColor }),
