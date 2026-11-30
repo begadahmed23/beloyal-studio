@@ -197,7 +197,8 @@ export async function createAppleWalletPass(
   if (medicationOnFront) {
     // Keep the member name in its own front-facing field. The strip and header already show stamp progress.
     pass.secondaryFields.push({ key: "member", label: "MEMBER", value: member.name });
-    pass.backFields.push({ key: "reward", label: "YOUR REWARD", value: rewardName });
+    pass.auxiliaryFields.push({ key: "reward", label: "YOUR REWARD", value: rewardName });
+    pass.auxiliaryFields.push({ key: "pharmacy-next-reward", label: ready ? "STATUS" : "VISITS LEFT", value: ready ? "Ready to redeem" : String(Math.max(0, target - stamps)) });
   } else {
     pass.secondaryFields.push({ key: "member", label: "MEMBER", value: member.name });
   }
