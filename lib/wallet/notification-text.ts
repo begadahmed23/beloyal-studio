@@ -19,10 +19,15 @@ export function walletCampaignFieldValue(message?: WalletMessage | null) {
 export type WalletLocation = { name: string; mapsUrl?: string; latitude: number; longitude: number; message: string };
 export type WalletNotificationSettings = { pharmacyMissingMessage?: string; pharmacyStaffReminder?: string; pharmacyGoogleMessage?: string; stampSuffix: string; rewardSuffix: string; resetSuffix?: string; nearbyEnabled?: boolean; nearbyMessage?: string; nearbyLatitude?: number | null; nearbyLongitude?: number | null; nearbyMaxDistance?: number; nearbyLocations?: WalletLocation[] };
 export const DEFAULT_PHARMACY_MESSAGES = {
-  pharmacyMissingMessage: "غير متوفر / Missing:",
+  pharmacyMissingMessage: "Some of your medications are currently unavailable. Please contact the pharmacy.",
   pharmacyStaffReminder: "A pharmacy task needs your attention. Open the staff dashboard.",
   pharmacyGoogleMessage: "Please contact the pharmacy for a private update about your visit.",
 };
+// The same saved customer message is used for both Wallet platforms.
+export function pharmacyCustomerMessage(settings?: WalletNotificationSettings, medicationNames: string[] = []) {
+  const base = settings?.pharmacyMissingMessage?.trim() || DEFAULT_PHARMACY_MESSAGES.pharmacyMissingMessage;
+  return medicationNames.length ? `${base}\n${medicationNames.join(" · ")}` : base;
+}
 export const DEFAULT_WALLET_NOTIFICATIONS: WalletNotificationSettings = { stampSuffix: "", rewardSuffix: "", resetSuffix: "A fresh start towards your next reward ✨", nearbyEnabled: false, nearbyMessage: "Your loyalty card, ready for your next visit nearby.", nearbyLatitude: null, nearbyLongitude: null, nearbyMaxDistance: 150 };
 // Escape café-authored text for Apple's printf-style changeMessage template.
 const literal = (text: string) => text.replace(/%/g, "%%");
