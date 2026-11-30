@@ -232,9 +232,9 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   writeFileSync(pathToPass, Buffer.from(await pkpass.arrayBuffer()));
   const readPass = () => JSON.parse(execFileSync("unzip", ["-p", pathToPass, "pass.json"], { encoding: "utf8" }));
   const detail = (pass, key) => pass.storeCard.backFields.find(field => field.key === key);
-  const front = pass => pass.storeCard.primaryFields.find(field => field.key === "pharmacy-monthly-medications-front");
+  const front = () => execFileSync("unzip", ["-p", pathToPass, "strip.png"]);
   const installed = readPass();
-  assert.equal(front(installed).value, optedMedication);
+  assert.ok(front().length > 0);
   assert.equal(detail(installed, "pharmacy-monthly-medications").value, optedMedication);
   assert.equal((await install(legacyPairing.cookie)).status, 404);
   assert.equal((await pair(optedIn.id, otherBrowser.code)).status, 409);

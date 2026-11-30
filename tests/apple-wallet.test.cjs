@@ -661,9 +661,13 @@ test("only the verified pharmacy Apple pass carries medication names and the sta
   assert.equal(verifiedPass.serialNumber, serial);
   assert.notEqual(verifiedPass.authenticationToken, JSON.parse(ordinary["pass.json"]).authenticationToken);
   assert.equal(verifiedPass.sharingProhibited, true);
-  const front = verifiedPass.storeCard.primaryFields.find(field => field.key === "pharmacy-monthly-medications-front");
-  assert.equal(front.value, `${medicationName} · Test Capsule 2`);
-  assert.equal(Object.hasOwn(front, "changeMessage"), false);
+  assert.ok(verified["strip.png"]);
+  const artwork = load("lib/wallet/pharmacy-artwork.ts");
+  const names = Array.from({ length: 24 }, (_, index) => `Test medication ${index + 1} XR 5 mg`);
+  const layout = artwork.pharmacyMedicationLayout(names);
+  assert.deepEqual(layout.map(cell => cell.name), names);
+  assert.ok(layout.every(cell => cell.left + cell.width <= 1125 && cell.top + cell.height <= 336));
+  assert.ok((await artwork.renderPharmacyMedicationStrip(names, "#FFF6E7", "#111111", 3, 7)).length > 0);
   const notification = verifiedPass.storeCard.backFields.find(field => field.key === "pharmacy-availability");
   assert.equal(notification.changeMessage, "%@");
   assert.match(notification.value, /دواء اختبار XR 5mg/);
@@ -671,7 +675,7 @@ test("only the verified pharmacy Apple pass carries medication names and the sta
   assert.equal(monthly.value, `${medicationName}\nTest Capsule 2`);
   assert.equal(Object.hasOwn(monthly, "changeMessage"), false);
   assert.equal(verifiedPass.barcodes, undefined);
-  assert.equal(verified["strip.png"], undefined);
+  assert.ok(verified["strip@3x.png"]);
 
   const keyBefore = process.env.PHARMACY_ENCRYPTION_KEY;
   process.env.PHARMACY_ENCRYPTION_KEY = "34".repeat(32);
