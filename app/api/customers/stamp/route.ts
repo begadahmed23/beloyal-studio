@@ -13,6 +13,8 @@ import { requireActiveCafe } from "@/lib/require-active-cafe";
 import { getLoyaltyProgressTarget } from "@/lib/business/loyalty-target";
 import { isSpendingTrackingEnabled } from "@/lib/business/spending-tracking";
 
+export const maxDuration = 120;
+
 const MAX_REQUEST_BODY_BYTES = 500;
 const MAX_TRANSACTION_ATTEMPTS = 3;
 
@@ -407,9 +409,7 @@ export async function POST(request: NextRequest) {
                 },
               });
 
-            if (visit) {
-              await recordPharmacyVisit(transaction, { cafeId, customerId: customer.id }, authData.user.id, visit);
-            }
+            const staffDueAt = visit ? await recordPharmacyVisit(transaction, { cafeId, customerId: customer.id }, authData.user.id, visit) : null;
 
             const updatedCustomer =
               await transaction.customer.findUniqueOrThrow({
@@ -433,6 +433,7 @@ export async function POST(request: NextRequest) {
             return {
               type: "success" as const,
               updatedCustomer,
+              staffDueAt,
               stampCreatedAt:
                 stampTransaction.createdAt,
             };
@@ -466,7 +467,7 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        if (visit) schedulePharmacyWalletJobs(cafeId, result.updatedCustomer.id, authData.cafe.slug);
+        if (visit) schedulePharmacyWalletJobs(cafeId, result.updatedCustomer.id, authData.cafe.slug, result.staffDueAt);
         else if (pharmacy) refreshPharmacyPrivatePass(cafeId, result.updatedCustomer.id, authData.cafe.slug);
         scheduleWalletUpdate(result.updatedCustomer.id);
 

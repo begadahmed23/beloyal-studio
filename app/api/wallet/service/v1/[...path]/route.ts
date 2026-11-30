@@ -4,7 +4,7 @@ import { getWalletMessage } from "@/lib/wallet/messages";
 import { isGourmeal } from "@/lib/business/gourmeal";
 import { hasPharmacyWalletConsent } from "@/lib/pharmacy/consent";
 import { notifyWalletMember } from "@/lib/wallet/updates";
-import { expeditePharmacyAppleJobs } from "@/lib/pharmacy/wallet-jobs";
+import { expeditePharmacyAppleJobs, runDueStaffReminders } from "@/lib/pharmacy/wallet-jobs";
 import { after, NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { applyPublicRateLimit, publicApiRateLimiters } from "@/lib/public-api-security";
@@ -113,6 +113,10 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
           catch { console.error("Pharmacy Apple Wallet registration follow-up failed."); }
         });
       }
+      if (added && privatePass?.kind === "staff") after(async () => {
+        try { await runDueStaffReminders(privatePass.pass.cafeId); }
+        catch { console.error("Pharmacy staff reminder registration follow-up failed."); }
+      });
       return reply(added ? 201 : 200);
     }
     if (method !== "GET") return reply(405);

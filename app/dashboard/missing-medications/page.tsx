@@ -1,5 +1,7 @@
 import { walletUpdatesEnabled } from "@/lib/wallet/config";
 import { headers } from "next/headers";
+import { after } from "next/server";
+import { runDueStaffReminders } from "@/lib/pharmacy/wallet-jobs";
 import { notFound } from "next/navigation";
 import { requireActiveCafe } from "@/lib/require-active-cafe";
 import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
@@ -17,6 +19,10 @@ export default async function MissingMedicationsPage({ searchParams }: { searchP
   const showResolved = query.status === "resolved";
   const page = /^\d{1,4}$/.test(query.page ?? "") ? Math.max(1, Number(query.page)) : 1;
   const rows = await readMissingMedications(cafeId, user.id, { showResolved, page });
+  if (user.role === "CAFE_ADMIN" && !showResolved) after(async () => {
+    try { await runDueStaffReminders(cafeId); }
+    catch { console.error("Pharmacy overdue reminder check failed."); }
+  });
 
   return <MissingMedicationList rows={rows} showResolved={showResolved} page={page}
     timezone={cafe.timezone} showStaffPass={user.role === "CAFE_ADMIN" && user.cafeId === cafeId && walletUpdatesEnabled()} />;
