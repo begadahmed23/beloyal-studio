@@ -16,7 +16,7 @@ export async function updateCafeSettings(
       id: cafeId,
       ...(restaurantColors && { businessType: "RESTAURANT" }),
       ...(theme === "PHARMACY_PURPLE" && { businessType: "PHARMACY" }),
-      ...((theme === "ORGANIC" || theme === "APPLE_GREEN") && { businessType: { not: "PHARMACY" } }),
+      ...(theme === "ORGANIC" && { businessType: { not: "PHARMACY" } }),
     },
     data: {
       ...settings, ...dashboardPaletteUpdate({ theme, primaryColor, secondaryColor, backgroundColor }),

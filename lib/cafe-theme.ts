@@ -482,9 +482,9 @@ const dashboardThemes: Record<Exclude<DashboardThemeName, "RED_ORANGE_LIGHT" | "
   },
   PHARMACY_PURPLE: {
     ...sharedTheme,
-    pageBackground: "#f2edf7", surface: "#faf7fd", surfaceRaised: "#e9e1f1", border: "#d5c9e2",
-    textPrimary: "#251834", textSecondary: "#514061", textMuted: "#675776", accent: "#67438c", accentHover: "#50316f", accentSoft: "#e7dcf2",
-    accentText: "#ffffff", buttonText: "#ffffff", inputBackground: "#faf7fd", inputBorder: "#a18cb7",
+    pageBackground: PHARMACY_COLORS[2], surface: "#FFFCF6", surfaceRaised: "#F2E5D4", border: "#DDC9AC",
+    textPrimary: "#381521", textSecondary: "#651E35", textMuted: "#75544F", accent: PHARMACY_COLORS[0], accentHover: "#4A1426", accentSoft: "#F0DFE2",
+    accentText: "#ffffff", buttonText: "#ffffff", inputBackground: "#FFFCF6", inputBorder: PHARMACY_COLORS[1],
   },
   APPLE_GREEN: {
     ...sharedTheme,
@@ -576,7 +576,7 @@ export const dashboardThemeOptions: BusinessThemeOption[] = [
   { value: "DARK_LUXURY", label: "Black", description: "White accents on black." },
   { value: "MODERN_MINIMAL", label: "Beige", description: "Beige with charcoal accents." },
   { value: "ORGANIC", label: "Green", description: "Green accents on light green." },
-  { value: "PHARMACY_PURPLE", label: "Purple", description: "Deep violet accents and soft lavender surfaces." },
+  { value: "PHARMACY_PURPLE", label: "Purple", description: "Alma burgundy, gold and warm cream." },
   { value: "APPLE_GREEN", label: "Apple Green", description: "Apple green and dark green with stone and sand." },
 ];
 
