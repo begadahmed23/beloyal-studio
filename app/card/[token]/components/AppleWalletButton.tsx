@@ -25,8 +25,13 @@ export default function AppleWalletButton({ token, enabled }: { token: string; e
     try {
       const endpoint = `/api/wallet/apple/${encodeURIComponent(token)}`;
       let response = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(30000) });
+      const handoff = new URLSearchParams(window.location.hash.slice(1)).get("wallet");
+      if (response.status === 409 && handoff) {
+        response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ handoff }), cache: "no-store", signal: AbortSignal.timeout(30000) });
+        if (response.ok) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
       // The recovery endpoint is pharmacy-only and requires a same-business admin session.
-      if (response.status === 409) {
+      if (response.status === 409 && !handoff) {
         const recovered = await fetch(endpoint, { method: "POST", cache: "no-store", signal: AbortSignal.timeout(30000) });
         if (recovered.ok || recovered.status === 409) response = recovered;
       }

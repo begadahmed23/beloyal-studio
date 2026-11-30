@@ -30,3 +30,8 @@ export function isEligibleForDirectPharmacyConsent(birthday: Date, now = new Dat
   const cutoff = new Date(Date.UTC(year, month, day, 23, 59, 59, 999));
   return birthday <= cutoff;
 }
+
+// The shared legacy Customer schema requires a date. This fixed internal marker is
+// NOT a date of birth, and must never be used to establish age or run birthday campaigns.
+export const noPharmacyBirthday = () => new Date("1900-01-01T00:00:00.000Z");
+export const isNoPharmacyBirthday = (date: Date) => date.getTime() === noPharmacyBirthday().getTime();

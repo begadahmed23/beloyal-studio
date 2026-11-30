@@ -9,6 +9,7 @@ import { createAppleWalletPass } from "@/lib/wallet/apple";
 import { renderPharmacyWalletIcon } from "@/lib/wallet/pharmacy-artwork";
 import { pharmacyWalletServiceUrl, businessWalletPassType, walletAuthToken, walletCredential, walletKeyPassphrase, walletUpdatesEnabled } from "@/lib/wallet/config";
 import { pharmacyNamedAppleEnabled } from "./config";
+import { getWalletMessage } from "@/lib/wallet/messages";
 import { hasPharmacyWalletConsent } from "./consent";
 import { consentFields, decryptMedication, pharmacyAudit, PharmacyError } from "./medications";
 
@@ -98,8 +99,9 @@ export async function createPrivatePharmacyApplePass(
   if (entry.kind === "customer") {
     const { customer, cafeId, customerId, noticeIds } = entry.pass;
     const member = { ...customer, publicToken: customer.publicToken! };
+    const campaign = customer.marketingConsentAt && !customer.marketingWithdrawnAt ? await getWalletMessage(entry.serial).catch(() => null) : null;
     if (!customer.pharmacyIdentityVerifiedAt || !hasPharmacyWalletConsent(customer)) {
-      return createAppleWalletPass(member, undefined, undefined, passType, { serial: entry.serial });
+      return createAppleWalletPass(member, campaign, undefined, passType, { serial: entry.serial });
     }
     const missing = await db.pharmacyMissingMedication.findMany({
       where: { cafeId, customerId, resolvedAt: null },

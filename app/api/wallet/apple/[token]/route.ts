@@ -1,5 +1,5 @@
 import { redeemCustomerWalletClaim, findPrivatePharmacyPass, createPrivatePharmacyApplePass } from "@/lib/pharmacy/apple";
-import { createWalletEnrollment, walletEnrollmentCookie, walletSignupEnrollmentSeconds } from "@/lib/pharmacy/wallet-enrollment";
+import { createWalletEnrollment, hashWalletHandoff, walletEnrollmentCookie, walletSignupEnrollmentSeconds } from "@/lib/pharmacy/wallet-enrollment";
 import { getWalletNotificationSettings } from "@/lib/wallet/notification-settings";
 import { getWalletMessage } from "@/lib/wallet/messages";
 import { walletUpdatesEnabled, walletPassTypesForBusiness } from "@/lib/wallet/config";
@@ -65,6 +65,34 @@ export async function GET(request: NextRequest, context: { params: Promise<{ tok
      if (limited) return limited;
      const { token } = await context.params;
      if (!/^[a-f0-9]{48}$/i.test(token)) return NextResponse.json({ message: "Card not found." }, { status: 404, headers });
+     // Claim the private invitation only on an explicit Wallet button tap.
+     if (request.headers.get("content-type")?.startsWith("application/json")) {
+       if (Number(request.headers.get("content-length") ?? 0) > 512) return NextResponse.json({ message: "Invalid invitation." }, { status: 400, headers });
+       const body = await request.json().catch(() => null);
+       const secret = body?.handoff;
+       if (typeof secret !== "string" || !/^[a-f0-9]{64}$/.test(secret)) return NextResponse.json({ message: "Invalid invitation." }, { status: 400, headers });
+       const oldHash = hashWalletHandoff(secret);
+       const enrollment = createWalletEnrollment();
+       const buffer = await prisma.$transaction(async db => {
+         const record = await db.pharmacyCustomerPass.findUnique({ where: { claimHash: oldHash }, select: { serial: true } });
+         if (!record) return null;
+         const entry = await findPrivatePharmacyPass(record.serial, undefined, db, true);
+         if (!entry || entry.kind !== "customer" || entry.pass.customer.publicToken !== token) return null;
+         const changed = await db.pharmacyCustomerPass.updateMany({
+           where: { serial: record.serial, claimHash: oldHash, claimUntil: { gt: new Date() } },
+           data: { claimHash: enrollment.pass.claimHash, claimUntil: enrollment.pass.claimUntil },
+         });
+         if (!changed.count) return null;
+         await pharmacyAudit(db, entry.pass.cafeId, "customer-wallet", "CUSTOMER_HANDOFF_CLAIMED", entry.pass.customerId);
+         return createPrivatePharmacyApplePass(entry, undefined, db, false);
+       }, { timeout: 10_000 });
+       if (!buffer) return NextResponse.json({ message: "This private invitation has expired or was already used. Ask the pharmacy for help." }, { status: 409, headers });
+       const response = new NextResponse(new Uint8Array(buffer), { headers: { ...headers,
+         "Content-Type": "application/vnd.apple.pkpass",
+         "Content-Disposition": 'attachment; filename="BeLoyal.pkpass"' } });
+       response.cookies.set(walletEnrollmentCookie(token), enrollment.secret, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: walletSignupEnrollmentSeconds });
+       return response;
+     }
      const access = await requireActiveCafe(request.headers);
      if (!access.allowed || access.authData.user.role !== "CAFE_ADMIN" || access.authData.cafe?.businessType !== "PHARMACY") {
        return NextResponse.json({ message: "Ask your pharmacy to verify this device. Your existing account and stamps are safe." }, { status: 403, headers });

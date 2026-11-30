@@ -6,7 +6,7 @@ import { consentFields } from "./medications";
 
 import { customerPrefix } from "./wallet-enrollment";
 export { customerPrefix } from "./wallet-enrollment";
-const PHARMACY_CUSTOMER_DESIGN_VERSION = Date.UTC(2026, 10, 30, 18, 0);
+const PHARMACY_CUSTOMER_DESIGN_VERSION = Date.UTC(2026, 10, 30, 20, 0);
 export const staffPrefix = "pharmacy-staff-";
 export const isPharmacyAppleSerial = (id: string) => id.startsWith(customerPrefix) || id.startsWith(staffPrefix);
 
@@ -29,7 +29,7 @@ export function pharmacyAccountActive(business: {
 
 const memberFields = {
   ...consentFields, id: true, publicToken: true, memberNumber: true, name: true, stamps: true,
-  rewardEarnedAt: true, updatedAt: true, pharmacyAppleReplacedAt: true, cafe: { select: cafe },
+  rewardEarnedAt: true, updatedAt: true, marketingConsentAt: true, marketingWithdrawnAt: true, pharmacyAppleReplacedAt: true, cafe: { select: cafe },
 } as const;
 
 export async function findPrivatePharmacyPass(serial: string, type?: string, db: Prisma.TransactionClient = prisma, allowUnclaimed = false) {

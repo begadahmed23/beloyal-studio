@@ -4,6 +4,7 @@ import { pharmacyNamedAppleEnabled } from "./config";
 
 export const customerPrefix = "pharmacy-member-";
 export const walletEnrollmentSeconds = 600;
+export const walletHandoffSeconds = 24 * 60 * 60;
 export const walletSignupEnrollmentSeconds = 30 * 24 * 60 * 60;
 
 export function pharmacyWalletEnrollmentEnabled(business: { businessType: string; slug: string } | null) {
@@ -29,12 +30,16 @@ export function hashWalletSignupClaim(secret: string) {
   return hashWalletClaim(`pharmacy-apple-wallet-signup:${secret}`);
 }
 
-export function createWalletEnrollment(pairingCode?: string) {
+export function hashWalletHandoff(secret: string) {
+  return hashWalletClaim(`pharmacy-apple-wallet-handoff:${secret}`);
+}
+
+export function createWalletEnrollment(pairingCode?: string, handoff = false) {
   const secret = randomBytes(32).toString("hex");
   return {
     secret,
-    pass: { serial: `${customerPrefix}${randomUUID()}`, claimHash: pairingCode ? hashWalletPairingCode(pairingCode) : hashWalletSignupClaim(secret),
-      claimUntil: new Date(Date.now() + (pairingCode ? walletEnrollmentSeconds : walletSignupEnrollmentSeconds) * 1000), noticeIds: [] as string[] },
+    pass: { serial: `${customerPrefix}${randomUUID()}`, claimHash: pairingCode ? hashWalletPairingCode(pairingCode) : handoff ? hashWalletHandoff(secret) : hashWalletSignupClaim(secret),
+      claimUntil: new Date(Date.now() + (pairingCode ? walletEnrollmentSeconds : handoff ? walletHandoffSeconds : walletSignupEnrollmentSeconds) * 1000), noticeIds: [] as string[] },
   };
 }
 

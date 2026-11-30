@@ -31,6 +31,7 @@ export default function NewCustomerDialog() {
   const personLabel = isBarbershop ? "client" : "member";
 
   const [walletToken, setWalletToken] = useState<string | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [consent, setConsent] = useState(noStaffConsent);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -43,6 +44,7 @@ export default function NewCustomerDialog() {
 
   function resetForm() {
     setWalletToken(null);
+    setLinkCopied(false);
     setName("");
     setPhone("");
     setInstagram("");
@@ -115,7 +117,7 @@ export default function NewCustomerDialog() {
 
       const responseText = await response.text();
 
-      let data: { message?: string; appleWalletAvailable?: boolean; publicToken?: string } = {};
+      let data: { message?: string; appleWalletAvailable?: boolean; publicToken?: string; walletHandoff?: string } = {};
 
       if (responseText) {
         try {
@@ -134,7 +136,11 @@ export default function NewCustomerDialog() {
       }
 
       resetForm();
-      if (data.appleWalletAvailable && data.publicToken) setWalletToken(data.publicToken);
+      if (cafe.businessType === "PHARMACY" && data.publicToken) {
+        const link = new URL(`/card/${encodeURIComponent(data.publicToken)}`, window.location.origin);
+        if (data.walletHandoff) link.hash = `wallet=${data.walletHandoff}`;
+        setWalletToken(link.href);
+      }
       else setOpen(false);
 
       window.dispatchEvent(
@@ -264,8 +270,12 @@ export default function NewCustomerDialog() {
 
           {walletToken ? <div className="space-y-3 px-4 py-5 sm:px-6">
             <p className="font-semibold">Member created</p>
-            <p className="text-sm text-muted-foreground">Add only on the member’s own iPhone. This enrollment is restricted to the browser that created the member.</p>
-            <a className="inline-flex min-h-11 items-center rounded-xl bg-black px-4 text-white" href={`/api/wallet/apple/${encodeURIComponent(walletToken)}`}>Add to Apple Wallet</a>
+            <p className="text-sm text-muted-foreground">Send this private card link directly to the customer. The Wallet invitation expires after 24 hours and can only be claimed once. Do not forward it.</p>
+            <Input value={walletToken} readOnly dir="ltr" aria-label="Private customer card link" onFocus={event => event.target.select()} />
+            <button type="button" className="min-h-11 rounded-xl bg-primary px-4 text-primary-foreground" onClick={async () => {
+              try { await navigator.clipboard.writeText(walletToken); setLinkCopied(true); }
+              catch { setLinkCopied(false); }
+            }}>{linkCopied ? "Copied" : "Copy customer card link"}</button>
             <button type="button" className="min-h-11 rounded-xl bg-primary px-4 text-primary-foreground" onClick={() => {
               resetForm();
               setOpen(false);

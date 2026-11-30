@@ -22,7 +22,7 @@ export async function walletAudience(cafeId: string, timezone: string, now = new
     where: { cafeId, ...(selectedIds ? { id: { in: selectedIds } } : {}) },
     orderBy: [{ name: "asc" }, { id: "asc" }],
     take: selectedIds?.length ?? 10001,
-    select: { id: true, marketingConsentAt: true, marketingWithdrawnAt: true, name: true, memberNumber: true, birthday: true, createdAt: true, stamps: true, pointsBalance: true, rewardEarnedAt: true, cafe: { select: { businessType: true, rewardTarget: true, loyaltyMode: true } },
+    select: { id: true, pharmacyAppleReplacedAt: true, pharmacyCustomerPass: { select: { serial: true } }, marketingConsentAt: true, marketingWithdrawnAt: true, name: true, memberNumber: true, birthday: true, createdAt: true, stamps: true, pointsBalance: true, rewardEarnedAt: true, cafe: { select: { businessType: true, rewardTarget: true, loyaltyMode: true } },
       joinLocation: { select: { name: true } },
       pointsTransactions: { where: { kind: "PURCHASE" }, orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
       transactions: { where: { OR: [{ description: null }, { NOT: { description: { startsWith: "Feedback", mode: "insensitive" } } }] }, orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } } } });
@@ -56,7 +56,8 @@ export async function walletAudience(cafeId: string, timezone: string, now = new
     if (appleEnabled) {
       const pipeline = walletRedis().pipeline();
       for (const member of batch) {
-        for (const type of passTypes) pipeline.hlen(passKey(member.id, type));
+        const serial = member.cafe.businessType === "PHARMACY" && member.pharmacyAppleReplacedAt ? member.pharmacyCustomerPass?.serial : member.id;
+        for (const type of passTypes) pipeline.hlen(passKey(serial ?? "unregistered", type));
       }
       counts = await pipeline.exec<number[]>();
     }
@@ -71,7 +72,7 @@ export async function walletAudience(cafeId: string, timezone: string, now = new
         : Boolean(member.rewardEarnedAt) || member.stamps >= getLoyaltyProgressTarget(member.cafe);
       audience.push({ id: member.id, name: member.name, memberNumber: member.memberNumber, devices: apple + Number(google), offersStatus,
         joinLocationName: member.joinLocation?.name ?? null,
-        lastVisitAt: lastVisit?.toISOString() ?? null, ...memberSegments(member.birthday, member.createdAt, lastVisit, now, timezone, ready) });
+        lastVisitAt: lastVisit?.toISOString() ?? null, ...memberSegments(member.birthday, member.createdAt, lastVisit, now, timezone, ready, member.cafe.businessType === "PHARMACY") });
     }
   }
   return { totalMembers: members.length, walletMembers: audience.length, members: audience, googleUnavailable };
@@ -138,7 +139,7 @@ export async function sendCampaign(campaign: WalletCampaign, eligibleIds: Set<st
       try {
         if (!eligibleIds.has(recipient.id)) return;
         // Recheck ownership and registration at send time (e.g. pass removed after preview).
-        const member = await prisma.customer.findFirst({ where: { id: recipient.id, cafeId: campaign.cafeId, cafe: { isActive: true }, marketingConsentAt: { not: null }, marketingWithdrawnAt: null }, select: { cafe: { select: { slug: true, timezone: true } } } });
+        const member = await prisma.customer.findFirst({ where: { id: recipient.id, cafeId: campaign.cafeId, cafe: { isActive: true }, marketingConsentAt: { not: null }, marketingWithdrawnAt: null }, select: { pharmacyAppleReplacedAt: true, pharmacyCustomerPass: { select: { serial: true } }, cafe: { select: { slug: true, timezone: true, businessType: true } } } });
         if (!member) return;
         if (campaign.segment === "birthday_today") {
           const year = new Intl.DateTimeFormat("en", { year: "numeric", timeZone: member.cafe.timezone }).format(new Date());
@@ -148,12 +149,14 @@ export async function sendCampaign(campaign: WalletCampaign, eligibleIds: Set<st
         }
         if (walletUpdatesEnabled()) {
           try {
-            const registrations = await Promise.all(
-              walletPassTypesForBusiness(member.cafe.slug).map(type => walletRedis().hlen(passKey(recipient.id, type))),
-            );
+            const serial = member.cafe.businessType === "PHARMACY" && member.pharmacyAppleReplacedAt ? member.pharmacyCustomerPass?.serial : recipient.id;
+            const registrations = serial ? await Promise.all(
+              walletPassTypesForBusiness(member.cafe.slug).map(type => walletRedis().hlen(passKey(serial, type))),
+            ) : [];
             if (registrations.some(count => count > 0)) {
-              await setWalletMessage(recipient.id, campaign.message, campaign.id);
-              const result = await notifyWalletMember(recipient.id, false, member.cafe.slug);
+              await setWalletMessage(serial!, campaign.message, campaign.id);
+              if (serial !== recipient.id) await prisma.pharmacyCustomerPass.updateMany({ where: { serial: serial!, cafeId: campaign.cafeId }, data: { updatedAt: new Date() } });
+              const result = await notifyWalletMember(serial!, false, member.cafe.slug);
               accepted += result?.accepted ?? 0;
               failed += result?.failed ?? 0;
             }

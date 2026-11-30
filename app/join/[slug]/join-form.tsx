@@ -50,6 +50,7 @@ export default function JoinForm({
   const category = restaurantCategory && restaurantCategory !== "OTHER" ? restaurantCategories[restaurantCategory] : null;
   const firey = cafeSlug === fireyNashBrand.slug;
   const unitsArabic = firey ? "اللهب" : "النقاط";
+  const pharmacy = businessType === "PHARMACY";
   const isBarbershop = businessType === "BARBERSHOP";
   const loyaltyTarget = getLoyaltyProgressTarget({
     businessType,
@@ -142,6 +143,7 @@ export default function JoinForm({
       instagram?: string;
       name?: string;
       birthday?: string;
+      pharmacyAgeConfirmed?: boolean;
       privacyAccepted?: boolean;
       marketingConsent?: boolean;
       pharmacyWalletConsent?: boolean;
@@ -160,7 +162,7 @@ export default function JoinForm({
         return;
       }
 
-      if (!birthday) {
+      if (!pharmacy && !birthday) {
         setError(t("Please select your birthday."));
         return;
       }
@@ -177,7 +179,8 @@ export default function JoinForm({
         requestBody.pharmacyWalletConsent = pharmacyWalletConsent;
       }
       requestBody.name = cleanName;
-      requestBody.birthday = birthday;
+      if (!pharmacy) requestBody.birthday = birthday;
+      if (medicationConsentRequired) requestBody.pharmacyAgeConfirmed = pharmacyConsent;
     }
 
     submitting.current = true;
@@ -398,7 +401,7 @@ export default function JoinForm({
           </div>
         )}
 
-        {mode === "join" && (
+        {mode === "join" && !pharmacy && (
           <div>
             <label
               htmlFor="customer-birthday"
@@ -450,7 +453,7 @@ export default function JoinForm({
             {medicationConsentRequired && <label className="flex min-h-11 items-start gap-3 py-1.5">
               <input type="checkbox" required checked={pharmacyConsent} onChange={event => setPharmacyConsent(event.target.checked)}
                 onInvalid={handleConsentInvalid} className="mt-0.5 h-5 w-5 shrink-0" />
-              <span>{PHARMACY_PROCESSING_CONSENT_TEXT[arabic ? "ar" : "en"]}</span>
+              <span>{arabic ? "أؤكد أن عمري ١٥ سنة أو أكثر. " : "I confirm I am 15 or older. "}{PHARMACY_PROCESSING_CONSENT_TEXT[arabic ? "ar" : "en"]}</span>
             </label>}
             {medicationConsentRequired && <label className="flex min-h-11 items-start gap-3 py-1.5">
               <input type="checkbox" required checked={pharmacyWalletConsent} onChange={event => setPharmacyWalletConsent(event.target.checked)}
