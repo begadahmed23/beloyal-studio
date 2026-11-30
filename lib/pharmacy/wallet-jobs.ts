@@ -119,12 +119,18 @@ export async function runPharmacyWalletJobs(scope?: { cafeId: string; subjectId:
       cancelledAt: null, completedAt: null, attempts: { lt: maxAttempts }, nextRunAt: { lte: new Date() } },
     orderBy: { nextRunAt: "asc" }, take: scope ? 4 : 15,
   });
-  const results = await Promise.all(jobs.map(runJob));
-  // A missing-medication push already refreshes the same pass. Only send a separate
-  // visit refresh if none of those customer Apple jobs was accepted.
-  if (scope && refreshSlug && !jobs.some((job, i) => job.kind === "CUSTOMER_APPLE" && results[i])) {
-    await refreshPrivatePassNow(scope.cafeId, scope.subjectId, refreshSlug);
-  }
+  // Apple refresh should not wait on Google or the separate staff reminder.
+  if (scope && refreshSlug) {
+    const appleJobs = jobs.filter(job => job.kind === "CUSTOMER_APPLE");
+    const otherJobs = jobs.filter(job => job.kind !== "CUSTOMER_APPLE");
+    await Promise.all([
+      (async () => {
+        const results = await Promise.all(appleJobs.map(runJob));
+        if (!results.some(Boolean)) await refreshPrivatePassNow(scope.cafeId, scope.subjectId, refreshSlug);
+      })(),
+      Promise.all(otherJobs.map(runJob)),
+    ]);
+  } else await Promise.all(jobs.map(runJob));
   return jobs.length;
 }
 

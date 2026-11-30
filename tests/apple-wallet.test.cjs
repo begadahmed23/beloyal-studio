@@ -670,7 +670,7 @@ test("only the verified pharmacy Apple pass carries medication names and the sta
   const names = Array.from({ length: 24 }, (_, index) => `Test medication ${index + 1} XR 5 mg`);
   const layout = artwork.pharmacyMedicationLayout(names);
   assert.deepEqual(layout.map(cell => cell.name), names);
-  assert.ok(layout.every(cell => cell.left + cell.width <= 1125 && cell.top + cell.height <= 345));
+  assert.ok(layout.every(cell => cell.left + cell.width <= 1125 && cell.top >= 57 && cell.top + cell.height <= 345));
   assert.ok((await artwork.renderPharmacyMedicationStrip(names, "#FFF6E7", "#111111", 3, 7)).length > 0);
   const notification = verifiedPass.storeCard.backFields.find(field => field.key === "pharmacy-availability");
   assert.equal(notification.changeMessage, "%@");

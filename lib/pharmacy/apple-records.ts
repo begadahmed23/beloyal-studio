@@ -6,7 +6,7 @@ import { consentFields } from "./medications";
 
 import { customerPrefix } from "./wallet-enrollment";
 export { customerPrefix } from "./wallet-enrollment";
-const PHARMACY_CUSTOMER_DESIGN_VERSION = Date.UTC(2026, 10, 30, 21, 9);
+const PHARMACY_CUSTOMER_DESIGN_VERSION = Date.UTC(2026, 10, 30, 21, 28);
 export const staffPrefix = "pharmacy-staff-";
 export const isPharmacyAppleSerial = (id: string) => id.startsWith(customerPrefix) || id.startsWith(staffPrefix);
 
