@@ -320,6 +320,7 @@ async function getBirthdayConfig(cafeId: string) {
   const cafe = await prisma.cafe.findUnique({
     where: { id: cafeId },
     select: {
+      businessType: true,
       birthdayRewardsEnabled: true,
       birthdayRewardName: true,
       birthdayRewardDescription: true,
@@ -337,7 +338,7 @@ async function getBirthdayConfig(cafeId: string) {
   }
 
   return {
-    enabled: cafe.birthdayRewardsEnabled,
+    enabled: cafe.businessType !== "PHARMACY" && cafe.birthdayRewardsEnabled,
     rewardName:
       cafe.birthdayRewardName?.trim() || "Birthday Reward",
     rewardDescription:

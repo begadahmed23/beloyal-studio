@@ -223,7 +223,7 @@ export async function googleWalletSavedObjects(slug: string) {
 }
 export const googleWalletObjectId = objectId;
 
-export async function sendGooglePharmacyUpdate(id: string, noticeId: string, business: string) {
+export async function sendGooglePharmacyUpdate(id: string, noticeId: string, business: string, customMessage?: string) {
   if (!googleWalletEnabled()) return "disabled";
   const response = await api(`loyaltyObject/${objectId(id)}`, "GET");
   if (response.status === 404) return "no-pass";
@@ -232,7 +232,7 @@ export async function sendGooglePharmacyUpdate(id: string, noticeId: string, bus
   if (object.hasUsers !== true) return "no-pass";
   if (object.messages?.some((message: { id?: string }) => message.id === noticeId)) return "sent";
   const delivered = await api(`loyaltyObject/${objectId(id)}/addMessage`, "POST", {
-    message: { id: noticeId, header: business, body: "Please contact the pharmacy for a private update about your visit.", messageType: "TEXT_AND_NOTIFY" },
+    message: { id: noticeId, header: business, body: customMessage?.trim() || "Please contact the pharmacy for a private update about your visit.", messageType: "TEXT_AND_NOTIFY" },
   });
   if (!delivered.ok) throw new GoogleWalletError("pharmacy-message", delivered.status);
   return "sent";

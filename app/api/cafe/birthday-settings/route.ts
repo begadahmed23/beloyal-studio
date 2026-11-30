@@ -104,7 +104,7 @@ function serializeSettings(cafe: {
 async function getAuthorizedCafe(request: NextRequest) {
   const authData = await requireAuth(request.headers);
 
-  if (!authData || authData.isSuperAdmin || !authData.cafeId) {
+  if (!authData || authData.isSuperAdmin || !authData.cafeId || authData.cafe?.businessType === "PHARMACY") {
     return null;
   }
 

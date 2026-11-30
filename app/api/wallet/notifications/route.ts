@@ -4,7 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/require-auth";
 import { requireActiveCafe } from "@/lib/require-active-cafe";
-import { configuredWalletLocations, DEFAULT_WALLET_NOTIFICATIONS } from "@/lib/wallet/notification-text";
+import { configuredWalletLocations, DEFAULT_WALLET_NOTIFICATIONS, DEFAULT_PHARMACY_MESSAGES } from "@/lib/wallet/notification-text";
 import { getLoyaltyProgressTarget } from "@/lib/business/loyalty-target";
 import { getWalletNotificationSettings, saveWalletNotificationSettings } from "@/lib/wallet/notification-settings";
 import { updateGoogleWalletClass } from "@/lib/wallet/google";
@@ -26,7 +26,7 @@ async function resolveMapsLink(link: string) {
  }
  throw new Error("Could not find the exact business pin. Open Maps, select the pin and copy its full link.");
 }
-const schema = z.object({ cafeId: z.string().min(1).max(100), stampSuffix: suffix, rewardSuffix: suffix, resetSuffix: suffix.optional(),
+const schema = z.object({ cafeId: z.string().min(1).max(100), stampSuffix: suffix, rewardSuffix: suffix, resetSuffix: suffix.optional(), pharmacyMissingMessage: suffix.optional(), pharmacyStaffReminder: suffix.optional(), pharmacyGoogleMessage: suffix.optional(),
   nearbyLocations: z.array(z.object({name:z.string().trim().min(1).max(80),mapsUrl:z.string().max(1200).optional(),latitude:z.number().finite().min(-90).max(90).nullable(),longitude:z.number().finite().min(-180).max(180).nullable(),message:suffix.min(1)}).strict()).max(10).optional(),
   nearbyEnabled: z.boolean().optional(), nearbyMessage: suffix.optional(),
   nearbyLatitude: z.number().finite().min(-90).max(90).nullable().optional(),
@@ -88,6 +88,7 @@ async function handle(request: NextRequest) {
   if (request.method === "POST") {
     const parsed = schema.safeParse(body);
     if (!parsed.success) return json({ message: "Use up to 100 characters for each optional message. Only notification messages and nearby settings can be edited here." }, 400);
+    if (cafe.businessType !== "PHARMACY" && Object.keys(parsed.data).some(key => key.startsWith("pharmacy"))) return json({ message: "Pharmacy messages are pharmacy-only." }, 403);
     if (!auth.isSuperAdmin && Object.keys(parsed.data).some(key => key.startsWith("nearby"))) return json({ message: "Location is managed by BeLoyal Studio." }, 403);
     const current = await getWalletNotificationSettings(cafeId) ?? DEFAULT_WALLET_NOTIFICATIONS;
     const submitted = { ...parsed.data };
@@ -101,7 +102,7 @@ async function handle(request: NextRequest) {
     await saveWalletNotificationSettings(cafeId, settings);
     if (auth.isSuperAdmin && Object.keys(parsed.data).some(key => key.startsWith("nearby"))) await updateGoogleWalletClass(cafe, settings);
   }
-  return json({ settings: await getWalletNotificationSettings(cafeId) ?? DEFAULT_WALLET_NOTIFICATIONS, rewardName: getRewardName(cafe), target: getLoyaltyProgressTarget(cafe) });
+  return json({ settings: { ...(cafe.businessType === "PHARMACY" ? DEFAULT_PHARMACY_MESSAGES : {}), ...(await getWalletNotificationSettings(cafeId) ?? DEFAULT_WALLET_NOTIFICATIONS) }, rewardName: getRewardName(cafe), target: getLoyaltyProgressTarget(cafe) });
 }
 async function respond(request: NextRequest) {
   try { return await handle(request); }

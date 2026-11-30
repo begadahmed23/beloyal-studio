@@ -193,7 +193,7 @@ export async function createAppleWalletPass(
   const balanceChangeMessage = points ? (firey ? "Your flame balance is now %@." : "Your points balance is now %@.") : notificationSettings
     ? walletProgressChangeMessage(ready, rewardName, notificationSettings, !ready && stamps === 0)
     : "Your loyalty progress is now %@.";
-  pass.headerFields.push({ key: "balance", label: points ? (firey ? "FLAMES" : "POINTS") : ready ? "REWARD READY" : barber ? "VISITS" : "STAMPS", value: points ? pointsValue : `${(gourmeal || demoBrand) && ready ? target : stamps}/${target}`, ...(walid || privatePharmacy ? {} : { changeMessage: balanceChangeMessage }) });
+  pass.headerFields.push({ key: "balance", label: points ? (firey ? "FLAMES" : "POINTS") : ready ? "REWARD READY" : barber ? "VISITS" : "STAMPS", value: points ? pointsValue : `${(gourmeal || demoBrand) && ready ? target : stamps}/${target}`, ...(walid || (privatePharmacy && !notificationSettings) ? {} : { changeMessage: balanceChangeMessage }) });
   if (medicationOnFront) {
     if (!medicationGrid) pass.primaryFields.push({
       key: "pharmacy-monthly-medications-front", label: "MONTHLY MEDICATIONS / الأدوية الشهرية",
@@ -214,7 +214,7 @@ export async function createAppleWalletPass(
       value: "Use the verified pharmacy card already added to Apple Wallet." });
     return pass.getAsBuffer();
   }
-  if (!privatePharmacy || message) pass.backFields.push({ key: "member-message", label: "CARD UPDATE",
+  pass.backFields.push({ key: "member-message", label: "CARD UPDATE",
     value: walletCampaignFieldValue(message), changeMessage: "%@" });
   if (privatePharmacy?.monthlyMedications) pass.backFields.push({
     key: "pharmacy-monthly-medications", label: "الأدوية الشهرية / MONTHLY MEDICATIONS",

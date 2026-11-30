@@ -1,6 +1,7 @@
 import { Prisma, type CafeTheme } from "@prisma/client";
 import {
   APPLE_GREEN_DASHBOARD_THEME,
+  PHARMACY_PURPLE_DASHBOARD_THEME,
   getDashboardThemeColors,
   type DashboardThemeName,
 } from "../cafe-theme";
@@ -42,14 +43,14 @@ export function getBaseDashboardPalette(cafe: DashboardPalette & Parameters<type
   };
 }
 
-function getAppleGreenPalette(value: Prisma.JsonValue | undefined) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || value.theme !== APPLE_GREEN_DASHBOARD_THEME) {
+function getCustomDashboardPalette(value: Prisma.JsonValue | undefined) {
+  if (!value || typeof value !== "object" || Array.isArray(value) || (value.theme !== APPLE_GREEN_DASHBOARD_THEME && value.theme !== PHARMACY_PURPLE_DASHBOARD_THEME)) {
     return null;
   }
 
-  const [primary, secondary, background] = getDashboardThemeColors(APPLE_GREEN_DASHBOARD_THEME);
+  const [primary, secondary, background] = getDashboardThemeColors(value.theme);
   return {
-    theme: APPLE_GREEN_DASHBOARD_THEME,
+    theme: value.theme,
     primaryColor: typeof value.primaryColor === "string" ? value.primaryColor : primary,
     secondaryColor: typeof value.secondaryColor === "string" ? value.secondaryColor : secondary,
     backgroundColor: typeof value.backgroundColor === "string" ? value.backgroundColor : background,
@@ -59,9 +60,13 @@ function getAppleGreenPalette(value: Prisma.JsonValue | undefined) {
 export function getDashboardPalette(cafe: Parameters<typeof getBaseDashboardPalette>[0] & {
   dashboardPaletteOverride?: Prisma.JsonValue;
 }) {
-  const override = getAppleGreenPalette(cafe.dashboardPaletteOverride);
-  if (override) return { ...override, hasDashboardPalette: true };
-  return getBaseDashboardPalette(cafe);
+  const override = getCustomDashboardPalette(cafe.dashboardPaletteOverride);
+  const base = override ? { ...override, hasDashboardPalette: true } : getBaseDashboardPalette(cafe);
+  if (cafe.businessType === "PHARMACY" && (base.theme === "ORGANIC" || base.theme === APPLE_GREEN_DASHBOARD_THEME)) {
+    const [primaryColor, secondaryColor, backgroundColor] = getDashboardThemeColors(PHARMACY_PURPLE_DASHBOARD_THEME);
+    return { theme: PHARMACY_PURPLE_DASHBOARD_THEME, primaryColor, secondaryColor, backgroundColor, hasDashboardPalette: true };
+  }
+  return base;
 }
 
 export function dashboardPaletteUpdate({ theme, primaryColor, secondaryColor, backgroundColor }: {
@@ -75,10 +80,10 @@ export function dashboardPaletteUpdate({ theme, primaryColor, secondaryColor, ba
     ...(secondaryColor !== undefined && { secondaryColor }),
     ...(backgroundColor !== undefined && { backgroundColor }),
   };
-  const existingOverride = getAppleGreenPalette(previousOverride);
-  if (theme === APPLE_GREEN_DASHBOARD_THEME || (theme === undefined && existingOverride && Object.keys(colors).length)) {
+  const existingOverride = getCustomDashboardPalette(previousOverride);
+  if (theme === APPLE_GREEN_DASHBOARD_THEME || theme === PHARMACY_PURPLE_DASHBOARD_THEME || (theme === undefined && existingOverride && Object.keys(colors).length)) {
     return {
-      dashboardPaletteOverride: { ...existingOverride, theme: APPLE_GREEN_DASHBOARD_THEME, ...colors },
+      dashboardPaletteOverride: { ...existingOverride, theme: theme ?? existingOverride!.theme, ...colors },
     };
   }
 

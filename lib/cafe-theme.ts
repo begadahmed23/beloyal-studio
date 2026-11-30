@@ -13,7 +13,8 @@ export type CafeThemeName =
 export type ThemeBusinessType = BusinessType;
 
 export const APPLE_GREEN_DASHBOARD_THEME = "APPLE_GREEN";
-export type DashboardThemeName = CafeThemeName | typeof APPLE_GREEN_DASHBOARD_THEME;
+export const PHARMACY_PURPLE_DASHBOARD_THEME = "PHARMACY_PURPLE";
+export type DashboardThemeName = CafeThemeName | typeof APPLE_GREEN_DASHBOARD_THEME | typeof PHARMACY_PURPLE_DASHBOARD_THEME;
 
 export type BusinessThemeOption = {
   value: DashboardThemeName;
@@ -479,6 +480,12 @@ const dashboardThemes: Record<Exclude<DashboardThemeName, "RED_ORANGE_LIGHT" | "
     inputBackground: "#e8ecdf",
     inputBorder: "#7d8976",
   },
+  PHARMACY_PURPLE: {
+    ...sharedTheme,
+    pageBackground: "#f2edf7", surface: "#faf7fd", surfaceRaised: "#e9e1f1", border: "#d5c9e2",
+    textPrimary: "#251834", textSecondary: "#514061", textMuted: "#675776", accent: "#67438c", accentHover: "#50316f", accentSoft: "#e7dcf2",
+    accentText: "#ffffff", buttonText: "#ffffff", inputBackground: "#faf7fd", inputBorder: "#a18cb7",
+  },
   APPLE_GREEN: {
     ...sharedTheme,
     pageBackground: "#e9e8e4",
@@ -569,6 +576,7 @@ export const dashboardThemeOptions: BusinessThemeOption[] = [
   { value: "DARK_LUXURY", label: "Black", description: "White accents on black." },
   { value: "MODERN_MINIMAL", label: "Beige", description: "Beige with charcoal accents." },
   { value: "ORGANIC", label: "Green", description: "Green accents on light green." },
+  { value: "PHARMACY_PURPLE", label: "Purple", description: "Deep violet accents and soft lavender surfaces." },
   { value: "APPLE_GREEN", label: "Apple Green", description: "Apple green and dark green with stone and sand." },
 ];
 

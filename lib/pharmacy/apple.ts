@@ -9,6 +9,8 @@ import { createAppleWalletPass } from "@/lib/wallet/apple";
 import { renderPharmacyWalletIcon } from "@/lib/wallet/pharmacy-artwork";
 import { pharmacyWalletServiceUrl, businessWalletPassType, walletAuthToken, walletCredential, walletKeyPassphrase, walletUpdatesEnabled } from "@/lib/wallet/config";
 import { pharmacyNamedAppleEnabled } from "./config";
+import { getWalletNotificationSettings } from "@/lib/wallet/notification-settings";
+import { DEFAULT_WALLET_NOTIFICATIONS, DEFAULT_PHARMACY_MESSAGES } from "@/lib/wallet/notification-text";
 import { getWalletMessage } from "@/lib/wallet/messages";
 import { hasPharmacyWalletConsent } from "./consent";
 import { consentFields, decryptMedication, pharmacyAudit, PharmacyError } from "./medications";
@@ -83,9 +85,9 @@ export async function getStaffWalletPass(cafeId: string, ownerId: string) {
   return result.serial;
 }
 
-export function staffPharmacyNotice(noticeId: string) {
+export function staffPharmacyNotice(noticeId: string, text?: string) {
   // A stable reference lets Apple see a changed field for different reminders.
-  return `A pharmacy task needs your attention. Open the staff dashboard. Ref ${noticeId.slice(0, 8)}`;
+  return `${text?.trim() || DEFAULT_PHARMACY_MESSAGES.pharmacyStaffReminder} Ref ${noticeId.slice(0, 8)}`;
 }
 
 export async function createPrivatePharmacyApplePass(
@@ -96,12 +98,13 @@ export async function createPrivatePharmacyApplePass(
 ) {
   const business = entry.kind === "customer" ? entry.pass.customer.cafe : entry.pass.cafe;
   const passType = type ?? businessWalletPassType(business.slug) ?? process.env.APPLE_WALLET_PASS_TYPE_ID!;
+  const settings = await getWalletNotificationSettings(business.id).catch(() => undefined) ?? DEFAULT_WALLET_NOTIFICATIONS;
   if (entry.kind === "customer") {
     const { customer, cafeId, customerId, noticeIds } = entry.pass;
     const member = { ...customer, publicToken: customer.publicToken! };
     const campaign = customer.marketingConsentAt && !customer.marketingWithdrawnAt ? await getWalletMessage(entry.serial).catch(() => null) : null;
     if (!customer.pharmacyIdentityVerifiedAt || !hasPharmacyWalletConsent(customer)) {
-      return createAppleWalletPass(member, campaign, undefined, passType, { serial: entry.serial });
+      return createAppleWalletPass(member, campaign, settings, passType, { serial: entry.serial });
     }
     const missing = await db.pharmacyMissingMedication.findMany({
       where: { cafeId, customerId, resolvedAt: null },
@@ -119,8 +122,8 @@ export async function createPrivatePharmacyApplePass(
     const notifyIds = new Set(noticeIds);
     const names = includeMedicationNotice ? missingItems.filter(item => notifyIds.has(item.id)).map(item => item.name) : [];
     if (names.length) await pharmacyAudit(db, cafeId, "customer-wallet", "MEDICATION_NOTICE_SERVED", customerId);
-    const notice = names.length ? `غير متوفر / Missing: ${names.join(" · ")}` : undefined;
-    return createAppleWalletPass(member, undefined, undefined, passType, { serial: entry.serial, notice, monthlyMedications, missingMedications: missingItems.map(item => item.name) });
+    const notice = names.length ? `${settings.pharmacyMissingMessage?.trim() || DEFAULT_PHARMACY_MESSAGES.pharmacyMissingMessage} ${names.join(" · ")}` : undefined;
+    return createAppleWalletPass(member, campaign, settings, passType, { serial: entry.serial, notice, monthlyMedications, missingMedications: missingItems.map(item => item.name) });
   }
 
   const icon = await renderPharmacyWalletIcon(87);
@@ -140,7 +143,7 @@ export async function createPrivatePharmacyApplePass(
   pass.primaryFields.push({ key: "business", label: "PHARMACY", value: business.name });
   pass.backFields.push({
     key: "pharmacy-reminder", label: "STAFF REMINDER",
-    value: entry.pass.noticeId ? staffPharmacyNotice(entry.pass.noticeId) : "Open the dashboard to check pending tasks.",
+    value: entry.pass.noticeId ? staffPharmacyNotice(entry.pass.noticeId, settings.pharmacyStaffReminder) : "Open the dashboard to check pending tasks.",
     ...(entry.pass.noticeId ? { changeMessage: "%@" } : {}),
   });
   pass.backFields.push({ key: "dashboard", label: "Staff dashboard",

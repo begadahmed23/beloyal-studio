@@ -239,10 +239,11 @@ export async function GET(
           name: true,
           slug: true,
           isActive: true,
+          businessType: true,
         },
       });
 
-    if (!cafe || !cafe.isActive) {
+    if (!cafe || !cafe.isActive || cafe.businessType === "PHARMACY") {
       return jsonResponse(
         {
           message:
@@ -493,10 +494,11 @@ export async function POST(
         select: {
           id: true,
           isActive: true,
+          businessType: true,
         },
       });
 
-    if (!cafe || !cafe.isActive) {
+    if (!cafe || !cafe.isActive || cafe.businessType === "PHARMACY") {
       return jsonResponse(
         {
           message:
