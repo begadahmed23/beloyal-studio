@@ -51,10 +51,10 @@ export function pharmacyMedicationLayout(names: string[]) {
   const columns = names.length <= 3 ? 1 : names.length <= 12 ? 2 : 3;
   const rows = Math.max(1, Math.ceil(names.length / columns));
   const cellWidth = Math.floor((945 - (columns - 1) * 20) / columns);
-  const rowHeight = Math.floor(302 / rows);
+  const rowHeight = Math.floor(288 / rows);
   return names.map((name, index) => ({
     name, left: 90 + (index % columns) * (cellWidth + 20),
-    top: 43 + Math.floor(index / columns) * rowHeight,
+    top: 57 + Math.floor(index / columns) * rowHeight,
     width: cellWidth, height: rowHeight - 5,
   }));
 }
@@ -69,7 +69,9 @@ export async function renderPharmacyMedicationStrip(names: string[], background:
       text: `<span foreground="${foreground}" weight="bold">${escape(value)}</span>`,
       font: `DejaVu Sans Bold ${fontSize}`, fontfile, rgba: true, width, wrap: "word-char", dpi: 72,
     } }).png().toBuffer({ resolveWithObject: true });
-    let low = 12, high = size;
+    const largest = await render(size);
+    if (largest.info.width <= width && largest.info.height <= height) return largest.data;
+    let low = 12, high = size - 1;
     let best: Buffer | undefined;
     while (low <= high) {
       const middle = Math.floor((low + high) / 2);
@@ -85,15 +87,23 @@ export async function renderPharmacyMedicationStrip(names: string[], background:
     return sharp(smallest.data).resize(width, height, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
   };
   const composites: { input: Buffer; left: number; top: number }[] = [];
-  const heading = await label("MONTHLY MEDICATIONS / الأدوية الشهرية", 945, 29, 35);
+  const heading = await label("MONTHLY MEDICATIONS / الأدوية الشهرية", 945, 44, 48);
   composites.push({ input: heading, left: 90, top: 8 });
-  for (const cell of pharmacyMedicationLayout(names)) {
+  const cells = pharmacyMedicationLayout(names);
+  for (const cell of cells) {
     // Never abbreviate medication names or omit entries. Wrap and fit each
     // complete name within its own allocated cell.
     const input = await label(cell.name, cell.width, cell.height, 82);
     const { height = 0 } = await sharp(input).metadata();
     composites.push({ input, left: cell.left, top: cell.top + Math.floor((cell.height - height) / 2) });
   }
+  // Draw a small separator in the existing column gutter, not inside the text.
+  // This preserves the full width and font size of each medication name.
+  const separators = cells.flatMap((cell, index) => {
+    const next = cells[index + 1];
+    if (!next || next.top !== cell.top) return [];
+    return [`<circle cx="${cell.left + cell.width + 10}" cy="${cell.top + cell.height / 2}" r="5" fill="${gold}"/>`];
+  }).join("");
   const count = Math.min(12, Math.max(1, target));
   const step = Math.min(116, Math.floor(945 / count));
   const diameter = Math.min(66, step - 10);
@@ -119,6 +129,7 @@ export async function renderPharmacyMedicationStrip(names: string[], background:
       <linearGradient id="pill" x2="100%" y2="100%"><stop stop-color="#FFF1C8"/><stop offset="1" stop-color="#AD864A"/></linearGradient>
     </defs>
     <rect width="1125" height="432" fill="${background}"/>
+    ${separators}
     <rect x="76" y="351" width="973" height="76" rx="23" fill="#EBDDCC" stroke="#D8C1A5" stroke-width="2"/>
     ${capsules}
   </svg>`);
