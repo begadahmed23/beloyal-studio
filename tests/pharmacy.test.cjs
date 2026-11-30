@@ -169,15 +169,17 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   user = owner;
   const memberRoute = load("app/api/customers/route.ts");
   const make = (phone, pharmacyConsent, walletPairingCode) => memberRoute.POST(request("/api/customers", "POST", {
-    name: "Synthetic pharmacy member", phone, birthday: "1995-10-02", pharmacyConsent, walletPairingCode,
+    name: "Synthetic pharmacy member", phone, birthday: "1995-10-02", privacyAccepted: true, marketingConsent: true, pharmacyConsent, walletPairingCode,
   }));
-  const noConsent = await (await make("01098760001")).json();
+  assert.equal((await make("01098760001")).status, 400);
   const doctorConsent = { version: PHARMACY_CONSENT_VERSION, processing: true, wallet: true };
   const optedInResult = await make("01098760002", doctorConsent);
   assert.equal(optedInResult.status, 201);
   const optedIn = await optedInResult.json();
   const readOptedIn = () => prisma.customer.findUniqueOrThrow({ where: { id: optedIn.id } });
-  assert.equal((await prisma.customer.findUniqueOrThrow({ where: { id: noConsent.id } })).pharmacyConsentAt, null);
+  assert.equal(await prisma.customer.count({ where: { cafeId: cafe.id, phone: "01098760001" } }), 0);
+  assert.ok((await readOptedIn()).privacyAcceptedAt);
+  assert.ok((await readOptedIn()).marketingConsentAt);
   assert.ok((await readOptedIn()).pharmacyWalletConsentAt);
   assert.equal(await prisma.pharmacyAudit.count({ where: {
     cafeId: cafe.id, actorId: owner.id, subjectId: optedIn.id, action: "WRITTEN_MEDICATION_AND_WALLET_CONSENT_VERIFIED",
@@ -232,9 +234,9 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   writeFileSync(pathToPass, Buffer.from(await pkpass.arrayBuffer()));
   const readPass = () => JSON.parse(execFileSync("unzip", ["-p", pathToPass, "pass.json"], { encoding: "utf8" }));
   const detail = (pass, key) => pass.storeCard.backFields.find(field => field.key === key);
-  const front = pass => pass.storeCard.primaryFields.find(field => field.key === "pharmacy-monthly-medications-front");
+  const front = () => execFileSync("unzip", ["-p", pathToPass, "strip.png"]);
   const installed = readPass();
-  assert.equal(front(installed).value, optedMedication);
+  assert.ok(front().length > 0);
   assert.equal(detail(installed, "pharmacy-monthly-medications").value, optedMedication);
   assert.equal((await install(legacyPairing.cookie)).status, 404);
   assert.equal((await pair(optedIn.id, otherBrowser.code)).status, 409);
@@ -271,7 +273,8 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   assert.equal(detail(retired, "pharmacy-monthly-medications"), undefined);
 
   const staffPairing = await startPairing();
-  const freshStaff = await make("01098760003", undefined, staffPairing.code);
+  assert.equal((await make("01098760003", undefined, staffPairing.code)).status, 400);
+  const freshStaff = await make("01098760003", doctorConsent, staffPairing.code);
   assert.equal(freshStaff.status, 201);
   const staffMember = await freshStaff.json();
   assert.equal(staffMember.appleWalletPaired, true);
@@ -282,8 +285,8 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   writeFileSync(pathToPass, Buffer.from(await staffInstall.arrayBuffer()));
   const firstStaffPass = readPass();
   assert.match(firstStaffPass.serialNumber, /^pharmacy-member-/);
-  assert.equal(detail(firstStaffPass, "pharmacy-monthly-medications"), undefined);
-  assert.equal(front(firstStaffPass), undefined);
+  assert.equal(detail(firstStaffPass, "pharmacy-monthly-medications").value, "No monthly medications recorded.");
+  const unconsentedStrip = front();
 
   const consentRoute = load("app/api/pharmacy/consent/route.ts");
   assert.equal((await consentRoute.POST(request("/api/pharmacy/consent", "POST", {
@@ -298,7 +301,7 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   assert.equal(staffUpdated.status, 200);
   writeFileSync(pathToPass, Buffer.from(await staffUpdated.arrayBuffer()));
   assert.equal(readPass().serialNumber, firstStaffPass.serialNumber);
-  assert.equal(front(readPass()).value, optedMedication);
+  assert.notDeepEqual(front(), unconsentedStrip);
   assert.equal(detail(readPass(), "pharmacy-monthly-medications").value, optedMedication);
 
   const joinRoute = load("app/api/join/[slug]/route.ts");

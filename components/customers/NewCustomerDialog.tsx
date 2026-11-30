@@ -25,7 +25,7 @@ import { ActionButton } from "@/components/ui/action-button";
 import { Input } from "@/components/ui/input";
 
 export default function NewCustomerDialog() {
-  const { t } = useBeLoyalLanguage();
+  const { t, arabic } = useBeLoyalLanguage();
   const { theme, cafe, pharmacyEnabled, userRole } = useCafeTheme();
   const isBarbershop = cafe.businessType === "BARBERSHOP";
   const personLabel = isBarbershop ? "client" : "member";
@@ -33,6 +33,11 @@ export default function NewCustomerDialog() {
   const [walletToken, setWalletToken] = useState<string | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
   const [consent, setConsent] = useState(noStaffConsent);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [marketingConsent, setMarketingConsent] = useState(false);
+  const pharmacyConsentRequired = cafe.businessType === "PHARMACY" && pharmacyEnabled;
+  const allConsentsChecked = privacyAccepted && marketingConsent &&
+    (!pharmacyConsentRequired || (userRole === "CAFE_ADMIN" && consent.processing && consent.wallet));
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -50,6 +55,8 @@ export default function NewCustomerDialog() {
     setInstagram("");
     setBirthday("");
     setConsent(noStaffConsent);
+    setPrivacyAccepted(false);
+    setMarketingConsent(false);
     setError("");
   }
 
@@ -63,6 +70,10 @@ export default function NewCustomerDialog() {
       .toLowerCase();
 
     setError("");
+    if (!allConsentsChecked) {
+      setError(arabic ? "يجب تسجيل موافقة العميل على جميع الخانات قبل إنشاء العضوية." : "Record the customer’s agreement to every consent before creating the member.");
+      return;
+    }
 
     if (!cleanName || !birthday) {
       setError(t("Please enter the name and birthday."));
@@ -109,7 +120,9 @@ export default function NewCustomerDialog() {
             ? { instagram: cleanInstagram }
             : {}),
           birthday,
-          ...(pharmacyEnabled && userRole === "CAFE_ADMIN" && consent.processing && {
+          privacyAccepted,
+          marketingConsent,
+          ...(pharmacyConsentRequired && userRole === "CAFE_ADMIN" && consent.processing && {
             pharmacyConsent: { version: PHARMACY_CONSENT_VERSION, processing: true, wallet: consent.wallet },
           }),
         }),
@@ -455,7 +468,20 @@ export default function NewCustomerDialog() {
               />
             </div>
 
-            {pharmacyEnabled && userRole === "CAFE_ADMIN" && <>
+            <fieldset disabled={loading} className="space-y-3 rounded-xl border p-4 text-sm leading-5" style={{ borderColor: theme.border, color: theme.textSecondary }}>
+              <legend className="px-1 font-semibold">{arabic ? "موافقة العميل" : "Customer consent"}</legend>
+              <p>{arabic ? "اعرض النصوص على العميل وسجّل موافقته الفعلية فقط." : "Show these statements to the customer. Check each box only after the customer agrees."}</p>
+              <label className="flex min-h-11 items-start gap-3 py-1.5">
+                <input type="checkbox" required checked={privacyAccepted} onChange={event => setPrivacyAccepted(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0" />
+                <span>{t("I agree to the") + " "}<a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">{arabic ? "الشروط والأحكام" : "Terms and Conditions"}</a>{arabic ? " و" : " and "}<a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">{t("Privacy Policy")}</a>{" " + t("and use of my data for loyalty membership.")}</span>
+              </label>
+              <label className="flex min-h-11 items-start gap-3 py-1.5">
+                <input type="checkbox" required checked={marketingConsent} onChange={event => setMarketingConsent(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0" />
+                <span>{arabic ? <>أنا موافق على استلام عروض وإشعارات من <bdi>{cafe.name}</bdi>.</> : <>I agree to receive offers and notifications from {cafe.name}.</>}</span>
+              </label>
+            </fieldset>
+            {pharmacyConsentRequired && userRole !== "CAFE_ADMIN" && <p role="status" className="text-sm">{arabic ? "يجب أن يسجّل مدير الصيدلية الموافقة على متابعة الأدوية." : "A pharmacy administrator must record the medication consent."}</p>}
+            {pharmacyConsentRequired && userRole === "CAFE_ADMIN" && <>
               <StaffConsentFields value={consent} onChange={setConsent} disabled={loading} />
             </>}
           </div>
@@ -471,6 +497,7 @@ export default function NewCustomerDialog() {
               type="button"
               onClick={createMember}
               pending={loading}
+              disabled={!allConsentsChecked}
               icon={<UserPlus size={17} />}
               className="flex h-12 w-full touch-manipulation items-center justify-center gap-2 text-sm font-semibold transition duration-150 active:opacity-80 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
               style={{

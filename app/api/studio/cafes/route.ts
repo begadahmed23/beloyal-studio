@@ -770,7 +770,7 @@ export async function POST(
 
     const savedTheme = dashboardThemeOptions
       .find(option => option.value === body.theme)?.value ?? DEFAULT_DASHBOARD_THEME;
-    const theme = pharmacy ? "MODERN_MINIMAL" : firey && !isRestaurantPalette(savedTheme) ? "RED_ORANGE_DARK" : savedTheme;
+    const theme = pharmacy ? (savedTheme === APPLE_GREEN_DASHBOARD_THEME ? APPLE_GREEN_DASHBOARD_THEME : PHARMACY_PURPLE_DASHBOARD_THEME) : firey && !isRestaurantPalette(savedTheme) ? "RED_ORANGE_DARK" : savedTheme === PHARMACY_PURPLE_DASHBOARD_THEME ? DEFAULT_DASHBOARD_THEME : savedTheme;
 
     const cardTheme = isRestaurantPalette(theme) ? theme : getDefaultBusinessTheme(businessType);
     const useFireyPalette = firey && cardTheme === "RED_ORANGE_DARK";
@@ -815,7 +815,7 @@ export async function POST(
           dashboardPrimaryColor,
           dashboardSecondaryColor,
           dashboardBackgroundColor,
-          ...((pharmacy && savedTheme === PHARMACY_PURPLE_DASHBOARD_THEME || !pharmacy && savedTheme === APPLE_GREEN_DASHBOARD_THEME) && dashboardPaletteUpdate({ theme: savedTheme })),
+          ...((theme === PHARMACY_PURPLE_DASHBOARD_THEME || theme === APPLE_GREEN_DASHBOARD_THEME) && dashboardPaletteUpdate({ theme })),
 
           rewardTarget,
 

@@ -27,6 +27,8 @@ const createCustomerSchema = z
     phone: z.string().optional(),
     instagram: z.string().optional(),
     birthday: z.string(),
+    privacyAccepted: z.literal(true, { error: "The customer must agree to the terms and privacy policy." }),
+    marketingConsent: z.literal(true, { error: "The customer must agree to offers and notifications." }),
     pharmacyConsent: staffConsentInput.optional(),
     walletPairingCode: z.string().regex(walletPairingCodePattern).optional(),
   })
@@ -623,6 +625,11 @@ export async function POST(
       access.authData.cafeId;
 
     const { cafe, user } = access.authData;
+    if (request.headers.get("origin") !== request.nextUrl.origin) return jsonResponse({ message: "Invalid request origin." }, 403);
+    const pharmacyConsentRequired = cafe?.businessType === "PHARMACY" && pharmacyProcessingEnabled(cafe.slug);
+    if (pharmacyConsentRequired && (!validationResult.data.pharmacyConsent || validationResult.data.pharmacyConsent.wallet !== true)) {
+      return jsonResponse({ message: "The customer must agree to medication tracking and Wallet notifications." }, 400);
+    }
     const enrollWallet = user.role === "CAFE_ADMIN" && pharmacyWalletEnrollmentEnabled(cafe) &&
       request.headers.get("origin") === request.nextUrl.origin;
     const pairingCode = validationResult.data.walletPairingCode;
@@ -689,6 +696,7 @@ export async function POST(
       attempt += 1
     ) {
       try {
+        const acceptedAt = new Date();
         const createCustomer = (db: Prisma.TransactionClient) => db.customer.create({
             data: {
               cafeId,
@@ -705,6 +713,9 @@ export async function POST(
               phone: phone || null,
               instagram: instagram || null,
               birthday,
+              privacyAcceptedAt: acceptedAt,
+              privacyVersion: "2026-11-18",
+              marketingConsentAt: acceptedAt,
               ...recordedConsent,
               ...(enrollment && { pharmacyAppleReplacedAt: new Date(), pharmacyCustomerPass: { create: enrollment.pass } }),
             },
