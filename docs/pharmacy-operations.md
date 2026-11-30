@@ -34,6 +34,6 @@ The pharmacy owner installs the separate Apple administrator pass from Missing M
 
 Apply the new Prisma migration to a database with the existing migration history. Test against a disposable copy of the current schema if historical migrations require an external baseline.
 
-The GitHub Actions scheduler checks `/api/pharmacy/jobs` every five minutes using short-lived GitHub OIDC tokens scoped to this repository, workflow, and production branch. The Vercel cron uses `CRON_SECRET` for a minute-level QA schedule (requires a supported Vercel plan). A one-minute QA reminder is eligible on the first run at or after its deadline. GitHub scheduling delays can postpone the check. The review branch is excluded from Git-triggered Vercel deployments.
+The GitHub Actions scheduler checks `/api/pharmacy/jobs` every five minutes using short-lived GitHub OIDC tokens scoped to this repository, workflow, and production branch. The Vercel cron uses `CRON_SECRET` for a daily fallback on the Hobby plan. A one-minute QA reminder is eligible on the first run at or after its deadline. The one-minute delay is eligibility, not a guarantee of delivery at 60 seconds: the five-minute scheduler and Apple Wallet can postpone delivery. The review branch is excluded from Git-triggered Vercel deployments.
 
 Run the standard suite with `node --test tests/*.test.cjs`. Set `PHARMACY_TEST_DATABASE_URL` to a fresh, migrated disposable database to include the database-backed pharmacy test. Run `npx tsc --noEmit` and `npm run build` with synthetic environment settings for local verification.

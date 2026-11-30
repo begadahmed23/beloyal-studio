@@ -79,7 +79,7 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   t.after(() => prisma.$disconnect());
   const cafe = await prisma.cafe.create({ data: {
     name: "Test Pharmacy", slug: "test-pharmacy", businessType: "PHARMACY", rewardTarget: 12,
-    trialEndsAt: new Date(Date.now() + 60_000), pharmacyCashiersPerBranch: 2,
+    trialEndsAt: new Date(Date.now() + 86_400_000), pharmacyCashiersPerBranch: 2,
     locations: { create: [{ name: "فرع تجريبي" }] },
   }, include: { locations: true } });
   const branch = cafe.locations[0];
@@ -143,7 +143,7 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   } })).status, 200);
   assert.equal(await prisma.pharmacyMissingMedication.count(), 1);
   const outstanding = await prisma.pharmacyMissingMedication.findFirstOrThrow();
-  assert.equal(outstanding.reminderDueAt.getTime() - outstanding.recordedAt.getTime(), 86_400_000);
+  assert.equal(outstanding.reminderDueAt.getTime() - outstanding.recordedAt.getTime(), 60_000);
   const stampRow = await prisma.stampTransaction.findFirstOrThrow({ where: { customerId: member.id } });
   assert.equal(stampRow.purchaseAmount, null);
   assert.equal(stampRow.locationId, branch.id);
