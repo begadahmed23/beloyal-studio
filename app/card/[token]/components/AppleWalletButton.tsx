@@ -23,7 +23,13 @@ export default function AppleWalletButton({ token, enabled }: { token: string; e
     setError("");
     setOpened(false);
     try {
-      const response = await fetch(`/api/wallet/apple/${encodeURIComponent(token)}`, { cache: "no-store", signal: AbortSignal.timeout(30000) });
+      const endpoint = `/api/wallet/apple/${encodeURIComponent(token)}`;
+      let response = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(30000) });
+      // The recovery endpoint is pharmacy-only and requires a same-business admin session.
+      if (response.status === 409) {
+        const recovered = await fetch(endpoint, { method: "POST", cache: "no-store", signal: AbortSignal.timeout(30000) });
+        if (recovered.ok || recovered.status === 409) response = recovered;
+      }
       if (!response.ok) {
         const body = await response.json();
         throw new Error(body.message || "Could not create your Wallet card.");

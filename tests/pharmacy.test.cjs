@@ -324,6 +324,12 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   writeFileSync(pathToPass, Buffer.from(await firstSignupPass.arrayBuffer()));
   assert.match(readPass().serialNumber, /^pharmacy-member-/);
   assert.equal(detail(readPass(), "pharmacy-monthly-medications"), undefined);
+  const firstPass = readPass();
+  const retry = await appleDownload(firstToken, `${cookie.name}=${cookie.value}`);
+  assert.equal(retry.status, 200);
+  writeFileSync(pathToPass, Buffer.from(await retry.arrayBuffer()));
+  assert.equal(readPass().serialNumber, firstPass.serialNumber);
+  assert.equal((await walletCall("POST", ["devices", "test-device", "registrations", firstPass.passTypeIdentifier, firstPass.serialNumber], firstPass.authenticationToken, { pushToken: "21".repeat(32) })).status, 201);
   assert.equal((await appleDownload(firstToken, `${cookie.name}=${cookie.value}`)).status, 409);
 
   const latest = (await (await read(optedIn.id)).json()).profile;
