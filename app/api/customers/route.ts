@@ -1,4 +1,4 @@
-import { createWalletEnrollment, pharmacyWalletEnrollmentEnabled, walletPairingCodePattern } from "@/lib/pharmacy/wallet-enrollment";
+import { createWalletEnrollment, pharmacyWalletEnrollmentEnabled, walletPairingCodePattern, walletEnrollmentCookie, walletEnrollmentSeconds } from "@/lib/pharmacy/wallet-enrollment";
 import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
 import { auditStaffConsent, staffConsentFields, staffConsentInput } from "@/lib/pharmacy/record-consent";
 import { PharmacyError } from "@/lib/pharmacy/medications";
@@ -732,15 +732,19 @@ export async function POST(
           return created;
         }) : await createCustomer(prisma);
 
-        return jsonResponse(
+        const response = jsonResponse(
           {
             ...customer,
-            ...(enrollment && { appleWalletPaired: Boolean(pairingCode) }),
+            ...(enrollment && { appleWalletPaired: Boolean(pairingCode), appleWalletAvailable: !pairingCode }),
             lastStampedAt: null,
             stampDates: [],
           },
           201,
         );
+        if (enrollment && !pairingCode && customer.publicToken) response.cookies.set(walletEnrollmentCookie(customer.publicToken), enrollment.secret, {
+          httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: walletEnrollmentSeconds,
+        });
+        return response;
       } catch (error) {
         if (
           !isUniqueConstraintError(

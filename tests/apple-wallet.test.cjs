@@ -661,7 +661,7 @@ test("only the verified pharmacy Apple pass carries medication names and the sta
   assert.equal(verifiedPass.serialNumber, serial);
   assert.notEqual(verifiedPass.authenticationToken, JSON.parse(ordinary["pass.json"]).authenticationToken);
   assert.equal(verifiedPass.sharingProhibited, true);
-  const front = verifiedPass.storeCard.secondaryFields.find(field => field.key === "pharmacy-monthly-medications-front");
+  const front = verifiedPass.storeCard.primaryFields.find(field => field.key === "pharmacy-monthly-medications-front");
   assert.equal(front.value, `${medicationName} · Test Capsule 2`);
   assert.equal(Object.hasOwn(front, "changeMessage"), false);
   const notification = verifiedPass.storeCard.backFields.find(field => field.key === "pharmacy-availability");
@@ -670,8 +670,8 @@ test("only the verified pharmacy Apple pass carries medication names and the sta
   const monthly = verifiedPass.storeCard.backFields.find(field => field.key === "pharmacy-monthly-medications");
   assert.equal(monthly.value, `${medicationName}\nTest Capsule 2`);
   assert.equal(Object.hasOwn(monthly, "changeMessage"), false);
-  assert.equal(verifiedPass.barcodes[0].message, `BL:${pharmacy.publicToken}`);
-  assert.notDeepEqual(verified["strip.png"], undefined);
+  assert.equal(verifiedPass.barcodes, undefined);
+  assert.equal(verified["strip.png"], undefined);
 
   const keyBefore = process.env.PHARMACY_ENCRYPTION_KEY;
   process.env.PHARMACY_ENCRYPTION_KEY = "34".repeat(32);

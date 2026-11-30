@@ -6,7 +6,8 @@ import type { PharmacyVisitInput } from "./input";
 
 type Scope = { cafeId: string; customerId: string };
 type Medication = Scope & { id: string };
-const day = 24 * 60 * 60 * 1000;
+// Temporary QA interval; restore the normal 24-hour interval after testing.
+const staffReminderDelay = 60 * 1000;
 export const consentFields = {
   pharmacyConsentAt: true, pharmacyWalletConsentAt: true, pharmacyIdentityVerifiedAt: true, pharmacyConsentVersion: true, pharmacyConsentWithdrawnAt: true,
 } as const;
@@ -93,7 +94,7 @@ async function updateMedicationList(tx: Prisma.TransactionClient, scope: Scope, 
   const existing = new Map(rows.map(row => [row.id, row]));
   const retained = new Set(visit.medications.map(item => item.id));
   const now = new Date();
-  const reminderDueAt = new Date(now.getTime() + day);
+  const reminderDueAt = new Date(now.getTime() + staffReminderDelay);
 
   for (const row of rows.filter(row => !retained.has(row.id))) {
     await tx.pharmacyMedication.update({ where: { id: row.id }, data: { archivedAt: now } });

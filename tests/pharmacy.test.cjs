@@ -79,7 +79,7 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   t.after(() => prisma.$disconnect());
   const cafe = await prisma.cafe.create({ data: {
     name: "Test Pharmacy", slug: "test-pharmacy", businessType: "PHARMACY", rewardTarget: 12,
-    trialEndsAt: new Date(Date.now() + 86_400_000), pharmacyCashiersPerBranch: 2,
+    trialEndsAt: new Date(Date.now() + 60_000), pharmacyCashiersPerBranch: 2,
     locations: { create: [{ name: "فرع تجريبي" }] },
   }, include: { locations: true } });
   const branch = cafe.locations[0];
@@ -232,7 +232,7 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   writeFileSync(pathToPass, Buffer.from(await pkpass.arrayBuffer()));
   const readPass = () => JSON.parse(execFileSync("unzip", ["-p", pathToPass, "pass.json"], { encoding: "utf8" }));
   const detail = (pass, key) => pass.storeCard.backFields.find(field => field.key === key);
-  const front = pass => pass.storeCard.secondaryFields.find(field => field.key === "pharmacy-monthly-medications-front");
+  const front = pass => pass.storeCard.primaryFields.find(field => field.key === "pharmacy-monthly-medications-front");
   const installed = readPass();
   assert.equal(front(installed).value, optedMedication);
   assert.equal(detail(installed, "pharmacy-monthly-medications").value, optedMedication);
