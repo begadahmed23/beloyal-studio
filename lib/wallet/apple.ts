@@ -198,7 +198,7 @@ export async function createAppleWalletPass(
     // Keep the member name in its own front-facing field. The strip and header already show stamp progress.
     pass.secondaryFields.push({ key: "member", label: "MEMBER", value: member.name });
     pass.auxiliaryFields.push({ key: "reward", label: "YOUR REWARD", value: rewardName });
-    pass.auxiliaryFields.push({ key: "pharmacy-next-reward", label: ready ? "STATUS" : "VISITS LEFT", value: ready ? "Ready to redeem" : String(Math.max(0, target - stamps)) });
+    pass.backFields.push({ key: "pharmacy-next-reward", label: ready ? "STATUS" : "VISITS LEFT", value: ready ? "Ready to redeem" : String(Math.max(0, target - stamps)) });
   } else {
     pass.secondaryFields.push({ key: "member", label: "MEMBER", value: member.name });
   }
@@ -226,9 +226,10 @@ export async function createAppleWalletPass(
   });
   pass.backFields.push(
     { key: "progress", label: points ? (firey ? "Flames & rewards" : "Points & rewards") : "Live stamps & rewards", value: cardUrl },
-    { key: "instructions", label: "How to use", value: medicationOnFront ? "Show your online loyalty card QR or ask staff to look up your phone number." : points ? (firey ? "Show your membership QR at checkout." : "Show this QR code at checkout to collect points or redeem rewards.") : "Show this QR code at checkout. Open your online card for your current stamps and rewards." },
+    { key: "instructions", label: "How to use", value: medicationOnFront ? "Show this loyalty QR at the pharmacy to record your visit." : points ? (firey ? "Show your membership QR at checkout." : "Show this QR code at checkout to collect points or redeem rewards.") : "Show this QR code at checkout. Open your online card for your current stamps and rewards." },
     { key: "provider", label: "Powered by", value: "BeLoyal" },
   );
-  if (!medicationOnFront) pass.setBarcodes({ format: "PKBarcodeFormatQR", message: `BL:${member.publicToken}`, messageEncoding: "iso-8859-1", altText: member.memberNumber });
+  // The QR contains only the existing opaque loyalty token, never medication data.
+  pass.setBarcodes({ format: "PKBarcodeFormatQR", message: `BL:${member.publicToken}`, messageEncoding: "iso-8859-1", altText: member.memberNumber });
   return pass.getAsBuffer();
 }

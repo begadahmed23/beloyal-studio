@@ -51,10 +51,10 @@ export function pharmacyMedicationLayout(names: string[]) {
   const columns = names.length <= 3 ? 1 : names.length <= 12 ? 2 : 3;
   const rows = Math.max(1, Math.ceil(names.length / columns));
   const cellWidth = Math.floor((945 - (columns - 1) * 20) / columns);
-  const rowHeight = Math.floor(228 / rows);
+  const rowHeight = Math.floor(302 / rows);
   return names.map((name, index) => ({
     name, left: 90 + (index % columns) * (cellWidth + 20),
-    top: 49 + Math.floor(index / columns) * rowHeight,
+    top: 43 + Math.floor(index / columns) * rowHeight,
     width: cellWidth, height: rowHeight - 5,
   }));
 }
@@ -62,28 +62,46 @@ export function pharmacyMedicationLayout(names: string[]) {
 export async function renderPharmacyMedicationStrip(names: string[], background: string, foreground: string, stamps: number, target: number) {
   const escape = (v: string) => v.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
   const fontfile = path.join(process.cwd(), "lib/wallet/fonts/DejaVuSans.ttf");
-  const label = (value: string, width: number, height: number, size: number) =>
-    sharp({ text: { text: `<span foreground="${foreground}" weight="bold">${escape(value)}</span>`,
-      font: `DejaVu Sans ${size}`, fontfile, rgba: true, width, wrap: "word-char" } })
-      .resize(width, height, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
+  const label = async (value: string, width: number, height: number, size: number) => {
+    // Fit at a native font size before resorting to bitmap scaling. Wrapping a
+    // huge font and shrinking the entire image produces unnecessarily tiny text.
+    const render = (fontSize: number) => sharp({ text: {
+      text: `<span foreground="${foreground}" weight="bold">${escape(value)}</span>`,
+      font: `DejaVu Sans Bold ${fontSize}`, fontfile, rgba: true, width, wrap: "word-char", dpi: 72,
+    } }).png().toBuffer({ resolveWithObject: true });
+    let low = 12, high = size;
+    let best: Buffer | undefined;
+    while (low <= high) {
+      const middle = Math.floor((low + high) / 2);
+      const result = await render(middle);
+      if (result.info.width <= width && result.info.height <= height) {
+        best = result.data;
+        low = middle + 1;
+      } else high = middle - 1;
+    }
+    if (best) return best;
+    // Preserve the full name even for unusually long entries or very large lists.
+    const smallest = await render(12);
+    return sharp(smallest.data).resize(width, height, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
+  };
   const composites: { input: Buffer; left: number; top: number }[] = [];
-  const heading = await label("MONTHLY MEDICATIONS / الأدوية الشهرية", 945, 28, 35);
-  composites.push({ input: heading, left: 90, top: 16 });
+  const heading = await label("MONTHLY MEDICATIONS / الأدوية الشهرية", 945, 29, 35);
+  composites.push({ input: heading, left: 90, top: 8 });
   for (const cell of pharmacyMedicationLayout(names)) {
     // Never abbreviate medication names or omit entries. Wrap and fit each
     // complete name within its own allocated cell.
-    const input = await label(cell.name, cell.width, cell.height, 76);
+    const input = await label(cell.name, cell.width, cell.height, 82);
     const { height = 0 } = await sharp(input).metadata();
     composites.push({ input, left: cell.left, top: cell.top + Math.floor((cell.height - height) / 2) });
   }
   const count = Math.min(12, Math.max(1, target));
-  const step = Math.min(132, Math.floor(945 / count));
-  const diameter = Math.min(112, step - 12);
+  const step = Math.min(116, Math.floor(945 / count));
+  const diameter = Math.min(66, step - 10);
   const filledCount = target > 12 ? Math.floor(stamps / target * count) : stamps;
   const capsules = Array.from({ length: count }, (_, index) => {
     const x = 562.5 + (index - (count - 1) / 2) * step;
     const filled = index < filledCount;
-    return `<g transform="translate(${x},352) scale(${diameter / 112})">
+    return `<g transform="translate(${x},389) scale(${diameter / 112})">
       <circle r="54" fill="${filled ? "#3B1022" : "#F2E5D4"}" opacity=".28" transform="translate(0,4)"/>
       <circle r="54" fill="${filled ? "url(#stamp)" : cream}" stroke="${filled ? gold : "#C9AB91"}" stroke-width="4"/>
       <circle r="47" fill="none" stroke="${filled ? "#E7C995" : "#DECCB7"}" stroke-width="1.5"/>
@@ -101,7 +119,7 @@ export async function renderPharmacyMedicationStrip(names: string[], background:
       <linearGradient id="pill" x2="100%" y2="100%"><stop stop-color="#FFF1C8"/><stop offset="1" stop-color="#AD864A"/></linearGradient>
     </defs>
     <rect width="1125" height="432" fill="${background}"/>
-    <rect x="76" y="282" width="973" height="136" rx="27" fill="#EBDDCC" stroke="#D8C1A5" stroke-width="2"/>
+    <rect x="76" y="351" width="973" height="76" rx="23" fill="#EBDDCC" stroke="#D8C1A5" stroke-width="2"/>
     ${capsules}
   </svg>`);
   return sharp(panel).composite(composites).png().toBuffer();
