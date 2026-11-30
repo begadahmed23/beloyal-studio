@@ -39,6 +39,7 @@ export async function PATCH(
     }
 
     const cafeId = authData.cafe.id;
+    const pharmacy = authData.cafe.businessType === "PHARMACY";
     const { id } = await context.params;
     const body = await request.json();
 
@@ -65,7 +66,7 @@ export async function PATCH(
         ? body.birthday
         : "";
 
-    if (!id || !name || !birthday) {
+    if (!id || !name || (!pharmacy && !birthday)) {
       return NextResponse.json(
         { message: "Name and birthday are required." },
         { status: 400 }
@@ -110,7 +111,7 @@ export async function PATCH(
 
     const birthdayDate = new Date(birthday);
 
-    if (Number.isNaN(birthdayDate.getTime())) {
+    if (!pharmacy && Number.isNaN(birthdayDate.getTime())) {
       return NextResponse.json(
         { message: "Birthday is invalid." },
         { status: 400 }
@@ -171,7 +172,7 @@ export async function PATCH(
           name,
           phone: phone || null,
           instagram: instagram || null,
-          birthday: birthdayDate,
+          ...(!pharmacy && { birthday: birthdayDate }),
         },
         select: {
           id: true,
