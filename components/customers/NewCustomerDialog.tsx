@@ -27,7 +27,6 @@ import { Input } from "@/components/ui/input";
 export default function NewCustomerDialog() {
   const { t } = useBeLoyalLanguage();
   const { theme, cafe, pharmacyEnabled, userRole } = useCafeTheme();
-  const pharmacy = cafe.businessType === "PHARMACY";
   const isBarbershop = cafe.businessType === "BARBERSHOP";
   const personLabel = isBarbershop ? "client" : "member";
 
@@ -65,8 +64,8 @@ export default function NewCustomerDialog() {
 
     setError("");
 
-    if (!cleanName || (!pharmacy && !birthday)) {
-      setError(pharmacy ? t("Please enter the name.") : t("Please enter the name and birthday."));
+    if (!cleanName || !birthday) {
+      setError(t("Please enter the name and birthday."));
       return;
     }
 
@@ -109,9 +108,9 @@ export default function NewCustomerDialog() {
           ...(cleanInstagram
             ? { instagram: cleanInstagram }
             : {}),
-          ...(!pharmacy && { birthday }),
+          birthday,
           ...(pharmacyEnabled && userRole === "CAFE_ADMIN" && consent.processing && {
-            pharmacyConsent: { version: PHARMACY_CONSENT_VERSION, processing: true, wallet: consent.wallet, ageConfirmed: consent.ageConfirmed },
+            pharmacyConsent: { version: PHARMACY_CONSENT_VERSION, processing: true, wallet: consent.wallet },
           }),
         }),
       });
@@ -431,7 +430,7 @@ export default function NewCustomerDialog() {
               </p>
             </div>
 
-            {!pharmacy && <div>
+            <div>
               <label htmlFor="new-member-birthday"
                 className="mb-2 block text-sm font-medium"
                 style={{
@@ -454,7 +453,7 @@ export default function NewCustomerDialog() {
                 className="h-12 border text-base outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
                 style={inputStyle}
               />
-            </div>}
+            </div>
 
             {pharmacyEnabled && userRole === "CAFE_ADMIN" && <>
               <StaffConsentFields value={consent} onChange={setConsent} disabled={loading} />

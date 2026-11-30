@@ -169,7 +169,7 @@ export async function GET(
       memberNumber: customer.memberNumber,
       publicToken: customer.publicToken,
       name: customer.name,
-      birthday: cafe.businessType === "PHARMACY" ? "" : customer.birthday,
+      birthday: customer.birthday,
       stamps: customer.stamps,
       feedbackRewardedAt: customer.feedbackRewardedAt,
       rewardEarnedAt: customer.rewardEarnedAt,

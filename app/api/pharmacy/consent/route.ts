@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
         (customer.pharmacyWalletConsentAt || !input.data.consent.wallet)) {
         throw new PharmacyError("This consent is already recorded.", 409);
       }
-      const data = staffConsentFields(customer.birthday, input.data.consent.wallet, input.data.consent.ageConfirmed);
+      const data = staffConsentFields(customer.birthday, input.data.consent.wallet);
       if (customer.pharmacyWalletConsentAt && hasPharmacyConsent(customer)) {
         data.pharmacyWalletConsentAt = customer.pharmacyWalletConsentAt;
       }

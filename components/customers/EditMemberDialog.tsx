@@ -48,8 +48,7 @@ export default function EditMemberDialog({
   onOpenChange,
   onUpdated,
 }: Props) {
-  const { theme, cafe } = useCafeTheme();
-  const pharmacy = cafe.businessType === "PHARMACY";
+  const { theme } = useCafeTheme();
   const { t, arabic } = useBeLoyalLanguage();
   const submitting = useRef(false);
   const [name, setName] = useState(customer.name);
@@ -69,8 +68,8 @@ export default function EditMemberDialog({
     const cleanPhone = phone.trim();
     const cleanInstagram = instagram.trim().replace(/^@+/, "").toLowerCase();
 
-    if (!cleanName || (!pharmacy && !birthday)) {
-      setError(pharmacy ? "Please enter the name." : "Please enter the name and birthday.");
+    if (!cleanName || !birthday) {
+      setError("Please enter the name and birthday.");
       return;
     }
 
@@ -103,7 +102,7 @@ export default function EditMemberDialog({
           name: cleanName,
           phone: cleanPhone,
           instagram: cleanInstagram,
-          ...(!pharmacy && { birthday }),
+          birthday,
         }),
       });
 
@@ -166,7 +165,7 @@ export default function EditMemberDialog({
             <span className="font-medium">{t("Full name")}</span>
             <Input value={name} onChange={(event) => setName(event.target.value)} autoComplete="name"
               dir="auto" maxLength={80} disabled={loading} className={fieldClass} style={fieldStyle} />
-          </label>}
+          </label>
           <label className="block space-y-2">
             <span className="font-medium">{t("Phone number")} <span style={{ color: theme.textMuted }}>{t("(optional)")}</span></span>
             <Input value={phone} onChange={(event) => setPhone(phoneDigits(event.target.value).slice(0, 11))}
@@ -182,7 +181,7 @@ export default function EditMemberDialog({
           <p className="text-xs" style={{ color: theme.textMuted }}>
             {arabic ? "استخدم رقم الموبايل أو Instagram. رقم الموبايل لازم يكون ١١ رقم." : "Use a phone number or Instagram. The phone number must have 11 digits."}
           </p>
-          {!pharmacy && <label className="block space-y-2">
+          <label className="block space-y-2">
             <span className="font-medium">{t("Birthday")}</span>
             <Input type="date" value={birthday} onChange={(event) => setBirthday(event.target.value)} autoComplete="bday"
               disabled={loading} className={fieldClass} style={fieldStyle} />

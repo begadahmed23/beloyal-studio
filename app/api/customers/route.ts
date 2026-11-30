@@ -1,5 +1,4 @@
 import { createWalletEnrollment, pharmacyWalletEnrollmentEnabled, walletPairingCodePattern } from "@/lib/pharmacy/wallet-enrollment";
-import { noPharmacyBirthday } from "@/lib/pharmacy/consent";
 import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
 import { auditStaffConsent, staffConsentFields, staffConsentInput } from "@/lib/pharmacy/record-consent";
 import { PharmacyError } from "@/lib/pharmacy/medications";
@@ -27,7 +26,7 @@ const createCustomerSchema = z
       ),
     phone: z.string().optional(),
     instagram: z.string().optional(),
-    birthday: z.string().optional(),
+    birthday: z.string(),
     pharmacyConsent: staffConsentInput.optional(),
     walletPairingCode: z.string().regex(walletPairingCodePattern).optional(),
   })
@@ -571,8 +570,7 @@ export async function POST(
       validationResult.data.instagram,
     );
 
-    const pharmacy = access.authData.cafe?.businessType === "PHARMACY";
-    const submittedBirthday =
+    const birthday =
       parseBirthday(
         validationResult.data
           .birthday,
@@ -611,7 +609,6 @@ export async function POST(
       );
     }
 
-    const birthday = pharmacy ? noPharmacyBirthday() : submittedBirthday;
     if (!birthday) {
       return jsonResponse(
         {
@@ -626,7 +623,7 @@ export async function POST(
       access.authData.cafeId;
 
     const { cafe, user } = access.authData;
-    const enrollWallet = user.role === "CAFE_ADMIN" && validationResult.data.pharmacyConsent?.wallet === true && pharmacyWalletEnrollmentEnabled(cafe) &&
+    const enrollWallet = user.role === "CAFE_ADMIN" && pharmacyWalletEnrollmentEnabled(cafe) &&
       request.headers.get("origin") === request.nextUrl.origin;
     const pairingCode = validationResult.data.walletPairingCode;
     if (pairingCode && !enrollWallet) return jsonResponse({ message: "Wallet pairing is unavailable." }, 403);
@@ -639,7 +636,7 @@ export async function POST(
         !pharmacyProcessingEnabled(cafe.slug) || request.headers.get("origin") !== request.nextUrl.origin) {
         return jsonResponse({ message: "Only pharmacy administrators can record written consent." }, 403);
       }
-      try { recordedConsent = staffConsentFields(submittedBirthday ?? birthday, consent.wallet, consent.ageConfirmed); }
+      try { recordedConsent = staffConsentFields(birthday, consent.wallet); }
       catch (error) {
         if (error instanceof PharmacyError) return jsonResponse({ message: error.message }, error.status);
         throw error;

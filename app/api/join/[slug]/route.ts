@@ -1,6 +1,6 @@
 import { createWalletEnrollment, pharmacyWalletEnrollmentEnabled, walletEnrollmentCookie, walletSignupEnrollmentSeconds } from "@/lib/pharmacy/wallet-enrollment";
 import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
-import { isEligibleForDirectPharmacyConsent, PHARMACY_CONSENT_VERSION, noPharmacyBirthday } from "@/lib/pharmacy/consent";
+import { isEligibleForDirectPharmacyConsent, PHARMACY_CONSENT_VERSION } from "@/lib/pharmacy/consent";
 import { randomBytes } from "crypto";
 
 import { Prisma } from "@prisma/client";
@@ -37,7 +37,6 @@ const joinRequestSchema = z
     privacyAccepted: z.boolean().optional(),
     marketingConsent: z.boolean().optional(),
     pharmacyWalletConsent: z.literal(true).optional(),
-    pharmacyAgeConfirmed: z.literal(true).optional(),
     pharmacyConsent: z.literal(PHARMACY_CONSENT_VERSION).optional(),
 
     name: z
@@ -459,8 +458,7 @@ export async function POST(
     const birthdayValue =
       validationResult.data.birthday ?? "";
 
-    const submittedBirthday = parseBirthday(birthdayValue);
-    const birthday = pharmacy ? noPharmacyBirthday() : submittedBirthday;
+    const birthday = parseBirthday(birthdayValue);
 
     if (!birthday) {
       return jsonResponse(
@@ -471,7 +469,7 @@ export async function POST(
       );
     }
 
-    if (medicationConsentRequired && !(validationResult.data.pharmacyAgeConfirmed || (submittedBirthday && isEligibleForDirectPharmacyConsent(submittedBirthday)))) {
+    if (medicationConsentRequired && !isEligibleForDirectPharmacyConsent(birthday)) {
       return jsonResponse({ error: "Contact the pharmacy about consent for children under 15." }, 400);
     }
 

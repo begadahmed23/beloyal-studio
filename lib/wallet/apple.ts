@@ -199,7 +199,7 @@ export async function createAppleWalletPass(
       key: "pharmacy-monthly-medications-front", label: "MONTHLY MEDICATIONS / الأدوية الشهرية",
       value: monthlyMedications!.join(" · "),
     });
-    if (target <= 10) pass.auxiliaryFields.push({ key: "pharmacy-stamp-progress", label: "LOYALTY STAMPS", value: "●".repeat(stamps) + "○".repeat(target - stamps) });
+    if (target <= 10 && (!medicationGrid || monthlyMedications!.length <= 6)) pass.auxiliaryFields.push({ key: "pharmacy-stamp-progress", label: "LOYALTY STAMPS", value: "●".repeat(stamps) + "○".repeat(target - stamps) });
     pass.backFields.push({ key: "member", label: "MEMBER", value: member.name },
       { key: "reward", label: "YOUR REWARD", value: rewardName });
   } else {
