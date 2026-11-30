@@ -10,7 +10,7 @@ import { renderPharmacyWalletIcon } from "@/lib/wallet/pharmacy-artwork";
 import { pharmacyWalletServiceUrl, businessWalletPassType, walletAuthToken, walletCredential, walletKeyPassphrase, walletUpdatesEnabled } from "@/lib/wallet/config";
 import { pharmacyNamedAppleEnabled } from "./config";
 import { getWalletNotificationSettings } from "@/lib/wallet/notification-settings";
-import { DEFAULT_WALLET_NOTIFICATIONS, DEFAULT_PHARMACY_MESSAGES } from "@/lib/wallet/notification-text";
+import { DEFAULT_WALLET_NOTIFICATIONS, DEFAULT_PHARMACY_MESSAGES, pharmacyCustomerMessage } from "@/lib/wallet/notification-text";
 import { getWalletMessage } from "@/lib/wallet/messages";
 import { hasPharmacyWalletConsent } from "./consent";
 import { consentFields, decryptMedication, pharmacyAudit, PharmacyError } from "./medications";
@@ -122,7 +122,7 @@ export async function createPrivatePharmacyApplePass(
     const notifyIds = new Set(noticeIds);
     const names = includeMedicationNotice ? missingItems.filter(item => notifyIds.has(item.id)).map(item => item.name) : [];
     if (names.length) await pharmacyAudit(db, cafeId, "customer-wallet", "MEDICATION_NOTICE_SERVED", customerId);
-    const notice = names.length ? `${settings.pharmacyMissingMessage?.trim() || DEFAULT_PHARMACY_MESSAGES.pharmacyMissingMessage} ${names.join(" · ")}` : undefined;
+    const notice = names.length ? pharmacyCustomerMessage(settings, names) : undefined;
     return createAppleWalletPass(member, campaign, settings, passType, { serial: entry.serial, notice, monthlyMedications, missingMedications: missingItems.map(item => item.name) });
   }
 
