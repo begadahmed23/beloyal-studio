@@ -1,4 +1,4 @@
-import { renderPharmacyWalletIcon, renderPharmacyWalletStrip } from "./pharmacy-artwork";
+import { renderPharmacyWalletIcon, renderPharmacyWalletStrip, renderPharmacyMedicationStrip } from "./pharmacy-artwork";
 import { getRewardName } from "../business/terminology";
 import type { BusinessType, LoyaltyMode } from "@prisma/client";
 import { walletCampaignFieldValue, walletLocations } from "./notification-text";
@@ -131,8 +131,11 @@ export async function createAppleWalletPass(
     const check = filled ? `<path d="M${x-6} 62 l4 4 l8 -9" fill="none" stroke="${background}" stroke-width="2"/>` : "";
     return marker + check;
   }).join("");
+  const monthlyMedications = privatePharmacy?.monthlyMedications;
+  const medicationOnFront = Boolean(pharmacy && monthlyMedications?.length && !replacedAt);
+  const medicationGrid = medicationOnFront && (monthlyMedications!.length > 3 || Array.from(monthlyMedications!.join(" · ")).length > 48);
   // Wallet crops the sides of store-card strips; keep stamps within the safe centre.
-  const strip = pharmacy ? await renderPharmacyWalletStrip(ready ? target : stamps, target, "apple") : points || firey ? await renderPointsStrip(background, firey) : gourmeal ? await renderGourmealStrip(ready ? target : stamps, target) : demoBrand ? await renderDemoCafeStrip(demoBrand, ready ? target : stamps, target) : vapeShop ? await renderMbVapeAppleStrip(ready ? target : stamps, target) : await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369" viewBox="0 0 375 123"><rect width="375" height="123" fill="${background}"/>${artwork}${circles}</svg>`))
+  const strip = medicationGrid ? await renderPharmacyMedicationStrip(monthlyMedications!, background, foreground) : pharmacy ? await renderPharmacyWalletStrip(ready ? target : stamps, target, "apple") : points || firey ? await renderPointsStrip(background, firey) : gourmeal ? await renderGourmealStrip(ready ? target : stamps, target) : demoBrand ? await renderDemoCafeStrip(demoBrand, ready ? target : stamps, target) : vapeShop ? await renderMbVapeAppleStrip(ready ? target : stamps, target) : await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369" viewBox="0 0 375 123"><rect width="375" height="123" fill="${background}"/>${artwork}${circles}</svg>`))
     .composite([
       { input: await textImage(ready ? "YOUR REWARD IS READY" : "A LITTLE CLOSER TO YOUR REWARD", 840, 35), left: 142, top: 30 },
       { input: await textImage(ready ? rewardName : `${stamps} of ${target} ${barber ? "visits" : "stamps"}`, 800, 44), left: 162, top: 292 },
@@ -148,7 +151,6 @@ export async function createAppleWalletPass(
   const logo = firey ? await renderFireyWalletMark("wordmark", logoWidth * 3, logoHeight * 3) : gourmeal ? await renderGourmealWordmark(logoWidth * 3, logoHeight * 3, "left") : demoBrand ? await renderDemoCafeIcon(demoBrand, logoWidth * 3) : mbVape ? await renderMbVapeLogo(logoWidth * 3, logoHeight * 3, background) : customLogo ?? await sharp(icon)
     .resize(logoWidth * 3, logoHeight * 3).png().toBuffer();
   const stripHeight = !points && vapeShop ? 144 : 123;
-  const medicationOnFront = Boolean(pharmacy && privatePharmacy?.monthlyMedications?.length && !replacedAt);
   const locations = walletLocations(notificationSettings);
   const nearby = locations.length ? notificationSettings : null;
   const pass = new PKPass(
@@ -158,7 +160,7 @@ export async function createAppleWalletPass(
       "logo.png": await sharp(logo).resize(logoWidth, logoHeight).png().toBuffer(),
       "logo@2x.png": await sharp(logo).resize(logoWidth * 2, logoHeight * 2).png().toBuffer(),
       "logo@3x.png": logo,
-      ...(!medicationOnFront ? { "strip.png": await sharp(strip).resize(375, stripHeight).png().toBuffer(),
+      ...(!medicationOnFront || medicationGrid ? { "strip.png": await sharp(strip).resize(375, stripHeight).png().toBuffer(),
       "strip@2x.png": await sharp(strip).resize(750, stripHeight * 2).png().toBuffer(),
       "strip@3x.png": strip } : {}) },
     { signerCert: await credential("CERT", passType), signerKey: await credential("KEY", passType),
@@ -191,13 +193,13 @@ export async function createAppleWalletPass(
   const balanceChangeMessage = points ? (firey ? "Your flame balance is now %@." : "Your points balance is now %@.") : notificationSettings
     ? walletProgressChangeMessage(ready, rewardName, notificationSettings, !ready && stamps === 0)
     : "Your loyalty progress is now %@.";
-  pass.headerFields.push({ key: "balance", label: points ? (firey ? "FLAMES" : "POINTS") : ready ? "REWARD READY" : barber ? "VISITS" : "STAMPS", value: points ? pointsValue : `${(gourmeal || demoBrand) && ready ? target : stamps}/${target}`, ...(walid || privatePharmacy ? {} : { changeMessage: balanceChangeMessage }) });
-  const monthlyMedications = privatePharmacy?.monthlyMedications;
+  pass.headerFields.push({ key: "balance", label: points ? (firey ? "FLAMES" : "POINTS") : ready ? "REWARD READY" : barber ? "VISITS" : "STAMPS", value: points ? pointsValue : `${(gourmeal || demoBrand) && ready ? target : stamps}/${target}`, ...(walid || (privatePharmacy && !notificationSettings) ? {} : { changeMessage: balanceChangeMessage }) });
   if (medicationOnFront) {
-    pass.primaryFields.push({
+    if (!medicationGrid) pass.primaryFields.push({
       key: "pharmacy-monthly-medications-front", label: "MONTHLY MEDICATIONS / الأدوية الشهرية",
       value: monthlyMedications!.join(" · "),
     });
+    if (target <= 10 && (!medicationGrid || monthlyMedications!.length <= 6)) pass.auxiliaryFields.push({ key: "pharmacy-stamp-progress", label: "LOYALTY STAMPS", value: "●".repeat(stamps) + "○".repeat(target - stamps) });
     pass.backFields.push({ key: "member", label: "MEMBER", value: member.name },
       { key: "reward", label: "YOUR REWARD", value: rewardName });
   } else {
@@ -212,7 +214,7 @@ export async function createAppleWalletPass(
       value: "Use the verified pharmacy card already added to Apple Wallet." });
     return pass.getAsBuffer();
   }
-  if (!privatePharmacy) pass.backFields.push({ key: "member-message", label: "CARD UPDATE",
+  pass.backFields.push({ key: "member-message", label: "CARD UPDATE",
     value: walletCampaignFieldValue(message), changeMessage: "%@" });
   if (privatePharmacy?.monthlyMedications) pass.backFields.push({
     key: "pharmacy-monthly-medications", label: "الأدوية الشهرية / MONTHLY MEDICATIONS",

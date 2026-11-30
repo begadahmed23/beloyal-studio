@@ -11,6 +11,7 @@ import {
   FIREY_NASH_COLORS,
   getBusinessThemeColors,
   APPLE_GREEN_DASHBOARD_THEME,
+  PHARMACY_PURPLE_DASHBOARD_THEME,
   dashboardThemeOptions,
   DEFAULT_DASHBOARD_THEME,
   getDashboardThemeColors,
@@ -776,7 +777,7 @@ export async function POST(
     const [primaryColor, secondaryColor, backgroundColor] = useFireyPalette
       ? FIREY_NASH_COLORS : getBusinessThemeColors(cardTheme, businessType);
 
-    const baseDashboardTheme = theme === APPLE_GREEN_DASHBOARD_THEME ? DEFAULT_DASHBOARD_THEME : theme;
+    const baseDashboardTheme = theme === APPLE_GREEN_DASHBOARD_THEME || theme === PHARMACY_PURPLE_DASHBOARD_THEME ? DEFAULT_DASHBOARD_THEME : theme;
     const [dashboardPrimaryColor, dashboardSecondaryColor, dashboardBackgroundColor] = useFireyPalette
       ? FIREY_NASH_COLORS : pharmacy ? PHARMACY_COLORS : getDashboardThemeColors(baseDashboardTheme);
 
@@ -814,7 +815,7 @@ export async function POST(
           dashboardPrimaryColor,
           dashboardSecondaryColor,
           dashboardBackgroundColor,
-          ...(!pharmacy && savedTheme === APPLE_GREEN_DASHBOARD_THEME && dashboardPaletteUpdate({ theme: savedTheme })),
+          ...((pharmacy && savedTheme === PHARMACY_PURPLE_DASHBOARD_THEME || !pharmacy && savedTheme === APPLE_GREEN_DASHBOARD_THEME) && dashboardPaletteUpdate({ theme: savedTheme })),
 
           rewardTarget,
 

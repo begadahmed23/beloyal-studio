@@ -34,13 +34,13 @@ export function daysUntilBirthday(birthday: Date, now: Date, timezone: string) {
   if (next < todayNumber) next = occurrence(today.year + 1);
   return Math.round((next - todayNumber) / DAY);
 }
-export function memberSegments(birthday: Date, createdAt: Date, lastVisitAt: Date | null, now: Date, timezone: string, rewardReady = false) {
-  const birthdayInDays = daysUntilBirthday(birthday, now, timezone);
+export function memberSegments(birthday: Date, createdAt: Date, lastVisitAt: Date | null, now: Date, timezone: string, rewardReady = false, pharmacy = false) {
+  const birthdayInDays = pharmacy ? -1 : daysUntilBirthday(birthday, now, timezone);
   const inactiveDays = Math.max(0, Math.floor((now.getTime() - (lastVisitAt ?? createdAt).getTime()) / DAY));
   const segments: CampaignSegment[] = ["all"];
   if (rewardReady) segments.push("reward_ready");
   if (birthdayInDays === 0) segments.push("birthday_today");
-  if (birthdayInDays < 7) segments.push("birthday_week");
+  if (birthdayInDays >= 0 && birthdayInDays < 7) segments.push("birthday_week");
   if (inactiveDays >= 14) segments.push("inactive_14");
   if (inactiveDays >= 30) segments.push("inactive_30");
   return { birthdayInDays, inactiveDays, segments };

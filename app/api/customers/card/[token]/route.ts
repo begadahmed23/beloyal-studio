@@ -121,6 +121,7 @@ export async function GET(
 
     const cafe = {
       ...customer.cafe,
+      birthdayRewardsEnabled: customer.cafe.businessType !== "PHARMACY" && customer.cafe.birthdayRewardsEnabled,
       rewardName: getRewardName(customer.cafe),
       feedbackRewardEnabled: customer.cafe.loyaltyMode === "STAMPS" && customer.cafe.feedbackRewardEnabled,
       minimumPurchaseAmount: customer.cafe.minimumPurchaseAmount?.toString() ?? null,

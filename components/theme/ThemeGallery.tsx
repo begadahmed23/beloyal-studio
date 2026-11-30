@@ -11,7 +11,7 @@ export default function ThemeGallery({ value, onChange, disabled, businessType }
 }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {dashboardThemeOptions.filter(option => businessType === "RESTAURANT" || !isRestaurantPalette(option.value)).map((option) => {
+      {dashboardThemeOptions.filter(option => (businessType === "RESTAURANT" || !isRestaurantPalette(option.value)) && (option.value !== "PHARMACY_PURPLE" || businessType === "PHARMACY") && (businessType !== "PHARMACY" || !["ORGANIC", "APPLE_GREEN"].includes(option.value))).map((option) => {
         const palette = getDashboardTheme(option.value);
         const selected = value === option.value;
         return (

@@ -14,7 +14,7 @@ import { birthdayWishMessage } from "@/lib/wallet/notification-text";
 import { dashboardThemeVariables, type CafeThemeConfig } from "@/lib/cafe-theme";
 
 type Business = { id: string; name: string; theme?: CafeThemeConfig };
-type Audience = { cafe: Business & { timezone: string; rewardName: string }; members: CampaignMember[]; history: WalletCampaign[]; totalMembers?: number; walletMembers?: number; googleUnavailable?: boolean; messagingUnavailable?: boolean; counts?: Record<CampaignSegment, number> };
+type Audience = { cafe: Business & { timezone: string; rewardName: string; businessType?: string }; members: CampaignMember[]; history: WalletCampaign[]; totalMembers?: number; walletMembers?: number; googleUnavailable?: boolean; messagingUnavailable?: boolean; counts?: Record<CampaignSegment, number> };
 const field = "w-full rounded-2xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] px-4 py-3 text-base outline-none transition focus:border-[var(--wallet-accent,#18181b)] focus:ring-2 focus:ring-black/10 disabled:opacity-50 sm:text-sm";
 const secondary = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] px-4 py-2 text-sm font-medium transition active:opacity-80 disabled:opacity-40 pointer-fine:hover:opacity-90";
 const primary = "inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[var(--wallet-accent,#18181b)] px-5 py-3 text-sm font-medium text-[var(--wallet-accent-text,#ffffff)] active:opacity-80 disabled:opacity-60 pointer-fine:hover:opacity-90";
@@ -28,7 +28,7 @@ function dispatchStatus(campaign: WalletCampaign, count: ReturnType<typeof total
   if (!count.accepted) return count.failed ? "Dispatch failed" : "No notifications dispatched";
   return count.failed || count.skipped || count.partial ? "Partially accepted" : "Accepted by Wallet";
 }
-export default function WalletCampaigns({ businesses, initialCafeId, studio = false, branded = false, businessCanSend = false, pointsMode = false }: { businesses: Business[]; initialCafeId: string; studio?: boolean; branded?: boolean; businessCanSend?: boolean; pointsMode?: boolean }) {
+export default function WalletCampaigns({ businesses, initialCafeId, studio = false, branded = false, businessCanSend = false, pointsMode = false, pharmacyMode = false }: { businesses: Business[]; initialCafeId: string; studio?: boolean; branded?: boolean; businessCanSend?: boolean; pointsMode?: boolean; pharmacyMode?: boolean }) {
   const { t, arabic } = useBeLoyalLanguage();
   const canSend = studio || businessCanSend;
   const [cafeId, setCafeId] = useState(initialCafeId);
@@ -128,17 +128,19 @@ export default function WalletCampaigns({ businesses, initialCafeId, studio = fa
   const business = data?.cafe.name ?? selectedBusiness?.name ?? "Your business";
   const reviewTheme = selectedBusiness?.theme;
   const resultCount = result && totals(result);
+  const pharmacy = pharmacyMode || data?.cafe.businessType === "PHARMACY";
   return <div  className={branded ? "min-w-0 rounded-3xl p-1 sm:p-3" : "rounded-[28px] bg-[#f6f6f7] p-4 text-[var(--wallet-text,#18181b)] sm:p-7 lg:p-9"}>
     {studio && <a href="/studio" className="mb-6 inline-flex min-h-11 items-center gap-2 text-sm text-[var(--wallet-secondary,#52525b)] hover:opacity-90"><ArrowLeft size={16} /> BeLoyal Studio</a>}
     <header className="flex flex-col justify-between gap-5 rounded-3xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] p-4 shadow-sm sm:flex-row sm:items-end sm:p-6">
       <div>
-        <Heading className="text-2xl font-semibold tracking-tight sm:text-3xl">{t("Wallet campaigns")}</Heading>
+        <Heading className="text-2xl font-semibold tracking-tight sm:text-3xl">{pharmacy ? "Pharmacy messages" : t("Wallet campaigns")}</Heading>
         <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--wallet-secondary,#52525b)]">{canSend ? t("Choose who gets the message, write it, then review before sending.") : t("View message history and manage automatic Wallet updates.")}</p>
       </div>
       {studio && <div className="w-full sm:w-64"><label htmlFor="campaign-business" className="mb-2 block text-xs font-medium text-[var(--wallet-secondary,#52525b)]">Business</label>
         <select id="campaign-business" className={field} value={cafeId} disabled={!!busy} onChange={event => changeBusiness(event.target.value)}>{businesses.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>}
     </header>
     {data?.messagingUnavailable && <p role="status" className="mt-5 text-sm">{t("Wallet messaging is not configured in this environment.")}</p>}
+    {pharmacy && <WalletNotificationSettings key={cafeId} cafeId={cafeId} manageLocation={studio} editNearbyMessages={!studio} pointsMode={pointsMode} pharmacyMode />}
     {canSend && !data?.messagingUnavailable && <>
     {!businesses.length && <p className="mt-8 text-sm">Create an active business to start a Wallet campaign.</p>}
     <div className="mt-7 grid grid-cols-1 gap-2 min-[380px]:grid-cols-3 sm:gap-4">{[
@@ -157,7 +159,7 @@ export default function WalletCampaigns({ businesses, initialCafeId, studio = fa
           role="group"
           aria-label={t("Campaign audience filters")}
         >
-          {campaignSegments.map(({ id, label }) => {
+          {campaignSegments.filter(({ id }) => !pharmacy || !id.startsWith("birthday_")).map(({ id, label }) => {
             const active = segment === id;
             return (
               <button
@@ -212,7 +214,7 @@ export default function WalletCampaigns({ businesses, initialCafeId, studio = fa
       <div className="min-w-0 rounded-3xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] p-4 sm:p-6"><h2 className="font-semibold">{t("Write your message")}</h2>
         <label htmlFor="wallet-message" className="mb-2 mt-5 block text-xs font-medium">{t("Message")}</label><textarea id="wallet-message" dir="auto" className={`${field} min-h-32 resize-y leading-6`} maxLength={180} disabled={!!busy} value={message} placeholder={t("Example: We miss you! Stop by this week for a treat.")} onChange={event => { setMessage(event.target.value); resetReview(); }}/>
         <div className="mt-2 flex justify-between gap-4 text-xs text-[var(--wallet-muted,#71717a)]"><span>{t("Members can see this on their Wallet card. Their phone may show an alert.")}</span><span className="shrink-0">{message.length}/180</span></div>
-        <div className="mt-4 flex flex-wrap gap-2">{segment === "reward_ready" && data && <button className={secondary} disabled={!!busy} onClick={() => { setMessage((arabic ? `مكافأتك جاهزة: ${data.cafe.rewardName}! عدّي على ${business} عشان تستلمها.` : `Your reward is ready: ${data.cafe.rewardName}! Visit ${business} to redeem it.`).slice(0, 180)); resetReview(); }}><Gift size={15}/>{" " + t("Reward reminder")}</button>}<button className={secondary} disabled={!!busy} onClick={() => { setMessage(birthdayWishMessage(business, arabic)); resetReview(); }}><Cake size={15}/>{" " + t("Birthday wish")}</button><button className={secondary} disabled={!!busy} onClick={() => { setMessage((arabic ? `وحشتنا! كارت الولاء بتاع ${business} جاهز لزيارتك الجاية.` : `We miss you! Your ${business} loyalty card is ready for your next visit.`).slice(0, 180)); resetReview(); }}><Clock3 size={15}/>{" " + t("Welcome back")}</button></div>
+        <div className="mt-4 flex flex-wrap gap-2">{segment === "reward_ready" && data && <button className={secondary} disabled={!!busy} onClick={() => { setMessage((arabic ? `مكافأتك جاهزة: ${data.cafe.rewardName}! عدّي على ${business} عشان تستلمها.` : `Your reward is ready: ${data.cafe.rewardName}! Visit ${business} to redeem it.`).slice(0, 180)); resetReview(); }}><Gift size={15}/>{" " + t("Reward reminder")}</button>}{!pharmacy && <button className={secondary} disabled={!!busy} onClick={() => { setMessage(birthdayWishMessage(business, arabic)); resetReview(); }}><Cake size={15}/>{" " + t("Birthday wish")}</button>}<button className={secondary} disabled={!!busy} onClick={() => { setMessage((arabic ? `وحشتنا! كارت الولاء بتاع ${business} جاهز لزيارتك الجاية.` : `We miss you! Your ${business} loyalty card is ready for your next visit.`).slice(0, 180)); resetReview(); }}><Clock3 size={15}/>{" " + t("Welcome back")}</button></div>
         <p className="mt-3 text-xs leading-5 text-[var(--wallet-muted,#71717a)]">{t("Select at least one member and write a message to review it.")}</p>
         <ActionButton
           className={`${primary} mt-5 w-full sm:w-auto`}
@@ -278,7 +280,7 @@ export default function WalletCampaigns({ businesses, initialCafeId, studio = fa
       </DialogContent>
     </Dialog>
     </>}
-    <WalletNotificationSettings key={cafeId} cafeId={cafeId} manageLocation={studio} editNearbyMessages={!studio} pointsMode={pointsMode} />
+    {!pharmacy && <WalletNotificationSettings key={cafeId} cafeId={cafeId} manageLocation={studio} editNearbyMessages={!studio} pointsMode={pointsMode} />}
     <section className="mt-7">
       <h2 className="flex items-center gap-2 text-lg font-semibold"><Bell size={18} aria-hidden="true" /> {t("Message history")}</h2>
       <p className="mt-2 text-xs text-[var(--wallet-muted,#71717a)]">{t("See your last 10 sends from the past 30 days.")}</p>

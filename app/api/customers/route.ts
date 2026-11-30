@@ -1,4 +1,4 @@
-import { createWalletEnrollment, pharmacyWalletEnrollmentEnabled, walletPairingCodePattern, walletEnrollmentCookie, walletSignupEnrollmentSeconds } from "@/lib/pharmacy/wallet-enrollment";
+import { createWalletEnrollment, pharmacyWalletEnrollmentEnabled, walletPairingCodePattern } from "@/lib/pharmacy/wallet-enrollment";
 import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
 import { auditStaffConsent, staffConsentFields, staffConsentInput } from "@/lib/pharmacy/record-consent";
 import { PharmacyError } from "@/lib/pharmacy/medications";
@@ -627,7 +627,7 @@ export async function POST(
       request.headers.get("origin") === request.nextUrl.origin;
     const pairingCode = validationResult.data.walletPairingCode;
     if (pairingCode && !enrollWallet) return jsonResponse({ message: "Wallet pairing is unavailable." }, 403);
-    const enrollment = enrollWallet ? createWalletEnrollment(pairingCode) : null;
+    const enrollment = enrollWallet ? createWalletEnrollment(pairingCode, !pairingCode) : null;
     const consent = validationResult.data.pharmacyConsent;
     let recordedConsent: ReturnType<typeof staffConsentFields> | undefined;
     if (consent) {
@@ -735,15 +735,12 @@ export async function POST(
         const response = jsonResponse(
           {
             ...customer,
-            ...(enrollment && { appleWalletPaired: Boolean(pairingCode), appleWalletAvailable: !pairingCode }),
+            ...(enrollment && { appleWalletPaired: Boolean(pairingCode), appleWalletAvailable: !pairingCode, ...(!pairingCode && { walletHandoff: enrollment.secret }) }),
             lastStampedAt: null,
             stampDates: [],
           },
           201,
         );
-        if (enrollment && !pairingCode && customer.publicToken) response.cookies.set(walletEnrollmentCookie(customer.publicToken), enrollment.secret, {
-          httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: walletSignupEnrollmentSeconds,
-        });
         return response;
       } catch (error) {
         if (

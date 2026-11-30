@@ -29,7 +29,7 @@ export default function SettingsPage() {
       {cafe.loyaltyMode === "POINTS" && <PointsDashboard view="rewards" />}
       <CafeSettingsForm />
       <StoreLocations key={cafe.id} />
-      <BirthdayRewardsSettings />
+      {cafe.businessType !== "PHARMACY" && <BirthdayRewardsSettings />}
       <StaffManagementPanel
         endpoint="/api/cafe/staff"
         title="Staff & cashier activity"

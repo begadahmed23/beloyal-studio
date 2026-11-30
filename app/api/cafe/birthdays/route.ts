@@ -141,7 +141,7 @@ export async function GET(request: NextRequest) {
 
     const cafe = authData.cafe;
 
-    if (!cafe.birthdayRewardsEnabled) {
+    if (cafe.businessType === "PHARMACY" || !cafe.birthdayRewardsEnabled) {
       return jsonResponse({
         enabled: false,
         summary: {

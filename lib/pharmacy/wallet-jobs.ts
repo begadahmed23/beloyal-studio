@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import type { PharmacyWalletJob } from "@prisma/client";
 import { notifyWalletMember } from "@/lib/wallet/updates";
+import { getWalletNotificationSettings } from "@/lib/wallet/notification-settings";
 import { sendGooglePharmacyUpdate } from "@/lib/wallet/google";
 import { walletUpdatesEnabled } from "@/lib/wallet/config";
 import { findPrivatePharmacyPass, pharmacyAccountActive } from "./apple-records";
@@ -30,7 +31,8 @@ async function deliver(job: PharmacyWalletJob): Promise<"sent" | "cancel" | "ret
   if (!unresolved.length) return "cancel";
   if (job.kind === "CUSTOMER_GOOGLE") {
     if (process.env.PHARMACY_GOOGLE_GENERIC_NOTICES !== "true") return "cancel";
-    const result = await sendGooglePharmacyUpdate(job.subjectId, job.id, customer.cafe.name);
+    const settings = await getWalletNotificationSettings(job.cafeId).catch(() => undefined);
+    const result = await sendGooglePharmacyUpdate(job.subjectId, job.id, customer.cafe.name, settings?.pharmacyGoogleMessage);
     return result === "sent" ? "sent" : result === "disabled" ? "cancel" : "retry";
   }
   if (!walletUpdatesEnabled()) return "retry";

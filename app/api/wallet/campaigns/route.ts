@@ -40,6 +40,7 @@ async function handle(request: NextRequest) {
   if (!auth.isSuperAdmin && auth.cafeId !== cafeId) return json({ message: "Business access denied." }, 403);
   const cafe = await prisma.cafe.findFirst({ where: { id: cafeId, isActive: true }, select: { id: true, name: true, timezone: true, rewardName: true, slug: true, businessType: true } });
   if (!cafe) return json({ message: "Active business not found." }, 404);
+  if (cafe.businessType === "PHARMACY" && body?.action === "preview" && String(body.segment).startsWith("birthday_")) return json({ message: "Birthday campaigns are disabled for pharmacies." }, 400);
   if (body?.action === "delete") {
     const parsed = deleteSchema.safeParse(body);
     if (!parsed.success) return json({ message: "Invalid campaign request." }, 400);
@@ -75,6 +76,7 @@ async function handle(request: NextRequest) {
   if (!parsed.success) return json({ message: "Invalid campaign request." }, 400);
   const campaign = await getCampaign(parsed.data.campaignId);
   if (!campaign || campaign.cafeId !== cafeId || campaign.createdBy !== auth.user.id) return json({ message: "Preview expired or unavailable. Review your message again." }, 404);
+  if (cafe.businessType === "PHARMACY" && campaign.segment.startsWith("birthday_")) return json({ message: "Birthday campaigns are disabled for pharmacies." }, 400);
   if (campaign.status !== "draft") return json({ campaign });
   // Avoid overlapping campaigns overwriting the same card field mid-delivery.
   const lock = `${passKey("campaigns")}:business-lock:${cafeId}`;

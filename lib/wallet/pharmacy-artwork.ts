@@ -1,3 +1,4 @@
+import path from "node:path";
 import sharp from "sharp";
 import { PHARMACY_COLORS } from "../pharmacy/branding";
 
@@ -42,4 +43,21 @@ export function renderPharmacyWalletStrip(stamps: number, target: number, format
     <rect x="16" y="9" width="343" height="${height - 18}" rx="9" fill="none" stroke="${gold}" opacity=".5"/>
     ${capsules}
   </svg>`)).png().toBuffer();
+}
+
+export async function renderPharmacyMedicationStrip(names: string[], background: string, foreground: string) {
+  const visible = names.slice(0, 10);
+  const escape = (v: string) => v.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
+  const fontfile = path.join(process.cwd(), "lib/wallet/fonts/DejaVuSans.ttf");
+  const label = (value: string, width: number, height: number, size: number) => sharp({ text: { text: `<span foreground="${foreground}">${escape(value)}</span>`, font: `DejaVu Sans ${size}`, fontfile, rgba: true } }).resize(width, height, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
+  const composites: { input: Buffer; left: number; top: number }[] = [{ input: await label("MONTHLY MEDICATIONS / الأدوية الشهرية", 810, 38, 33), left: 158, top: 14 }];
+  let shortened = false;
+  for (let i = 0; i < visible.length; i++) {
+    const chars = Array.from(visible[i]);
+    shortened ||= chars.length > 30;
+    const value = chars.length > 30 ? chars.slice(0,29).join("") + "…" : visible[i];
+    composites.push({ input: await label(value, 386, 45, 36), left: 158 + (i % 2) * 405, top: 62 + Math.floor(i / 2) * 51 });
+  }
+  if (names.length > visible.length || shortened) composites.push({ input: await label(names.length > visible.length ? `+${names.length-visible.length} more · Full list in Details` : "Full names in Details", 810, 33, 30), left: 158, top: 330 });
+  return sharp({ create: { width: 1125, height: 369, channels: 4, background } }).composite(composites).png().toBuffer();
 }

@@ -34,7 +34,7 @@ export default function DashboardHome({ missingMedications }: { missingMedicatio
   if (cafe.loyaltyMode === "POINTS" && userRole !== "CASHIER") return (
     <div className="space-y-7">
       <PointsDashboard view="overview" />
-      <BirthdaySummary />
+      {cafe.businessType !== "PHARMACY" && <BirthdaySummary />}
       <AdminFeedbackPanel />
     </div>
   );
@@ -273,7 +273,7 @@ function CafeDashboardHome({ missingMedications }: { missingMedications?: ReactN
 
       {missingMedications}
 
-      <BirthdaySummary />
+      {cafe.businessType !== "PHARMACY" && <BirthdaySummary />}
 
       <SimpleAnalytics />
 

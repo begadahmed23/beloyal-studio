@@ -3,14 +3,15 @@ import { useEffect, useRef, useState } from "react";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 import { ActionButton } from "@/components/ui/action-button";
 import { Bell, Loader2, LockKeyhole, Save } from "lucide-react";
-import { configuredWalletLocations, walletNotificationPreview, type WalletLocation, type WalletNotificationSettings } from "@/lib/wallet/notification-text";
+import { configuredWalletLocations, walletNotificationPreview, DEFAULT_PHARMACY_MESSAGES, type WalletLocation, type WalletNotificationSettings } from "@/lib/wallet/notification-text";
 
 type Data = { settings: WalletNotificationSettings; rewardName: string; target: number };
-export default function WalletNotificationSettings({ cafeId, manageLocation = false, editNearbyMessages = false, pointsMode = false }: {
+export default function WalletNotificationSettings({ cafeId, manageLocation = false, editNearbyMessages = false, pointsMode = false, pharmacyMode = false }: {
   cafeId: string;
   manageLocation?: boolean;
   editNearbyMessages?: boolean;
   pointsMode?: boolean;
+  pharmacyMode?: boolean;
 }) {
   const { t } = useBeLoyalLanguage();
   const [nearbyDrafts, setNearbyDrafts] = useState<Record<number, string>>({});
@@ -32,7 +33,7 @@ export default function WalletNotificationSettings({ cafeId, manageLocation = fa
     savingRef.current = true;
     setSaving(true); setError(""); setStatus("");
     try {
-      const response = await fetch("/api/wallet/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cafeId, ...(manageLocation ? data.settings : { stampSuffix: data.settings.stampSuffix, rewardSuffix: data.settings.rewardSuffix, resetSuffix: data.settings.resetSuffix }) }) });
+      const response = await fetch("/api/wallet/notifications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cafeId, ...(manageLocation ? data.settings : { stampSuffix: data.settings.stampSuffix, rewardSuffix: data.settings.rewardSuffix, resetSuffix: data.settings.resetSuffix, ...(pharmacyMode && { pharmacyMissingMessage: data.settings.pharmacyMissingMessage, pharmacyStaffReminder: data.settings.pharmacyStaffReminder, pharmacyGoogleMessage: data.settings.pharmacyGoogleMessage }) }) }) });
       const body = await response.json();
       if (!response.ok) throw new Error(body.message);
       setData(body); setStatus("Saved. Wallet will use the new wording the next time it updates a card.");
@@ -87,11 +88,19 @@ export default function WalletNotificationSettings({ cafeId, manageLocation = fa
     setStatus("");
   }
   return <section className="mt-5 rounded-3xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] p-4 text-[var(--wallet-text,#18181b)] sm:p-6" >
-    <h2 className="flex items-center gap-2 text-lg font-semibold"><Bell size={19}/> Wallet notifications</h2>
+    <h2 className="flex items-center gap-2 text-lg font-semibold"><Bell size={19}/> {pharmacyMode ? "Pharmacy automatic messages" : "Wallet notifications"}</h2>
     <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--wallet-muted,#71717a)]">{pointsMode ? t("Apple Wallet shows an update when a member’s balance changes.") : "These Apple Wallet messages go out after a stamp, when a reward is ready, and when the card starts over. Leave a field blank to use BeLoyal’s message."}</p>
     {!data && !error && <p className="mt-5 flex items-center gap-2 text-sm"><Loader2 size={16} className="animate-spin"/> Loading messages…</p>}
-    {data && <>{!pointsMode && <div className="mt-6 grid gap-5 xl:grid-cols-3">{([
-      { key: "stampSuffix", label: "After a stamp", placeholder: "Thanks for stopping by ☕", ready: false, reset: false },
+    {data && <>{pharmacyMode && <div className="mt-5 grid gap-4 lg:grid-cols-3">{([
+      { key: "pharmacyMissingMessage", label: "Customer · unavailable medication", help: "Medication names are appended automatically for opted-in Apple Wallet members." },
+      { key: "pharmacyStaffReminder", label: "Doctor · still missing", help: "Keep this generic. Open the authenticated dashboard for patient details." },
+      { key: "pharmacyGoogleMessage", label: "Customer · Google Wallet", help: "Generic private-update message only; never include medication or patient names." },
+    ] as const).map(item => <label key={item.key} className="space-y-2 rounded-2xl border border-[var(--wallet-border,#e4e4e7)] p-4 text-sm">
+      <span className="block font-medium">{item.label}</span>
+      <textarea dir="auto" rows={3} maxLength={100} disabled={saving} className="w-full rounded-xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#fff)] p-3" value={data.settings[item.key] ?? DEFAULT_PHARMACY_MESSAGES[item.key]} onChange={event => edit(item.key, event.target.value)} />
+      <span className="block text-xs opacity-75">{item.help}</span>
+    </label>)}</div>}{!pointsMode && <div className="mt-6 grid gap-5 xl:grid-cols-3">{([
+      { key: "stampSuffix", label: "After a stamp", placeholder: "Thanks for your visit", ready: false, reset: false },
       { key: "rewardSuffix", label: "When a reward is ready", placeholder: "Your next treat is on us 🎉", ready: true, reset: false },
       { key: "resetSuffix", label: "When the card starts over", placeholder: "A fresh start towards your next reward ✨", ready: false, reset: true },
     ] as const).map(item => <div key={item.key} className="rounded-2xl border border-[var(--wallet-border,#e4e4e7)] p-4 sm:p-5">
