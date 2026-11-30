@@ -7,7 +7,7 @@ import { requireActiveCafe } from "@/lib/require-active-cafe";
 import { configuredWalletLocations, DEFAULT_WALLET_NOTIFICATIONS, DEFAULT_PHARMACY_MESSAGES } from "@/lib/wallet/notification-text";
 import { getLoyaltyProgressTarget } from "@/lib/business/loyalty-target";
 import { getWalletNotificationSettings, saveWalletNotificationSettings } from "@/lib/wallet/notification-settings";
-import { updateGoogleWalletClass } from "@/lib/wallet/google";
+import { googleWalletEnabled, updateGoogleWalletClass } from "@/lib/wallet/google";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -102,7 +102,7 @@ async function handle(request: NextRequest) {
     await saveWalletNotificationSettings(cafeId, settings);
     if (auth.isSuperAdmin && Object.keys(parsed.data).some(key => key.startsWith("nearby"))) await updateGoogleWalletClass(cafe, settings);
   }
-  return json({ settings: { ...(cafe.businessType === "PHARMACY" ? DEFAULT_PHARMACY_MESSAGES : {}), ...(await getWalletNotificationSettings(cafeId) ?? DEFAULT_WALLET_NOTIFICATIONS) }, rewardName: getRewardName(cafe), target: getLoyaltyProgressTarget(cafe) });
+  return json({ pharmacyGoogleNoticesEnabled: cafe.businessType === "PHARMACY" && process.env.PHARMACY_GOOGLE_GENERIC_NOTICES === "true" && googleWalletEnabled(), settings: { ...(cafe.businessType === "PHARMACY" ? DEFAULT_PHARMACY_MESSAGES : {}), ...(await getWalletNotificationSettings(cafeId) ?? DEFAULT_WALLET_NOTIFICATIONS) }, rewardName: getRewardName(cafe), target: getLoyaltyProgressTarget(cafe) });
 }
 async function respond(request: NextRequest) {
   try { return await handle(request); }
