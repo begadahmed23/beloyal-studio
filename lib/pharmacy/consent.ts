@@ -6,8 +6,8 @@ export const PHARMACY_PROCESSING_CONSENT_TEXT = {
 };
 
 export const PHARMACY_WALLET_CONSENT_TEXT = {
-  en: "I agree to receive Wallet updates when medication is unavailable. A verified Apple Wallet pass shows my monthly medications and missing items. Medication names may appear on the lock screen and anyone with access to my device may see them. Google Wallet updates use a generic message. I can withdraw this consent by contacting the pharmacy.",
-  ar: "أوافق على تلقي تحديثات عبر المحفظة عند عدم توفر دواء. تعرض بطاقة Apple Wallet الموثّقة أدويتي الشهرية والأدوية غير المتوفرة. قد تظهر أسماء الأدوية على شاشة القفل ويراها أي شخص يمكنه الوصول إلى جهازي. يعرض Google Wallet رسالة عامة. يمكنني سحب موافقتي بالتواصل مع الصيدلية.",
+  en: "I agree to receive Wallet updates when medication is unavailable. My monthly medications appear on the front of my verified Apple Wallet card, and missing items appear in its details. Medication names may appear on the lock screen and anyone with access to my device may see them. Google Wallet updates use a generic message. I can withdraw this consent by contacting the pharmacy.",
+  ar: "أوافق على تلقي تحديثات عبر المحفظة عند عدم توفر دواء. تظهر أدويتي الشهرية على واجهة بطاقة Apple Wallet الموثّقة، وتظهر الأدوية غير المتوفرة في تفاصيلها. قد تظهر أسماء الأدوية على شاشة القفل ويراها أي شخص يمكنه الوصول إلى جهازي. يعرض Google Wallet رسالة عامة. يمكنني سحب موافقتي بالتواصل مع الصيدلية.",
 };
 
 export function hasPharmacyConsent(customer: {

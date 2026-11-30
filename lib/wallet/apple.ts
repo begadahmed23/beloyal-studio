@@ -148,6 +148,7 @@ export async function createAppleWalletPass(
   const logo = firey ? await renderFireyWalletMark("wordmark", logoWidth * 3, logoHeight * 3) : gourmeal ? await renderGourmealWordmark(logoWidth * 3, logoHeight * 3, "left") : demoBrand ? await renderDemoCafeIcon(demoBrand, logoWidth * 3) : mbVape ? await renderMbVapeLogo(logoWidth * 3, logoHeight * 3, background) : customLogo ?? await sharp(icon)
     .resize(logoWidth * 3, logoHeight * 3).png().toBuffer();
   const stripHeight = !points && vapeShop ? 144 : 123;
+  const medicationOnFront = Boolean(pharmacy && privatePharmacy?.monthlyMedications?.length && !replacedAt);
   const locations = walletLocations(notificationSettings);
   const nearby = locations.length ? notificationSettings : null;
   const pass = new PKPass(
@@ -157,9 +158,9 @@ export async function createAppleWalletPass(
       "logo.png": await sharp(logo).resize(logoWidth, logoHeight).png().toBuffer(),
       "logo@2x.png": await sharp(logo).resize(logoWidth * 2, logoHeight * 2).png().toBuffer(),
       "logo@3x.png": logo,
-      "strip.png": await sharp(strip).resize(375, stripHeight).png().toBuffer(),
+      ...(!medicationOnFront ? { "strip.png": await sharp(strip).resize(375, stripHeight).png().toBuffer(),
       "strip@2x.png": await sharp(strip).resize(750, stripHeight * 2).png().toBuffer(),
-      "strip@3x.png": strip },
+      "strip@3x.png": strip } : {}) },
     { signerCert: await credential("CERT", passType), signerKey: await credential("KEY", passType),
       wwdr: await credential("WWDR"), signerKeyPassphrase: walletKeyPassphrase(passType) },
     { serialNumber: serial,
@@ -191,8 +192,18 @@ export async function createAppleWalletPass(
     ? walletProgressChangeMessage(ready, rewardName, notificationSettings, !ready && stamps === 0)
     : "Your loyalty progress is now %@.";
   pass.headerFields.push({ key: "balance", label: points ? (firey ? "FLAMES" : "POINTS") : ready ? "REWARD READY" : barber ? "VISITS" : "STAMPS", value: points ? pointsValue : `${(gourmeal || demoBrand) && ready ? target : stamps}/${target}`, ...(walid || privatePharmacy ? {} : { changeMessage: balanceChangeMessage }) });
-  pass.secondaryFields.push({ key: "member", label: "MEMBER", value: member.name });
-  if (!firey) pass.auxiliaryFields.push(points
+  const monthlyMedications = privatePharmacy?.monthlyMedications;
+  if (medicationOnFront) {
+    pass.primaryFields.push({
+      key: "pharmacy-monthly-medications-front", label: "MONTHLY MEDICATIONS / الأدوية الشهرية",
+      value: monthlyMedications!.join(" · "),
+    });
+    pass.backFields.push({ key: "member", label: "MEMBER", value: member.name },
+      { key: "reward", label: "YOUR REWARD", value: rewardName });
+  } else {
+    pass.secondaryFields.push({ key: "member", label: "MEMBER", value: member.name });
+  }
+  if (!firey && !medicationOnFront) pass.auxiliaryFields.push(points
     ? { key: "collect", label: "AT CHECKOUT", value: "Show your membership QR" }
     : { key: "reward", label: "YOUR REWARD", value: rewardName });
   if (replacedAt) {
@@ -216,9 +227,9 @@ export async function createAppleWalletPass(
   });
   pass.backFields.push(
     { key: "progress", label: points ? (firey ? "Flames & rewards" : "Points & rewards") : "Live stamps & rewards", value: cardUrl },
-    { key: "instructions", label: "How to use", value: points ? (firey ? "Show your membership QR at checkout." : "Show this QR code at checkout to collect points or redeem rewards.") : "Show this QR code at checkout. Open your online card for your current stamps and rewards." },
+    { key: "instructions", label: "How to use", value: medicationOnFront ? "Show your online loyalty card QR or ask staff to look up your phone number." : points ? (firey ? "Show your membership QR at checkout." : "Show this QR code at checkout to collect points or redeem rewards.") : "Show this QR code at checkout. Open your online card for your current stamps and rewards." },
     { key: "provider", label: "Powered by", value: "BeLoyal" },
   );
-  pass.setBarcodes({ format: "PKBarcodeFormatQR", message: `BL:${member.publicToken}`, messageEncoding: "iso-8859-1", altText: member.memberNumber });
+  if (!medicationOnFront) pass.setBarcodes({ format: "PKBarcodeFormatQR", message: `BL:${member.publicToken}`, messageEncoding: "iso-8859-1", altText: member.memberNumber });
   return pass.getAsBuffer();
 }

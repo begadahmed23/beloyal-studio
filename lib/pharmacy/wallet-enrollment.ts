@@ -13,11 +13,26 @@ export function hashWalletClaim(token: string) {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export function createWalletEnrollment() {
+export const walletPairingCookie = "__Host-beloyal_pharmacy_pairing";
+export const walletPairingCodePattern = /^[a-f0-9]{16}$/;
+
+export function walletPairingCode(secret: string) {
+  return hashWalletClaim(secret).slice(0, 16);
+}
+
+export function hashWalletPairingCode(code: string) {
+  return hashWalletClaim(`pharmacy-apple-wallet-pairing:${code}`);
+}
+
+export function hashWalletSignupClaim(secret: string) {
+  return hashWalletClaim(`pharmacy-apple-wallet-signup:${secret}`);
+}
+
+export function createWalletEnrollment(pairingCode?: string) {
   const secret = randomBytes(32).toString("hex");
   return {
     secret,
-    pass: { serial: `${customerPrefix}${randomUUID()}`, claimHash: hashWalletClaim(secret),
+    pass: { serial: `${customerPrefix}${randomUUID()}`, claimHash: pairingCode ? hashWalletPairingCode(pairingCode) : hashWalletSignupClaim(secret),
       claimUntil: new Date(Date.now() + walletEnrollmentSeconds * 1000), noticeIds: [] as string[] },
   };
 }
