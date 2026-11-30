@@ -1,4 +1,4 @@
-import { createWalletEnrollment, pharmacyWalletEnrollmentEnabled, walletPairingCodePattern, walletEnrollmentCookie, walletEnrollmentSeconds } from "@/lib/pharmacy/wallet-enrollment";
+import { createWalletEnrollment, pharmacyWalletEnrollmentEnabled, walletPairingCodePattern, walletEnrollmentCookie, walletSignupEnrollmentSeconds } from "@/lib/pharmacy/wallet-enrollment";
 import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
 import { auditStaffConsent, staffConsentFields, staffConsentInput } from "@/lib/pharmacy/record-consent";
 import { PharmacyError } from "@/lib/pharmacy/medications";
@@ -742,7 +742,7 @@ export async function POST(
           201,
         );
         if (enrollment && !pairingCode && customer.publicToken) response.cookies.set(walletEnrollmentCookie(customer.publicToken), enrollment.secret, {
-          httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: walletEnrollmentSeconds,
+          httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: walletSignupEnrollmentSeconds,
         });
         return response;
       } catch (error) {

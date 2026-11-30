@@ -4,6 +4,7 @@ import { pharmacyNamedAppleEnabled } from "./config";
 
 export const customerPrefix = "pharmacy-member-";
 export const walletEnrollmentSeconds = 600;
+export const walletSignupEnrollmentSeconds = 30 * 24 * 60 * 60;
 
 export function pharmacyWalletEnrollmentEnabled(business: { businessType: string; slug: string } | null) {
   return business?.businessType === "PHARMACY" && pharmacyNamedAppleEnabled(business.slug) && walletUpdatesEnabled();
@@ -33,7 +34,7 @@ export function createWalletEnrollment(pairingCode?: string) {
   return {
     secret,
     pass: { serial: `${customerPrefix}${randomUUID()}`, claimHash: pairingCode ? hashWalletPairingCode(pairingCode) : hashWalletSignupClaim(secret),
-      claimUntil: new Date(Date.now() + walletEnrollmentSeconds * 1000), noticeIds: [] as string[] },
+      claimUntil: new Date(Date.now() + (pairingCode ? walletEnrollmentSeconds : walletSignupEnrollmentSeconds) * 1000), noticeIds: [] as string[] },
   };
 }
 

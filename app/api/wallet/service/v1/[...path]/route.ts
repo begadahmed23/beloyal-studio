@@ -67,7 +67,7 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
     if (!identifier(serial) || (registering && !identifier(path[1]))) return reply(400);
     if (!validWalletAuth(serial, request.headers.get("authorization"), type)) return reply(401);
     const isPrivatePharmacy = isPharmacyAppleSerial(serial);
-    const privatePass = isPrivatePharmacy ? await findPrivatePharmacyPass(serial, type) : null;
+    const privatePass = isPrivatePharmacy ? await findPrivatePharmacyPass(serial, type, prisma, registering && method === "POST") : null;
     const member = isPrivatePharmacy ? null : await prisma.customer.findFirst({ where: { id: serial, cafe: { isActive: true } }, select });
     if (!privatePass && (!member || !walletPassTypeForBusiness(type, member.cafe.slug))) return reply(404);
     if (registering) {
@@ -92,6 +92,8 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
       const added = await registerWalletDevice(path[1], serial, body.pushToken, type);
       if (privatePass?.kind === "customer") {
         const { cafeId, customerId, customer } = privatePass.pass;
+        // A signed registration request confirms the pass has reached Apple Wallet.
+        await prisma.pharmacyCustomerPass.updateMany({ where: { serial, claimHash: { not: null } }, data: { claimHash: null, claimUntil: null } });
         if (customer.pharmacyIdentityVerifiedAt && hasPharmacyWalletConsent(customer)) {
           const now = new Date();
           const replaced = await prisma.customer.updateMany({

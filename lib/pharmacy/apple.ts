@@ -1,7 +1,7 @@
 import { staffPrefix, findPrivatePharmacyPass } from "./apple-records";
 export { isPharmacyAppleSerial, findPrivatePharmacyPass } from "./apple-records";
 import { randomUUID } from "node:crypto";
-import { createWalletEnrollment, hashWalletSignupClaim, hashWalletPairingCode, walletPairingCode } from "./wallet-enrollment";
+import { createWalletEnrollment, hashWalletSignupClaim, hashWalletPairingCode, walletPairingCode, walletSignupEnrollmentSeconds } from "./wallet-enrollment";
 import { PKPass } from "passkit-generator";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -58,9 +58,12 @@ export async function redeemCustomerWalletClaim(token: string, enrollment: { pub
     if (enrollment !== "pairing" && customer.publicToken !== enrollment.publicToken) return null;
     if (!customer.pharmacyAppleReplacedAt &&
       (!customer.pharmacyIdentityVerifiedAt || !hasPharmacyWalletConsent(customer))) return null;
+    // Keep the signup browser authorized until Wallet confirms registration.
+    // Legacy pairing claims remain single-use. The secret never appears in a URL.
     const result = await db.pharmacyCustomerPass.updateMany({
       where: { serial: claim.serial, claimHash, claimUntil: { gt: new Date() } },
-      data: { claimHash: null, claimUntil: null },
+      data: enrollment === "pairing" ? { claimHash: null, claimUntil: null } :
+        { claimUntil: new Date(Date.now() + walletSignupEnrollmentSeconds * 1000) },
     });
     if (!result.count) return null;
     await pharmacyAudit(db, claim.cafeId, "customer-wallet", "CUSTOMER_PASS_CLAIMED", claim.customerId);

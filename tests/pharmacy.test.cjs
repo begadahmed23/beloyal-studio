@@ -101,7 +101,7 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
     "@/lib/wallet/updates": { deviceKey: () => "test-device", registerWalletDevice: async (_device, serial) => {
       deviceSerials.add(serial);
       return 1;
-    }, walletRedis: () => ({ smembers: async () => [...deviceSerials] }), scheduleWalletUpdate: () => {}, notifyWalletMember: async (...args) => {
+    }, passKey: serial => serial, walletRedis: () => ({ smembers: async () => [...deviceSerials], hlen: async serial => deviceSerials.has(serial) ? 1 : 0 }), scheduleWalletUpdate: () => {}, notifyWalletMember: async (...args) => {
       pushes.push(args); return { accepted: pushAccepted };
     } },
     "next/server": { ...require("next/server"), after: fn => after.push(fn) },
@@ -324,7 +324,31 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   writeFileSync(pathToPass, Buffer.from(await firstSignupPass.arrayBuffer()));
   assert.match(readPass().serialNumber, /^pharmacy-member-/);
   assert.equal(detail(readPass(), "pharmacy-monthly-medications"), undefined);
+  const firstPass = readPass();
+  const retry = await appleDownload(firstToken, `${cookie.name}=${cookie.value}`);
+  assert.equal(retry.status, 200);
+  writeFileSync(pathToPass, Buffer.from(await retry.arrayBuffer()));
+  assert.equal(readPass().serialNumber, firstPass.serialNumber);
+  const recoverPass = (token, origin = "https://example.com") => ordinaryRoute.POST(new NextRequest(
+    "https://example.com/api/wallet/apple/card", { method: "POST", headers: { origin } }
+  ), { params: Promise.resolve({ token }) });
+  await prisma.pharmacyCustomerPass.update({ where: { serial: firstPass.serialNumber }, data: { claimUntil: new Date(Date.now() - 1000) } });
   assert.equal((await appleDownload(firstToken, `${cookie.name}=${cookie.value}`)).status, 409);
+  user = actor;
+  assert.equal((await recoverPass(firstToken)).status, 403);
+  user = owner;
+  assert.equal((await recoverPass(firstToken, "https://other.example")).status, 403);
+  const recovery = await recoverPass(firstToken);
+  assert.equal(recovery.status, 200);
+  const recoveredCookie = recovery.cookies.get(cookie.name);
+  assert.ok(recoveredCookie?.httpOnly);
+  writeFileSync(pathToPass, Buffer.from(await recovery.arrayBuffer()));
+  assert.equal(readPass().serialNumber, firstPass.serialNumber);
+  assert.equal((await appleDownload(firstToken, `${cookie.name}=${cookie.value}`)).status, 409);
+  assert.equal((await appleDownload(firstToken, `${recoveredCookie.name}=${recoveredCookie.value}`)).status, 200);
+  assert.equal((await walletCall("POST", ["devices", "test-device", "registrations", firstPass.passTypeIdentifier, firstPass.serialNumber], firstPass.authenticationToken, { pushToken: "21".repeat(32) })).status, 201);
+  assert.equal((await appleDownload(firstToken, `${recoveredCookie.name}=${recoveredCookie.value}`)).status, 409);
+  assert.equal((await recoverPass(firstToken)).status, 409);
 
   const latest = (await (await read(optedIn.id)).json()).profile;
   const missed = await checkout({ id: optedIn.id, pharmacyVisit: {
