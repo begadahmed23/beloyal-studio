@@ -32,7 +32,7 @@ export function useMedicationChecklist(member?: PharmacyMember) {
         if (controller.signal.aborted) return;
         setProfile(body.profile && {
           revision: body.profile.revision,
-          medications: body.profile.medications.map((item: { id: string; name: string }) => ({ ...item, supplied: false })),
+          medications: body.profile.medications.map((item: { id: string; name: string }) => ({ ...item, supplied: true })),
         });
         setIdentityVerified(body.profile?.identityVerified === true);
         setCanIssuePass(body.canIssuePass);
@@ -65,7 +65,7 @@ export default function MedicationChecklist({ profile, setProfile, error, busy, 
 
   return <fieldset disabled={busy} className="mb-5 space-y-3 rounded-xl border border-border p-3">
     <legend className="px-1 text-sm font-semibold">{arabic ? "الأدوية الشهرية" : "Monthly medications"}</legend>
-    {!editOnly && <p className="text-xs text-muted-foreground">{arabic ? "حدّد الأدوية التي تم صرفها. ستُسجّل الأدوية الأخرى كغير متوفرة." : "Check the medications supplied today. Unchecked medications will be recorded as missing."}</p>}
+    {!editOnly && <p className="text-xs text-muted-foreground">{arabic ? "كل الأدوية محددة تلقائيًا. أزل علامة الصح عن الأدوية غير المتوفرة قبل حفظ الزيارة." : "All medications start checked. Uncheck any unavailable medications before saving the visit."}</p>}
     {profile.medications.map((item, index) => (
       <div key={index} className="flex flex-wrap items-center gap-2">
         <input dir="auto" required maxLength={120} value={item.name}
@@ -84,7 +84,7 @@ export default function MedicationChecklist({ profile, setProfile, error, busy, 
       </div>
     ))}
     {profile.medications.length < 24 && <button type="button" className="min-h-10 rounded-lg border border-border px-3 text-sm font-medium"
-      onClick={() => setProfile({ ...profile, medications: [...profile.medications, { name: "", supplied: false }] })}>
+      onClick={() => setProfile({ ...profile, medications: [...profile.medications, { name: "", supplied: true }] })}>
       {arabic ? "إضافة دواء" : "Add medication"}
     </button>}
     {!identityVerified && profile.medications.length > 0 && <label className="flex items-start gap-2 text-sm">

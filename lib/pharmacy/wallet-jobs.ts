@@ -134,7 +134,29 @@ export async function runPharmacyWalletJobs(scope?: { cafeId: string; subjectId:
   return jobs.length;
 }
 
-export function schedulePharmacyWalletJobs(cafeId: string, subjectId: string, refreshSlug?: string) {
+// Keep the durable job and atomic claim as the source of truth. This short QA
+// wake-up is a best-effort acceleration; cron still retries if interrupted.
+export async function runDueStaffReminders(cafeId: string, subjectId?: string) {
+  const jobs = await prisma.pharmacyWalletJob.findMany({
+    where: { cafeId, subjectId, kind: "STAFF_APPLE", completedAt: null, cancelledAt: null,
+      attempts: { lt: maxAttempts }, nextRunAt: { lte: new Date() } },
+    orderBy: { nextRunAt: "asc" }, take: 10,
+  });
+  for (const job of jobs) await runJob(job);
+}
+
+export function schedulePharmacyWalletJobs(cafeId: string, subjectId: string, refreshSlug?: string, staffDueAt?: Date | null) {
+  if (staffDueAt) {
+    const delay = Math.max(0, staffDueAt.getTime() - Date.now()) + 250;
+    // Only accelerate the temporary one-minute QA interval. Never hold a
+    // function open for the normal 24-hour production reminder.
+    if (delay <= 65_000) after(async () => {
+      try {
+        await new Promise<void>(resolve => setTimeout(resolve, delay));
+        await runDueStaffReminders(cafeId, subjectId);
+      } catch { console.error("Pharmacy staff reminder wake-up failed; scheduler will retry."); }
+    });
+  }
   after(async () => {
     try { await runPharmacyWalletJobs({ cafeId, subjectId }, refreshSlug); }
     catch { console.error("Immediate pharmacy Wallet delivery failed. Scheduled worker will retry."); }

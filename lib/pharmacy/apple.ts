@@ -144,7 +144,7 @@ export async function createPrivatePharmacyApplePass(
   pass.backFields.push({
     key: "pharmacy-reminder", label: "STAFF REMINDER",
     value: entry.pass.noticeId ? staffPharmacyNotice(entry.pass.noticeId, settings.pharmacyStaffReminder) : "Open the dashboard to check pending tasks.",
-    ...(entry.pass.noticeId ? { changeMessage: "%@" } : {}),
+    changeMessage: "%@",
   });
   pass.backFields.push({ key: "dashboard", label: "Staff dashboard",
     value: new URL("/dashboard/missing-medications", process.env.APPLE_WALLET_SITE_URL!).href });

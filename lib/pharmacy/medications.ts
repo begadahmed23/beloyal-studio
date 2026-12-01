@@ -169,6 +169,7 @@ export async function recordPharmacyVisit(tx: Prisma.TransactionClient, scope: S
       kind, dedupeKey: `${kind}:${scope.customerId}:${visit.requestId}`,
     } });
   }
+  return newMissingIds.length ? reminderDueAt : null;
 }
 
 export async function cancelResolvedPharmacyJobs(tx: Prisma.TransactionClient, scope: Scope) {
