@@ -62,9 +62,10 @@ export async function readMedicationProfile(scope: Scope, actorId: string) {
     });
     if (!customer || !hasPharmacyConsent(customer) || !isEligibleForDirectPharmacyConsent(customer.birthday)) return null;
     const rows = await activeMedications(tx, scope);
+    const pending = new Set((await tx.pharmacyMissingMedication.findMany({ where: { ...scope, resolvedAt: null }, select: { medicationId: true } })).map(row => row.medicationId));
     await pharmacyAudit(tx, scope.cafeId, actorId, "PROFILE_READ", scope.customerId);
     return { revision: revision(rows), identityVerified: customer.pharmacyIdentityVerifiedAt !== null, medications: rows.map(row => ({
-      id: row.id, name: decryptMedication(row.encryptedName, row),
+      id: row.id, name: decryptMedication(row.encryptedName, row), supplied: !pending.has(row.id),
     })) };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
 }
