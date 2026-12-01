@@ -87,16 +87,19 @@ export async function renderPharmacyMedicationStrip(names: string[], background:
     return sharp(smallest.data).resize(width, height, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
   };
   const composites: { input: Buffer; left: number; top: number }[] = [];
-  const heading = await label("MONTHLY MEDICATIONS / الأدوية الشهرية", 945, 44, 48);
-  composites.push({ input: heading, left: 90, top: 8 });
   const cells = pharmacyMedicationLayout(names);
-  for (const cell of cells) {
-    // Never abbreviate medication names or omit entries. Wrap and fit each
-    // complete name within its own allocated cell.
-    const input = await label(cell.name, cell.width, cell.height, 82);
-    const { height = 0 } = await sharp(input).metadata();
-    composites.push({ input, left: cell.left, top: cell.top + Math.floor((cell.height - height) / 2) });
+  const headingPromise = label("MONTHLY MEDICATIONS / الأدوية الشهرية", 945, 44, 48);
+  // Bound parallel rendering to keep large lists from saturating memory.
+  // All buffers are request-local and never cached or written to disk.
+  for (let i = 0; i < cells.length; i += 4) {
+    const batch = await Promise.all(cells.slice(i, i + 4).map(async cell => {
+      const input = await label(cell.name, cell.width, cell.height, 82);
+      const { height = 0 } = await sharp(input).metadata();
+      return { input, left: cell.left, top: cell.top + Math.floor((cell.height - height) / 2) };
+    }));
+    composites.push(...batch);
   }
+  composites.push({ input: await headingPromise, left: 90, top: 8 });
   // Draw a small separator in the existing column gutter, not inside the text.
   // This preserves the full width and font size of each medication name.
   const separators = cells.flatMap((cell, index) => {

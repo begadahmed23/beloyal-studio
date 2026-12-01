@@ -120,7 +120,12 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
       return reply(added ? 201 : 200);
     }
     if (method !== "GET") return reply(405);
-    if (privatePass) return privateWalletPassResponse(await createPrivatePharmacyApplePass(privatePass, type));
+    if (privatePass) {
+      const started = Date.now();
+      const result = await createPrivatePharmacyApplePass(privatePass, type);
+      console.info("Pharmacy Wallet pass rendered", { kind: privatePass.kind, elapsedMs: Date.now() - started });
+      return privateWalletPassResponse(result);
+    }
     if (!member) return reply(404);
     const message = await getWalletMessage(member.id);
     const modified = Math.max(designVersion(member.cafe.slug), member.updatedAt.getTime(), member.cafe.updatedAt.getTime(), message?.updatedAt ?? 0);
