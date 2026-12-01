@@ -34,7 +34,7 @@ export default function NewCustomerDialog() {
   const [linkCopied, setLinkCopied] = useState(false);
   const [consent, setConsent] = useState(noStaffConsent);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
-  const [marketingConsent, setMarketingConsent] = useState(false);
+  const [marketingConsent, setMarketingConsent] = useState(userRole === "CAFE_ADMIN");
   const pharmacyConsentRequired = cafe.businessType === "PHARMACY" && pharmacyEnabled;
   const allConsentsChecked = privacyAccepted && marketingConsent &&
     (!pharmacyConsentRequired || (userRole === "CAFE_ADMIN" && consent.processing && consent.wallet));
@@ -56,7 +56,7 @@ export default function NewCustomerDialog() {
     setBirthday("");
     setConsent(noStaffConsent);
     setPrivacyAccepted(false);
-    setMarketingConsent(false);
+    setMarketingConsent(userRole === "CAFE_ADMIN");
     setError("");
   }
 
@@ -470,7 +470,7 @@ export default function NewCustomerDialog() {
 
             <fieldset disabled={loading} className="space-y-3 rounded-xl border p-4 text-sm leading-5" style={{ borderColor: theme.border, color: theme.textSecondary }}>
               <legend className="px-1 font-semibold">{arabic ? "موافقة العميل" : "Customer consent"}</legend>
-              <p>{arabic ? "اعرض النصوص على العميل وسجّل موافقته الفعلية فقط." : "Show these statements to the customer. Check each box only after the customer agrees."}</p>
+              <p>{arabic ? "اعرض النصوص على العميل. بإنشاء العضوية، تؤكد أن العميل وافق على جميع الخيارات المحددة." : "Show these statements to the customer. By creating the member, you confirm the customer agreed to every selected option."}</p>
               <label className="flex min-h-11 items-start gap-3 py-1.5">
                 <input type="checkbox" required checked={privacyAccepted} onChange={event => setPrivacyAccepted(event.target.checked)} className="mt-0.5 h-5 w-5 shrink-0" />
                 <span>{t("I agree to the") + " "}<a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">{arabic ? "الشروط والأحكام" : "Terms and Conditions"}</a>{arabic ? " و" : " and "}<a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">{t("Privacy Policy")}</a>{" " + t("and use of my data for loyalty membership.")}</span>
