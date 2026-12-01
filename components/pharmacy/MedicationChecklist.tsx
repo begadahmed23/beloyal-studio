@@ -32,7 +32,7 @@ export function useMedicationChecklist(member?: PharmacyMember) {
         if (controller.signal.aborted) return;
         setProfile(body.profile && {
           revision: body.profile.revision,
-          medications: body.profile.medications.map((item: { id: string; name: string }) => ({ ...item, supplied: true })),
+          medications: body.profile.medications.map((item: { id: string; name: string; supplied?: boolean }) => ({ ...item, supplied: item.supplied !== false })),
         });
         setIdentityVerified(body.profile?.identityVerified === true);
         setCanIssuePass(body.canIssuePass);
@@ -65,7 +65,7 @@ export default function MedicationChecklist({ profile, setProfile, error, busy, 
 
   return <fieldset disabled={busy} className="mb-5 space-y-3 rounded-xl border border-border p-3">
     <legend className="px-1 text-sm font-semibold">{arabic ? "الأدوية الشهرية" : "Monthly medications"}</legend>
-    {!editOnly && <p className="text-xs text-muted-foreground">{arabic ? "كل الأدوية محددة تلقائيًا. أزل علامة الصح عن الأدوية غير المتوفرة قبل حفظ الزيارة." : "All medications start checked. Uncheck any unavailable medications before saving the visit."}</p>}
+    {!editOnly && <p className="text-xs text-muted-foreground">{arabic ? "الأدوية الناقصة سابقًا تظل غير محددة حتى صرفها. أزل علامة الصح عن أي أدوية أخرى غير متوفرة." : "Previously missing medications stay unchecked until supplied. Uncheck any other unavailable medications before saving."}</p>}
     {profile.medications.map((item, index) => (
       <div key={index} className="flex flex-wrap items-center gap-2">
         <input dir="auto" required maxLength={120} value={item.name}
