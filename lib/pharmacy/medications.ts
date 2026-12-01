@@ -6,8 +6,8 @@ import type { PharmacyVisitInput } from "./input";
 
 type Scope = { cafeId: string; customerId: string };
 type Medication = Scope & { id: string };
-// Temporary QA interval; restore the normal 24-hour interval after testing.
-const staffReminderDelay = 60 * 1000;
+// Remind staff after 24 hours.
+const staffReminderDelay = 24 * 60 * 60 * 1000;
 export const consentFields = {
   pharmacyConsentAt: true, pharmacyWalletConsentAt: true, pharmacyIdentityVerifiedAt: true, pharmacyConsentVersion: true, pharmacyConsentWithdrawnAt: true,
 } as const;
@@ -47,8 +47,8 @@ function activeMedications(db: Prisma.TransactionClient, scope: Scope) {
   return db.pharmacyMedication.findMany({ where: { ...scope, archivedAt: null }, orderBy: { id: "asc" } });
 }
 
-function revision(rows: { id: string; encryptedName: string }[]) {
-  return createHash("sha256").update(JSON.stringify(rows.map(row => [row.id, row.encryptedName]))).digest("hex");
+function revision(rows: { id: string; encryptedName: string }[], pending: Set<string>) {
+  return createHash("sha256").update(JSON.stringify(rows.map(row => [row.id, row.encryptedName, pending.has(row.id)]))).digest("hex");
 }
 
 export async function pharmacyAudit(db: Prisma.TransactionClient, cafeId: string, actorId: string, action: string, subjectId?: string) {
@@ -64,7 +64,7 @@ export async function readMedicationProfile(scope: Scope, actorId: string) {
     const rows = await activeMedications(tx, scope);
     const pending = new Set((await tx.pharmacyMissingMedication.findMany({ where: { ...scope, resolvedAt: null }, select: { medicationId: true } })).map(row => row.medicationId));
     await pharmacyAudit(tx, scope.cafeId, actorId, "PROFILE_READ", scope.customerId);
-    return { revision: revision(rows), identityVerified: customer.pharmacyIdentityVerifiedAt !== null, medications: rows.map(row => ({
+    return { revision: revision(rows, pending), identityVerified: customer.pharmacyIdentityVerifiedAt !== null, medications: rows.map(row => ({
       id: row.id, name: decryptMedication(row.encryptedName, row), supplied: !pending.has(row.id),
     })) };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
@@ -91,7 +91,8 @@ async function updateMedicationList(tx: Prisma.TransactionClient, scope: Scope, 
   visit: Omit<PharmacyVisitInput, "requestId">, trackSupply: boolean) {
   await verifyMedicationAuthorization(tx, scope, actorId, visit);
   const rows = await activeMedications(tx, scope);
-  if (revision(rows) !== visit.revision) throw new PharmacyError("The medication list changed. Reopen the visit and try again.", 409);
+  const pending = new Set((await tx.pharmacyMissingMedication.findMany({ where: { ...scope, resolvedAt: null }, select: { medicationId: true } })).map(row => row.medicationId));
+  if (revision(rows, pending) !== visit.revision) throw new PharmacyError("The medication list changed. Reopen the visit and try again.", 409);
   const existing = new Map(rows.map(row => [row.id, row]));
   const retained = new Set(visit.medications.map(item => item.id));
   const now = new Date();
