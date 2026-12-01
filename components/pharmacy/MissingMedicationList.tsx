@@ -20,7 +20,7 @@ export default function MissingMedicationList({ rows, showResolved, page, timezo
   const [removed, setRemoved] = useState<string[]>([]);
   const date = new Intl.DateTimeFormat(arabic ? "ar-EG" : "en-EG", { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   const url = `/dashboard/missing-medications?status=${showResolved ? "resolved" : "open"}`;
-  const visible = rows.filter(row => !removed.includes(row.id));
+  const visible = showResolved ? rows : rows.filter(row => !removed.includes(row.id));
 
   async function markSupplied(id: string) {
     setPending(id);
@@ -56,7 +56,7 @@ export default function MissingMedicationList({ rows, showResolved, page, timezo
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {!visible.length && <p className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">{arabic ? "لا توجد أدوية بهذه الحالة." : "No medications with this status."}</p>}
     <ul className="space-y-2">
-      {visible.map(row => <li key={row.id} className="grid items-center gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[1fr_1fr_1fr_auto]">
+      {visible.map(row => <li key={row.id} className="grid items-center gap-3 rounded-2xl border border-border bg-card p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
         <div className="min-w-0 wrap-break-word">
           <div className="font-semibold"><bdi>{row.name}</bdi></div>
           <div className="text-xs text-muted-foreground">{row.resolution === "SUPPLIED" ? (arabic ? "تم الصرف" : "Supplied") :
