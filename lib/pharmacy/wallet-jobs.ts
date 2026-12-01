@@ -41,9 +41,8 @@ async function deliver(job: PharmacyWalletJob): Promise<"sent" | "cancel" | "ret
     if (!pharmacyNamedAppleEnabled(customer.cafe.slug)) return "cancel";
     const pass = await prisma.pharmacyCustomerPass.findUnique({ where: { cafeId_customerId: scope } });
     if (!pass || pass.claimHash) return "retry";
-    const known = [...new Set([...pass.noticeIds, ...unresolved.map(row => row.id)])];
     const notices = await prisma.pharmacyMissingMedication.findMany({
-      where: { ...scope, id: { in: known }, resolvedAt: null }, select: { id: true },
+      where: { ...scope, resolvedAt: null }, select: { id: true },
     });
     if (!notices.length) return "cancel";
     const noticeIds = notices.map(row => row.id).sort();
