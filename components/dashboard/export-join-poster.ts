@@ -46,18 +46,23 @@ export async function exportJoinPoster(
     if (!logo?.naturalWidth || !logo.naturalHeight) throw new Error("Firey Nash wordmark is unavailable.");
     drawFireyJoinPoster(context, logo, tagline);
   } else if (brand === "black-gold") {
-    const [, pale] = BLACK_GOLD_COLORS;
-    const paper = context.createLinearGradient(0, 0, 420, 720);
-    paper.addColorStop(0, "#392719");
-    paper.addColorStop(.48, "#201813");
-    paper.addColorStop(1, "#100d0b");
-    context.fillStyle = paper;
+    const [gold, pale] = BLACK_GOLD_COLORS;
+    const backdrop = context.createRadialGradient(210, 100, 8, 210, 140, 252);
+    backdrop.addColorStop(0, "#191919");
+    backdrop.addColorStop(1, "#050505");
+    context.fillStyle = backdrop;
     context.fillRect(0, 0, POSTER_WIDTH, POSTER_HEIGHT);
-    context.strokeStyle = "#cf9f5a35";
-    for (let x = -105; x <= 270; x += 14) {
+
+    context.strokeStyle = "#e4ba5155";
+    const corners = [
+      [22, 22, 1, 1], [398, 22, -1, 1],
+      [22, 698, 1, -1], [398, 698, -1, -1],
+    ];
+    for (const [x, y, dx, dy] of corners) {
       context.beginPath();
-      context.moveTo(x, -10);
-      context.quadraticCurveTo(x + 130, 84, x + 152, 237);
+      context.moveTo(x, y + dy * 34);
+      context.lineTo(x, y);
+      context.lineTo(x + dx * 34, y);
       context.stroke();
     }
     if (logo?.naturalWidth && logo.naturalHeight) {
@@ -66,25 +71,35 @@ export async function exportJoinPoster(
       const height = logo.naturalHeight * ratio;
       context.drawImage(logo, (POSTER_WIDTH - width) / 2, 43 + (96 - height) / 2, width, height);
     }
-    context.fillStyle = pale;
-    context.font = "34px Georgia, serif";
+    context.fillStyle = gold;
+    context.font = "37px Georgia, serif";
     context.fillText(name === "MR LOURAN" ? "Mr. Louran" : name, 210, 167, 338);
     text(tagline.toUpperCase(), 203, 12, 600, "#d4ad75");
-    context.strokeStyle = "#997445";
+    context.fillStyle = gold;
+    context.save();
+    context.translate(210, 230);
+    context.rotate(Math.PI / 4);
+    context.fillRect(-2, -2, 4, 4);
+    context.restore();
+    context.strokeStyle = "#e4ba5166";
     context.beginPath();
-    context.moveTo(120, 225);
-    context.lineTo(300, 225);
+    context.moveTo(153, 230);
+    context.lineTo(199, 230);
+    context.moveTo(221, 230);
+    context.lineTo(267, 230);
     context.stroke();
-    context.fillStyle = "#fff8eb";
+    context.fillStyle = "#fffdf7";
     context.beginPath();
     context.roundRect(82, 262, 256, 256, 13);
     context.fill();
+    context.strokeStyle = gold;
+    context.stroke();
     text("Scan to join", 552, 19, 600, pale);
     const rewardCopy = reward.replace(/^Earn free /i, "Earn a free ");
-    text([progress, rewardCopy].filter(Boolean).join(" "), 580, 13, 400, "#e0d4bc");
-    context.fillStyle = "#765638";
+    text([progress, rewardCopy].filter(Boolean).join(" "), 580, 13, 400, "#d2d2d2");
+    context.fillStyle = "#e4ba5155";
     context.fillRect(150, 623, 120, 1);
-    text("Powered by getbeloyal.app", 654, 11, 500, "#c9af8b");
+    text("Powered by getbeloyal.app", 654, 11, 500, "#b8b8b8");
   } else if (brand === "gourmeal") {
     drawGourmealJoinPoster(context, tagline, progress, reward);
   } else if (brand === "mb-vape") {
