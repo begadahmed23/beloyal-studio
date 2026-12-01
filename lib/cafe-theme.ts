@@ -1,3 +1,4 @@
+import { BLACK_GOLD_THEME, BLACK_GOLD_COLORS } from "./business/black-gold";
 import { PHARMACY_COLORS } from "./pharmacy/branding";
 import type { CSSProperties } from "react";
 import type { BusinessType } from "@prisma/client";
@@ -6,7 +7,7 @@ export type CafeThemeName =
   | "MODERN_MINIMAL"
   | "DARK_LUXURY"
   | "MEDITERRANEAN_BLUE"
-  | "ORGANIC"
+  | "BLACK_GOLD"
   | "RED_ORANGE_LIGHT"
   | "RED_ORANGE_DARK";
 
@@ -173,33 +174,27 @@ const themes: Record<Exclude<CafeThemeName, "RED_ORANGE_LIGHT" | "RED_ORANGE_DAR
     radiusMedium: "18px",
   },
 
-  ORGANIC: {
-    pageBackground: "#edf0e5",
-    surface: "#fafbf5",
-    surfaceRaised: "#e1e6d6",
-    border: "rgba(67, 83, 51, 0.14)",
-
-    textPrimary: "#263122",
-    textSecondary: "#556849",
-    textMuted: "#7d8974",
-
-    accent: "#758b64",
-    accentHover: "#637856",
-    accentSoft: "rgba(117, 139, 100, 0.14)",
-    accentText: "#f9fbf5",
-
-    success: "#4e7d5f",
-    warning: "#b58943",
-    danger: "#b65f59",
-
-    inputBackground: "#fcfdf8",
-    inputBorder: "rgba(67, 83, 51, 0.16)",
-
-    buttonText: "#ffffff",
-    cardShadow: "0 24px 70px rgba(63, 80, 48, 0.13)",
-
-    radiusLarge: "28px",
-    radiusMedium: "18px",
+  BLACK_GOLD: {
+    pageBackground: BLACK_GOLD_COLORS[2],
+    surface: "#13110e",
+    surfaceRaised: "#201b13",
+    border: "#5d4b2b",
+    textPrimary: "#fff7e6",
+    textSecondary: "#e0d4bc",
+    textMuted: "#bcb096",
+    accent: BLACK_GOLD_COLORS[0],
+    accentHover: BLACK_GOLD_COLORS[1],
+    accentSoft: "#302612",
+    accentText: "#100c06",
+    success: "#8dcca0",
+    warning: "#f4d98c",
+    danger: "#ffaaa0",
+    inputBackground: "#191611",
+    inputBorder: "#78603a",
+    buttonText: "#100c06",
+    cardShadow: "0 24px 72px #000000a6, inset 0 1px #e4ba5133",
+    radiusLarge: "20px",
+    radiusMedium: "12px",
   },
 };
 
@@ -299,7 +294,7 @@ export function getDefaultBusinessTheme(businessType: ThemeBusinessType): CafeTh
     case "BARBERSHOP": return "DARK_LUXURY";
     case "PHARMACY": return "MODERN_MINIMAL";
     case "VAPE": return "MODERN_MINIMAL";
-    case "OTHER": return "ORGANIC";
+    case "OTHER": return "MODERN_MINIMAL";
     case "RESTAURANT": return "RED_ORANGE_LIGHT";
     default: return "COFFEE_CLASSIC";
   }
@@ -329,7 +324,7 @@ export function getBusinessTheme(
   businessType: ThemeBusinessType,
   saved?: BrandColors,
 ): CafeThemeConfig {
-  if (businessType === "RESTAURANT" && isRestaurantPalette(themeName)) return getDashboardTheme(themeName, saved);
+  if (themeName === BLACK_GOLD_THEME || (businessType === "RESTAURANT" && isRestaurantPalette(themeName))) return getDashboardTheme(themeName, saved);
   const base = businessType === "BARBERSHOP"
     ? barberThemes[themeName as CafeThemeName] ?? barberThemes.DARK_LUXURY!
     : getCafeTheme(themeName);
@@ -371,12 +366,10 @@ export function getBusinessThemeColors(
   businessType: ThemeBusinessType,
 ): [string, string, string] {
   if (businessType === "RESTAURANT" && isRestaurantPalette(themeName)) return getDashboardThemeColors(themeName);
+  if (themeName === BLACK_GOLD_THEME) return [...BLACK_GOLD_COLORS];
   if (businessType === "PHARMACY") return [...PHARMACY_COLORS];
   if (businessType === "VAPE" && themeName === "MODERN_MINIMAL") {
     return ["#71523d", "#b49072", "#f8f5ef"];
-  }
-  if (businessType === "OTHER" && themeName === "ORGANIC") {
-    return ["#426453", "#819788", "#eef1e9"];
   }
   if (businessType === "BARBERSHOP") {
     if (themeName === "MODERN_MINIMAL") {
@@ -402,17 +395,13 @@ export function getBusinessThemeColors(
     return ["#5F8994", "#426C77", "#EAF3F5"];
   }
 
-  if (themeName === "ORGANIC") {
-    return ["#758B64", "#556849", "#EDF0E5"];
-  }
-
   return ["#7B4F35", "#6F4A35", "#F3EDE5"];
 }
 
 export function getCafeTheme(
   themeName: CafeThemeName | string
 ): CafeThemeConfig {
-  if (themeName in themes) {
+  if (Object.hasOwn(themes, themeName)) {
     return themes[themeName as keyof typeof themes];
   }
 
@@ -463,23 +452,7 @@ const dashboardThemes: Record<Exclude<DashboardThemeName, "RED_ORANGE_LIGHT" | "
     inputBackground: "#fafafa",
     inputBorder: "#777777",
   },
-  ORGANIC: {
-    ...sharedTheme,
-    pageBackground: "#e4e7db",
-    surface: "#f1f3e9",
-    surfaceRaised: "#d5dccb",
-    border: "#c6cebc",
-    textPrimary: "#253129",
-    textSecondary: "#465346",
-    textMuted: "#546052",
-    accent: "#395447",
-    accentHover: "#2b4237",
-    accentSoft: "#e0e8d9",
-    accentText: "#f3f6ee",
-    buttonText: "#f3f6ee",
-    inputBackground: "#e8ecdf",
-    inputBorder: "#7d8976",
-  },
+  BLACK_GOLD: themes.BLACK_GOLD,
   PHARMACY_PURPLE: {
     ...sharedTheme,
     pageBackground: PHARMACY_COLORS[2], surface: "#FFFCF6", surfaceRaised: "#F2E5D4", border: "#DDC9AC",
@@ -575,7 +548,7 @@ export const dashboardThemeOptions: BusinessThemeOption[] = [
   { value: "MEDITERRANEAN_BLUE", label: "Blue and White", description: "Blue accents on white." },
   { value: "DARK_LUXURY", label: "Black", description: "White accents on black." },
   { value: "MODERN_MINIMAL", label: "Beige", description: "Beige with charcoal accents." },
-  { value: "ORGANIC", label: "Green", description: "Green accents on light green." },
+  { value: BLACK_GOLD_THEME, label: "Black & Gold", description: "Warm gold detailing on jet black." },
   { value: "PHARMACY_PURPLE", label: "Purple", description: "Alma burgundy, gold and warm cream." },
   { value: "APPLE_GREEN", label: "Apple Green", description: "Apple green and dark green with stone and sand." },
 ];
@@ -585,7 +558,7 @@ export function isDashboardTheme(value: unknown): value is DashboardThemeName {
 }
 
 export function getDashboardThemeColors(themeName: DashboardThemeName): [string, string, string] {
-  const theme = isRestaurantPalette(themeName) ? restaurantThemes[themeName] : dashboardThemes[themeName];
+  const theme = isRestaurantPalette(themeName) ? restaurantThemes[themeName] : dashboardThemes[themeName] ?? dashboardThemes.MODERN_MINIMAL;
   return [theme.accent, theme.accentHover, theme.pageBackground];
 }
 
@@ -616,7 +589,7 @@ const previousRestaurantColors = {
 } as const;
 
 export function getDashboardTheme(themeName: DashboardThemeName, saved?: BrandColors): CafeThemeConfig {
-  const base = isRestaurantPalette(themeName) ? restaurantThemes[themeName] : dashboardThemes[themeName];
+  const base = isRestaurantPalette(themeName) ? restaurantThemes[themeName] : dashboardThemes[themeName] ?? dashboardThemes.MODERN_MINIMAL;
   const defaults = getDashboardThemeColors(themeName);
   const values = [saved?.primaryColor, saved?.secondaryColor, saved?.backgroundColor].map((color, i) =>
     color && /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : defaults[i],

@@ -1,5 +1,5 @@
 import { dashboardPaletteSelect, dashboardPaletteUpdate, getDashboardPalette } from "@/lib/business/dashboard-palette";
-import { isDashboardTheme, isRestaurantPalette } from "@/lib/cafe-theme";
+import { getDashboardThemeColors, isDashboardTheme, isRestaurantPalette } from "@/lib/cafe-theme";
 import { NextRequest, NextResponse } from "next/server";
 import {
   Prisma,
@@ -356,7 +356,8 @@ export async function PATCH(
       );
     }
 
-    if (isRestaurantPalette(theme) && existing.businessType !== "RESTAURANT") {
+    if ((isRestaurantPalette(theme) && existing.businessType !== "RESTAURANT") ||
+        (theme === "BLACK_GOLD" && existing.businessType !== "BARBERSHOP")) {
       return NextResponse.json({ message: "Choose a palette for this business type." }, { status: 400 });
     }
     const palette: Parameters<typeof dashboardPaletteUpdate>[0] = { theme };
@@ -375,6 +376,10 @@ export async function PATCH(
       }
     }
     Object.assign(data, dashboardPaletteUpdate(palette, existing.dashboardPaletteOverride));
+    if (theme === "BLACK_GOLD") {
+      const [primaryColor, secondaryColor, backgroundColor] = getDashboardThemeColors(theme);
+      Object.assign(data, { theme, primaryColor, secondaryColor, backgroundColor });
+    }
 
     if ("rewardTarget" in body) {
       const value = Number(body.rewardTarget);

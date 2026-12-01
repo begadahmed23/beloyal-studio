@@ -1246,7 +1246,8 @@ const visibleStamps = rewardReady
     isLightColor(backgroundColor);
 
   const isKekaCream = isKeka && customer.cafe.theme === "MODERN_MINIMAL";
-  const cardBackground = customer.cafe.businessType === "RESTAURANT" ? restaurantTheme?.surface ?? backgroundColor : gourmeal ? GOURMEAL.stone : isLoretto
+  const blackGold = customer.cafe.theme === "BLACK_GOLD" ? getDashboardTheme("BLACK_GOLD", brand) : null;
+  const cardBackground = blackGold?.surface ?? (customer.cafe.businessType === "RESTAURANT" ? restaurantTheme?.surface ?? backgroundColor : gourmeal ? GOURMEAL.stone : isLoretto
     ? backgroundColor
     : isKeka
       ? (isKekaCream ? "#FFF6E6" : "#741A1D")
@@ -1258,7 +1259,7 @@ const visibleStamps = rewardReady
         backgroundColor,
         primaryColor,
         pageIsLight ? (isRetail ? 0.95 : 0.78) : 0.7,
-      );
+      ));
 
   const cardIsLight =
     isLightColor(cardBackground);
@@ -1275,9 +1276,9 @@ const visibleStamps = rewardReady
     ? withAlpha("#171717", 0.5)
     : withAlpha("#FFFFFF", 0.48));
 
-  const cardBorder = cardIsLight
+  const cardBorder = blackGold?.border ?? (cardIsLight
     ? withAlpha("#000000", 0.1)
-    : withAlpha("#FFFFFF", 0.1);
+    : withAlpha("#FFFFFF", 0.1));
 
   const surfaceColor = cardIsLight
     ? withAlpha("#000000", 0.035)
@@ -1390,7 +1391,7 @@ const visibleStamps = rewardReady
         WebkitTextSizeAdjust: "100%",
         textSizeAdjust: "100%",
         color: textPrimary,
-        background: gourmeal ? `linear-gradient(180deg,${GOURMEAL.stone},${GOURMEAL.sand})` : isLoretto
+        background: blackGold ? "radial-gradient(ellipse at top, #231908, #000 55%)" : gourmeal ? `linear-gradient(180deg,${GOURMEAL.stone},${GOURMEAL.sand})` : isLoretto
           ? getLorettoPageTheme(customer.cafe.theme).background
           : fireyCard
             ? `radial-gradient(ellipse at 50% 0%, #3b1b10 0, transparent 460px), ${backgroundColor}`

@@ -387,7 +387,7 @@ test('Studio and the owning business admin can delete completed history entries'
     '@/lib/require-active-cafe': {requireActiveCafe: async()=>({allowed:true})},
     '@/lib/wallet/config': {walletUpdatesEnabled:()=>true},
     '@/lib/prisma': {prisma:{cafe:{findFirst:async()=>({rewardName:'Free Cookie',rewardTarget:7,businessType:'CAFE'})}}},
-    '@/lib/wallet/notification-settings': {getWalletNotificationSettings:async()=>({stampSuffix:'',rewardSuffix:''}),saveWalletNotificationSettings:async()=>{saved++}},
+    '@/lib/wallet/notification-settings': {getWalletNotificationSettings:async()=>({stampSuffix:'',rewardSuffix:''}),saveWalletNotificationSettings:async()=>{saved++; return true;}},
   })('app/api/wallet/notifications/route.ts'); }
   const studio = { ...admin, isSuperAdmin: true, user: { ...admin.user, role: 'SUPER_ADMIN' } };
   const req = body => new NextRequest('https://example.com/api/wallet/notifications',{method:'POST',headers:{origin:'https://example.com','content-type':'application/json'},body:JSON.stringify(body)});
@@ -424,6 +424,7 @@ test('wallet notification settings remain scoped to each business', async (t) =>
     else process.env.UPSTASH_REDIS_REST_TOKEN = originalToken;
   });
   const lib = loader({
+    '../prisma': { prisma: { cafe: { findUnique: async () => ({ walletNotificationSettings: null }) } } },
     './campaign-access': { WALLET_CAMPAIGN_PILOT_CAFE_ID: 'pilot' },
     './updates': { passKey: id => id, walletRedis: () => ({
       get: async key => key.endsWith(':other')
@@ -452,11 +453,11 @@ test('business admins can edit nearby wording without changing branch configurat
       '@/lib/require-active-cafe': { requireActiveCafe: async () => ({ allowed: true }) },
       '@/lib/prisma': { prisma: { cafe: {
         findFirst: async () => ({ rewardName: 'Reward', rewardTarget: 6, businessType: 'VAPE' }),
-        update: async () => { refreshed++; },
       } } },
+      '@/lib/wallet/updates': { scheduleBusinessWalletUpdate: () => { refreshed++; } },
       '@/lib/wallet/notification-settings': {
         getWalletNotificationSettings: async () => settings,
-        saveWalletNotificationSettings: async (_, value) => { settings = value; },
+        saveWalletNotificationSettings: async (_, value) => { settings = value; return true; },
       },
       '@/lib/wallet/google': { updateGoogleWalletClass: async () => { throw new Error('Apple message edits should not change Google settings'); } },
     })('app/api/wallet/notifications/route.ts');
@@ -472,6 +473,8 @@ test('business admins can edit nearby wording without changing branch configurat
   assert.equal((await route().PATCH(patch(payload, 'https://other.example'))).status, 403);
   assert.equal((await route().PATCH(patch({ ...payload, nearbyEnabled: false }))).status, 400);
   assert.equal((await route().PATCH(patch({ ...payload, edits: [{ ...edit, latitude: 30.5 }] }))).status, 409);
+  assert.equal((await route().PATCH(patch({ ...payload, edits: [{ ...edit, message: "<script>" }] }))).status, 400);
+  assert.equal((await route().PATCH(patch({ ...payload, edits: [{ ...edit, message: "x".repeat(17_000) }] }))).status, 413);
   assert.equal((await route().PATCH(patch(payload))).status, 200);
   assert.equal(refreshed, 1);
   assert.deepEqual(settings, {

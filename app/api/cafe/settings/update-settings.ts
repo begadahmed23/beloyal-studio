@@ -10,18 +10,20 @@ export async function updateCafeSettings(
 ) {
   const { theme, primaryColor, secondaryColor, backgroundColor, ...settings } = validateCafeSettingsPatch(body);
 
-  const restaurantColors = isRestaurantPalette(theme) ? getDashboardThemeColors(theme) : null;
+  const restaurantTheme = isRestaurantPalette(theme);
+  const blackGold = theme === "BLACK_GOLD";
+  const cardColors = restaurantTheme || blackGold ? getDashboardThemeColors(theme) : null;
   const cafe = await prisma.cafe.update({
     where: {
       id: cafeId,
-      ...(restaurantColors && { businessType: "RESTAURANT" }),
+      ...(restaurantTheme && { businessType: "RESTAURANT" }),
       ...(theme === "PHARMACY_PURPLE" && { businessType: "PHARMACY" }),
-      ...(theme === "ORGANIC" && { businessType: { not: "PHARMACY" } }),
+      ...(blackGold && { businessType: "BARBERSHOP" }),
     },
     data: {
       ...settings, ...dashboardPaletteUpdate({ theme, primaryColor, secondaryColor, backgroundColor }),
-      ...(restaurantColors && isRestaurantPalette(theme) && {
-        theme, primaryColor: restaurantColors[0], secondaryColor: restaurantColors[1], backgroundColor: restaurantColors[2],
+      ...(cardColors && (restaurantTheme || blackGold) && {
+        theme, primaryColor: cardColors[0], secondaryColor: cardColors[1], backgroundColor: cardColors[2],
       }),
     },
     select: {

@@ -1,5 +1,5 @@
 import { getRewardName } from "@/lib/business/terminology";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/require-auth";
@@ -8,10 +8,39 @@ import { configuredWalletLocations, DEFAULT_WALLET_NOTIFICATIONS, DEFAULT_PHARMA
 import { getLoyaltyProgressTarget } from "@/lib/business/loyalty-target";
 import { getWalletNotificationSettings, saveWalletNotificationSettings } from "@/lib/wallet/notification-settings";
 import { googleWalletEnabled, updateGoogleWalletClass } from "@/lib/wallet/google";
+import { scheduleBusinessWalletUpdate } from "@/lib/wallet/updates";
+export const maxDuration = 120;
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 const suffix = z.string().trim().max(100).refine(value => !/[\u0000-\u001f]/.test(value), "Use a single line of text.");
+const nearbyText = z.string().max(100)
+  .refine(value => !/[<>\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/u.test(value), "Use one line of plain text.")
+  .transform(value => value.trim());
+const nearbyMessage = nearbyText.refine(value => value.length > 0);
+
+async function readBody(request: NextRequest) {
+  const reader = request.body?.getReader();
+  if (!reader) return { status: 400 } as const;
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let size = 0;
+  let text = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 16_384) {
+        await reader.cancel();
+        return { status: 413 } as const;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return { status: 200, body: JSON.parse(text + decoder.decode()) } as const;
+  } catch {
+    return { status: 400 } as const;
+  }
+}
 const allowedMaps = (u: URL) => u.protocol === "https:" && !u.username && !u.password && !u.port && ["maps.app.goo.gl","goo.gl","www.google.com","maps.google.com","google.com"].includes(u.hostname);
 async function resolveMapsLink(link: string) {
  let u = new URL(link);
@@ -27,8 +56,8 @@ async function resolveMapsLink(link: string) {
  throw new Error("Could not find the exact business pin. Open Maps, select the pin and copy its full link.");
 }
 const schema = z.object({ cafeId: z.string().min(1).max(100), stampSuffix: suffix, rewardSuffix: suffix, resetSuffix: suffix.optional(), pharmacyMissingMessage: suffix.optional(), pharmacyStaffReminder: suffix.optional(), pharmacyGoogleMessage: suffix.optional(),
-  nearbyLocations: z.array(z.object({name:z.string().trim().min(1).max(80),mapsUrl:z.string().max(1200).optional(),latitude:z.number().finite().min(-90).max(90).nullable(),longitude:z.number().finite().min(-180).max(180).nullable(),message:suffix.min(1)}).strict()).max(10).optional(),
-  nearbyEnabled: z.boolean().optional(), nearbyMessage: suffix.optional(),
+  nearbyLocations: z.array(z.object({name:z.string().trim().min(1).max(80),mapsUrl:z.string().max(1200).optional(),latitude:z.number().finite().min(-90).max(90).nullable(),longitude:z.number().finite().min(-180).max(180).nullable(),message:nearbyMessage}).strict()).max(10).optional(),
+  nearbyEnabled: z.boolean().optional(), nearbyMessage: nearbyMessage.optional(),
   nearbyLatitude: z.number().finite().min(-90).max(90).nullable().optional(),
   nearbyLongitude: z.number().finite().min(-180).max(180).nullable().optional(),
   nearbyMaxDistance: z.number().int().min(50).max(1000).nullable().transform(value => value ?? 150).optional(),
@@ -41,7 +70,7 @@ const nearbyMessageSchema = z.object({
     latitude: z.number().min(-90).max(90),
     longitude: z.number().min(-180).max(180),
     previousMessage: suffix,
-    message: suffix.refine(value => value.length > 0),
+    message: nearbyMessage,
   }).strict()).min(1).max(10).refine(edits => new Set(edits.map(edit => edit.index)).size === edits.length),
 }).strict();
 
@@ -55,7 +84,9 @@ async function handle(request: NextRequest) {
   const writing = request.method !== "GET";
   if (writing && request.headers.get("origin") !== request.nextUrl.origin) return json({ message: "Invalid request origin." }, 403);
   if (Number(request.headers.get("content-length") ?? 0) > 16384) return json({ message: "Request too large." }, 413);
-  const body = writing ? await request.json().catch(() => null) : null;
+  const result = writing ? await readBody(request) : null;
+  if (result && result.status !== 200) return json({ message: result.status === 413 ? "Request too large." : "Invalid JSON." }, result.status);
+  const body = result?.body;
   const cafeId = body?.cafeId ?? request.nextUrl.searchParams.get("cafeId");
   if (typeof cafeId !== "string" || (!auth.isSuperAdmin && cafeId !== auth.cafeId)) return json({ message: "Business access denied." }, 403);
   const cafe = await prisma.cafe.findFirst({ where: { id: cafeId, isActive: true },  });
@@ -80,9 +111,10 @@ async function handle(request: NextRequest) {
             ...location, message: edits.get(index)?.message ?? location.message,
           })) }
         : { ...current, nearbyMessage: edits.get(0)?.message ?? current.nearbyMessage };
-      await saveWalletNotificationSettings(cafeId, settings);
-      // Mark existing passes stale so the updated text is included on their next refresh.
-      await prisma.cafe.update({ where: { id: cafeId }, data: { updatedAt: new Date() }, select: { id: true } });
+      if (!await saveWalletNotificationSettings(cafeId, settings, cafe.updatedAt)) {
+        return json({ message: "Nearby settings changed. Refresh the page and try again." }, 409);
+      }
+      scheduleBusinessWalletUpdate(cafeId);
     }
   }
   if (request.method === "POST") {
@@ -99,8 +131,16 @@ async function handle(request: NextRequest) {
     void _locations;
     const settings = { ...current, ...rest, ...(locations ? {nearbyLocations:locations}: {}) };
     if (settings.nearbyEnabled && (settings.nearbyLocations ? settings.nearbyLocations.length === 0 : (settings.nearbyLatitude == null || settings.nearbyLongitude == null || !settings.nearbyMessage?.trim()))) return json({ message: "Add your business’s latitude, longitude and nearby message before enabling nearby reminders." }, 400);
-    await saveWalletNotificationSettings(cafeId, settings);
-    if (auth.isSuperAdmin && Object.keys(parsed.data).some(key => key.startsWith("nearby"))) await updateGoogleWalletClass(cafe, settings);
+    if (!await saveWalletNotificationSettings(cafeId, settings, cafe.updatedAt)) {
+      return json({ message: "Wallet settings changed. Refresh the page and try again." }, 409);
+    }
+    if (auth.isSuperAdmin && Object.keys(parsed.data).some(key => key.startsWith("nearby"))) {
+      after(async () => {
+        try { await updateGoogleWalletClass(cafe, settings); }
+        catch { console.error("Google Wallet location sync failed", { cafeId }); }
+      });
+      scheduleBusinessWalletUpdate(cafeId);
+    }
   }
   return json({ pharmacyGoogleNoticesEnabled: cafe.businessType === "PHARMACY" && process.env.PHARMACY_GOOGLE_GENERIC_NOTICES === "true" && googleWalletEnabled(), settings: { ...(cafe.businessType === "PHARMACY" ? DEFAULT_PHARMACY_MESSAGES : {}), ...(await getWalletNotificationSettings(cafeId) ?? DEFAULT_WALLET_NOTIFICATIONS) }, rewardName: getRewardName(cafe), target: getLoyaltyProgressTarget(cafe) });
 }

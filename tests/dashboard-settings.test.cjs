@@ -12,7 +12,7 @@ function load(path, resolve = require) {
   return exports;
 }
 
-const themes = load("lib/cafe-theme.ts", id => id === "./pharmacy/branding" ? load("lib/pharmacy/branding.ts") : require(id));
+const themes = load("lib/cafe-theme.ts", id => id === "./pharmacy/branding" ? load("lib/pharmacy/branding.ts") : id === "./business/black-gold" ? load("lib/business/black-gold.ts") : require(id));
 const validation = load("app/api/cafe/settings/validation.ts", (id) =>
   id === "@/lib/cafe-theme" ? themes : require(id),
 );
@@ -73,7 +73,7 @@ test("saving dashboard branding leaves the customer card palette intact", () => 
 });
 
 test("Apple Green changes dashboard colors while preserving the palette used by the join page", () => {
-  const business = { ...savedBusiness, dashboardTheme: "ORGANIC", dashboardPrimaryColor: "#395447" };
+  const business = { ...savedBusiness, dashboardTheme: "MODERN_MINIMAL", dashboardPrimaryColor: "#395447" };
   const branding = validation.validateCafeSettingsPatch({ section: "branding", theme: "APPLE_GREEN" });
   const updated = { ...business, ...dashboardPaletteUpdate(branding) };
   const dashboard = getDashboardPalette(updated);
@@ -87,5 +87,11 @@ test("Apple Green changes dashboard colors while preserving the palette used by 
 
   const custom = dashboardPaletteUpdate({ backgroundColor: "#eeeeee" }, updated.dashboardPaletteOverride);
   assert.equal(getDashboardPalette({ ...updated, ...custom }).backgroundColor, "#eeeeee");
-  assert.equal(getDashboardPalette({ ...updated, ...dashboardPaletteUpdate({ theme: "ORGANIC" }) }).theme, "ORGANIC");
+  assert.equal(getDashboardPalette({ ...updated, ...dashboardPaletteUpdate({ theme: "MODERN_MINIMAL" }) }).theme, "MODERN_MINIMAL");
+});
+
+test("the old Green preset is unavailable while Black & Gold can be selected", () => {
+  assert.throws(() => validation.validateCafeSettingsPatch({ section: "branding", theme: "ORGANIC" }), /Invalid business theme/);
+  assert.equal(themes.getDefaultBusinessTheme("OTHER"), "MODERN_MINIMAL");
+  assert.deepEqual(themes.getBusinessThemeColors("BLACK_GOLD", "BARBERSHOP"), ["#e4ba51", "#f4d98c", "#000000"]);
 });

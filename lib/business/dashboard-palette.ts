@@ -63,7 +63,7 @@ export function getDashboardPalette(cafe: Parameters<typeof getBaseDashboardPale
   const candidate = getCustomDashboardPalette(cafe.dashboardPaletteOverride);
   const override = candidate?.theme === PHARMACY_PURPLE_DASHBOARD_THEME && cafe.businessType !== "PHARMACY" ? null : candidate;
   const base = override ? { ...override, hasDashboardPalette: true } : getBaseDashboardPalette(cafe);
-  if (cafe.businessType === "PHARMACY" && (base.theme === "ORGANIC" || base.theme === PHARMACY_PURPLE_DASHBOARD_THEME)) {
+  if (cafe.businessType === "PHARMACY" && base.theme === PHARMACY_PURPLE_DASHBOARD_THEME) {
     const [primaryColor, secondaryColor, backgroundColor] = getDashboardThemeColors(PHARMACY_PURPLE_DASHBOARD_THEME);
     return { theme: PHARMACY_PURPLE_DASHBOARD_THEME, primaryColor, secondaryColor, backgroundColor, hasDashboardPalette: true };
   }
