@@ -153,18 +153,20 @@ export async function createAppleWalletPass(
   const stripHeight = medicationOnFront || (!points && vapeShop) ? 144 : 123;
   const locations = walletLocations(notificationSettings);
   const nearby = locations.length ? notificationSettings : null;
+  const [icon1x, icon2x, logo1x, logo2x, strip1x, strip2x, signerCert, signerKey, wwdr] = await Promise.all([
+    sharp(icon).resize(iconSize, iconSize).png().toBuffer(),
+    sharp(icon).resize(iconSize * 2, iconSize * 2).png().toBuffer(),
+    sharp(logo).resize(logoWidth, logoHeight).png().toBuffer(),
+    sharp(logo).resize(logoWidth * 2, logoHeight * 2).png().toBuffer(),
+    sharp(strip).resize(375, stripHeight).png().toBuffer(),
+    sharp(strip).resize(750, stripHeight * 2).png().toBuffer(),
+    credential("CERT", passType), credential("KEY", passType), credential("WWDR"),
+  ]);
   const pass = new PKPass(
-    { "icon.png": await sharp(icon).resize(iconSize, iconSize).png().toBuffer(),
-      "icon@2x.png": await sharp(icon).resize(iconSize * 2, iconSize * 2).png().toBuffer(),
-      "icon@3x.png": icon,
-      "logo.png": await sharp(logo).resize(logoWidth, logoHeight).png().toBuffer(),
-      "logo@2x.png": await sharp(logo).resize(logoWidth * 2, logoHeight * 2).png().toBuffer(),
-      "logo@3x.png": logo,
-      ...(!medicationOnFront || medicationGrid ? { "strip.png": await sharp(strip).resize(375, stripHeight).png().toBuffer(),
-      "strip@2x.png": await sharp(strip).resize(750, stripHeight * 2).png().toBuffer(),
-      "strip@3x.png": strip } : {}) },
-    { signerCert: await credential("CERT", passType), signerKey: await credential("KEY", passType),
-      wwdr: await credential("WWDR"), signerKeyPassphrase: walletKeyPassphrase(passType) },
+    { "icon.png": icon1x, "icon@2x.png": icon2x, "icon@3x.png": icon,
+      "logo.png": logo1x, "logo@2x.png": logo2x, "logo@3x.png": logo,
+      "strip.png": strip1x, "strip@2x.png": strip2x, "strip@3x.png": strip },
+    { signerCert, signerKey, wwdr, signerKeyPassphrase: walletKeyPassphrase(passType) },
     { serialNumber: serial,
       passTypeIdentifier: passType,
       teamIdentifier: process.env.APPLE_WALLET_TEAM_ID!,

@@ -98,39 +98,50 @@ export async function createPrivatePharmacyApplePass(
 ) {
   const business = entry.kind === "customer" ? entry.pass.customer.cafe : entry.pass.cafe;
   const passType = type ?? businessWalletPassType(business.slug) ?? process.env.APPLE_WALLET_PASS_TYPE_ID!;
-  const settings = await getWalletNotificationSettings(business.id).catch(() => undefined) ?? DEFAULT_WALLET_NOTIFICATIONS;
+  const settingsPromise = getWalletNotificationSettings(business.id).catch(() => undefined).then(value => value ?? DEFAULT_WALLET_NOTIFICATIONS);
   if (entry.kind === "customer") {
     const { customer, cafeId, customerId, noticeIds } = entry.pass;
     const member = { ...customer, publicToken: customer.publicToken! };
-    const campaign = customer.marketingConsentAt && !customer.marketingWithdrawnAt ? await getWalletMessage(entry.serial).catch(() => null) : null;
+    const campaignPromise = customer.marketingConsentAt && !customer.marketingWithdrawnAt ? getWalletMessage(entry.serial).catch(() => null) : Promise.resolve(null);
     if (!customer.pharmacyIdentityVerifiedAt || !hasPharmacyWalletConsent(customer)) {
+      const [settings, campaign] = await Promise.all([settingsPromise, campaignPromise]);
       return createAppleWalletPass(member, campaign, settings, passType, { serial: entry.serial });
     }
-    const missing = await db.pharmacyMissingMedication.findMany({
-      where: { cafeId, customerId, resolvedAt: null },
-      select: { id: true, medicationId: true, encryptedName: true }, orderBy: [{ recordedAt: "asc" }, { id: "asc" }],
-    });
-    const recurring = await db.pharmacyMedication.findMany({
-      where: { cafeId, customerId, archivedAt: null },
-      select: { id: true, encryptedName: true }, orderBy: { id: "asc" },
-    });
+    const [settings, campaign, missing, recurring] = await Promise.all([
+      settingsPromise, campaignPromise,
+      db.pharmacyMissingMedication.findMany({
+        where: { cafeId, customerId, resolvedAt: null },
+        select: { id: true, medicationId: true, encryptedName: true }, orderBy: [{ recordedAt: "asc" }, { id: "asc" }],
+      }),
+      db.pharmacyMedication.findMany({
+        where: { cafeId, customerId, archivedAt: null },
+        select: { id: true, encryptedName: true }, orderBy: { id: "asc" },
+      }),
+    ]);
     const monthlyMedications = recurring.map(row => decryptMedication(row.encryptedName, { cafeId, customerId, id: row.id }));
-    if (monthlyMedications.length) await pharmacyAudit(db, cafeId, "customer-wallet", "MONTHLY_MEDICATION_LIST_SERVED", customerId);
     const missingItems = missing.map(row => ({
       id: row.id, name: decryptMedication(row.encryptedName, { cafeId, customerId, id: row.medicationId }),
     }));
     const notifyIds = new Set(noticeIds);
     const names = includeMedicationNotice ? missingItems.filter(item => notifyIds.has(item.id)).map(item => item.name) : [];
-    if (names.length) await pharmacyAudit(db, cafeId, "customer-wallet", "MEDICATION_NOTICE_SERVED", customerId);
     const notice = names.length ? pharmacyCustomerMessage(settings, names) : undefined;
-    return createAppleWalletPass(member, campaign, settings, passType, { serial: entry.serial, notice, monthlyMedications, missingMedications: missingItems.map(item => item.name) });
+    // Retain required audit writes; overlap them with rendering, and await
+    // every audit before releasing the signed pass.
+    const [pass] = await Promise.all([
+      createAppleWalletPass(member, campaign, settings, passType, { serial: entry.serial, notice, monthlyMedications, missingMedications: missingItems.map(item => item.name) }),
+      monthlyMedications.length ? pharmacyAudit(db, cafeId, "customer-wallet", "MONTHLY_MEDICATION_LIST_SERVED", customerId) : Promise.resolve(),
+      names.length ? pharmacyAudit(db, cafeId, "customer-wallet", "MEDICATION_NOTICE_SERVED", customerId) : Promise.resolve(),
+    ]);
+    return pass;
   }
 
-  const icon = await renderPharmacyWalletIcon(87);
+  const [settings, icon, icon1x, icon2x, signerCert, signerKey, wwdr] = await Promise.all([
+    settingsPromise, renderPharmacyWalletIcon(87), renderPharmacyWalletIcon(29), renderPharmacyWalletIcon(58),
+    walletCredential("CERT", passType), walletCredential("KEY", passType), walletCredential("WWDR"),
+  ]);
   const pass = new PKPass(
-    { "icon.png": await renderPharmacyWalletIcon(29), "icon@2x.png": await renderPharmacyWalletIcon(58), "icon@3x.png": icon },
-    { signerCert: await walletCredential("CERT", passType), signerKey: await walletCredential("KEY", passType),
-      wwdr: await walletCredential("WWDR"), signerKeyPassphrase: walletKeyPassphrase(passType) },
+    { "icon.png": icon1x, "icon@2x.png": icon2x, "icon@3x.png": icon },
+    { signerCert, signerKey, wwdr, signerKeyPassphrase: walletKeyPassphrase(passType) },
     {
       serialNumber: entry.serial, passTypeIdentifier: passType, teamIdentifier: process.env.APPLE_WALLET_TEAM_ID!,
       description: "BeLoyal Pharmacy Staff", organizationName: "BeLoyal", logoText: "Pharmacy Staff", sharingProhibited: true,
