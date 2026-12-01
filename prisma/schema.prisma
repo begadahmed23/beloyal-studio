@@ -577,3 +577,35 @@ model PharmacyCustomerPass {
 
   @@unique([cafeId, customerId])
 }
+
+model MedicationCatalogueEntry {
+  key          String @id @db.VarChar(120)
+  approvedName String? @db.VarChar(120)
+  mergedInto   String? @db.VarChar(120)
+  createdAt    DateTime @default(now())
+  target       MedicationCatalogueEntry? @relation("MedicationAliases", fields: [mergedInto], references: [key], onDelete: Cascade)
+  aliases      MedicationCatalogueEntry[] @relation("MedicationAliases")
+  submissions  MedicationCatalogueSubmission[]
+
+  @@index([mergedInto])
+}
+
+model MedicationCatalogueSubmission {
+  cafeId String
+  key    String @db.VarChar(120)
+  name   String @db.VarChar(120)
+  createdAt DateTime @default(now())
+  entry  MedicationCatalogueEntry @relation(fields: [key], references: [key], onDelete: Cascade)
+
+  @@id([cafeId, key])
+  @@index([key])
+}
+
+model MedicationCatalogueLimit {
+  cafeId   String
+  purpose  String
+  window   Int
+  count    Int
+
+  @@id([cafeId, purpose])
+}

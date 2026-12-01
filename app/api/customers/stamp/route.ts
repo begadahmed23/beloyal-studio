@@ -61,7 +61,8 @@ async function readRequestBody(request: NextRequest, maxBytes: number) {
 
   if (
     !contentType ||
-    !contentType.toLowerCase().includes("application/json")
+    (maxBytes === MAX_REQUEST_BODY_BYTES ? !contentType.toLowerCase().includes("application/json") :
+      contentType.split(";")[0].trim().toLowerCase() !== "application/json")
   ) {
     return {
       error: jsonResponse(
@@ -104,7 +105,6 @@ async function readRequestBody(request: NextRequest, maxBytes: number) {
     }
     parts.push(part.value);
   }
-  const rawBody = Buffer.concat(parts).toString("utf8");
 
   if (bodySize === 0) {
     return {
@@ -131,7 +131,7 @@ async function readRequestBody(request: NextRequest, maxBytes: number) {
 
   try {
     return {
-      data: JSON.parse(rawBody) as unknown,
+      data: JSON.parse(new TextDecoder("utf-8", { fatal: maxBytes !== MAX_REQUEST_BODY_BYTES }).decode(Buffer.concat(parts))) as unknown,
     };
   } catch {
     return {

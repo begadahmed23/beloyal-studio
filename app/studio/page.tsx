@@ -1,3 +1,4 @@
+import Link from "next/link";
 import LogoutButton from "@/components/auth/LogoutButton";
 import StudioDashboard from "@/components/studio/StudioDashboard";
 
@@ -75,6 +76,7 @@ export default function StudioPage() {
         </section>
 
         <a href="/studio/campaigns" className="mb-6 inline-flex min-h-12 items-center rounded-2xl bg-[#171719] px-5 py-3 text-sm font-medium text-white">Wallet campaigns →</a>
+        <Link href="/studio/medication-catalogue" className="mb-6 ms-3 inline-flex min-h-12 items-center rounded-2xl border border-black/10 bg-white px-5 py-3 text-sm font-medium">Medication catalogue</Link>
         <StudioDashboard />
       </div>
     </main>

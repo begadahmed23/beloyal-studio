@@ -3,6 +3,10 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hasPharmacyConsent, isEligibleForDirectPharmacyConsent } from "./consent";
 import type { PharmacyVisitInput } from "./input";
+import { registerMedicationNames } from "./catalogue";
+import { PharmacyError } from "./error";
+
+export { PharmacyError } from "./error";
 
 type Scope = { cafeId: string; customerId: string };
 type Medication = Scope & { id: string };
@@ -11,10 +15,6 @@ const staffReminderDelay = 24 * 60 * 60 * 1000;
 export const consentFields = {
   pharmacyConsentAt: true, pharmacyWalletConsentAt: true, pharmacyIdentityVerifiedAt: true, pharmacyConsentVersion: true, pharmacyConsentWithdrawnAt: true,
 } as const;
-
-export class PharmacyError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
-}
 
 function key() {
   const hex = process.env.PHARMACY_ENCRYPTION_KEY ?? "";
@@ -108,12 +108,14 @@ async function updateMedicationList(tx: Prisma.TransactionClient, scope: Scope, 
   }
 
   const newMissingIds: string[] = [];
+  const submittedNames: string[] = [];
   for (const item of visit.medications) {
     const row = item.id ? existing.get(item.id) : undefined;
     if (item.id && !row) throw new PharmacyError("Choose medications from this customer's profile.", 400);
     const identity = { ...scope, id: row?.id ?? randomUUID() };
     const name = item.name.replace(/\s+/gu, " ");
     const changed = !row || name !== decryptMedication(row.encryptedName, row);
+    if (changed) submittedNames.push(name);
     const encryptedName = changed ? encryptMedication(name, identity) : row!.encryptedName;
     if (!row) {
       await tx.pharmacyMedication.create({ data: { ...identity, encryptedName } });
@@ -143,14 +145,23 @@ async function updateMedicationList(tx: Prisma.TransactionClient, scope: Scope, 
     }
   }
 
+  await registerMedicationNames(tx, scope.cafeId, submittedNames);
   return { newMissingIds, reminderDueAt };
 }
 
 export async function editPharmacyProfile(scope: Scope, actorId: string, profile: Omit<PharmacyVisitInput, "requestId">) {
-  return prisma.$transaction(async tx => {
-    await updateMedicationList(tx, scope, actorId, profile, false);
-    await cancelResolvedPharmacyJobs(tx, scope);
-  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await prisma.$transaction(async tx => {
+        await updateMedicationList(tx, scope, actorId, profile, false);
+        await cancelResolvedPharmacyJobs(tx, scope);
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return;
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2034") throw error;
+      if (attempt === 2) throw new PharmacyError("The medication list changed. Reopen the profile and try again.", 409);
+    }
+  }
 }
 
 export async function recordPharmacyVisit(tx: Prisma.TransactionClient, scope: Scope, actorId: string, visit: PharmacyVisitInput) {

@@ -2,29 +2,28 @@
 
 import { useEffect, useState } from "react";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
+import MedicationNameInput from "./MedicationNameInput";
 import type { PharmacyVisitInput } from "@/lib/pharmacy/input";
 
 export type PharmacyMember = { id: string } | { token: string };
 type Profile = Omit<PharmacyVisitInput, "requestId">;
 type Checklist = Profile | null | undefined;
 
+function initialChecklist(selection: string) {
+  return {
+    selection, profile: undefined as Checklist, error: "", identityVerified: false,
+    canIssuePass: false, canRecordConsent: false, requestId: crypto.randomUUID(),
+  };
+}
+
 export function useMedicationChecklist(member?: PharmacyMember) {
-  const [profile, setProfile] = useState<Checklist>(undefined);
-  const [error, setError] = useState("");
-  const [identityVerified, setIdentityVerified] = useState(false);
-  const [canIssuePass, setCanIssuePass] = useState(false);
-  const [canRecordConsent, setCanRecordConsent] = useState(false);
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const id = member && "id" in member ? member.id : undefined;
   const token = member && "token" in member ? member.token : undefined;
+  const selection = id ? `id:${id}` : token ? `token:${token}` : "";
+  const [state, setState] = useState(() => initialChecklist(selection));
+  if (state.selection !== selection) setState(initialChecklist(selection));
 
   useEffect(() => {
-    setProfile(undefined);
-    setError("");
-    setIdentityVerified(false);
-    setCanIssuePass(false);
-    setCanRecordConsent(false);
-    setRequestId(crypto.randomUUID());
     if (!id && !token) return;
     const controller = new AbortController();
     void (async () => {
@@ -36,21 +35,29 @@ export function useMedicationChecklist(member?: PharmacyMember) {
         const body = await response.json();
         if (!response.ok) throw new Error(body.message);
         if (controller.signal.aborted) return;
-        setProfile(body.profile && {
-          revision: body.profile.revision,
-          medications: body.profile.medications.map((item: { id: string; name: string; supplied?: boolean }) => ({ ...item, supplied: item.supplied !== false })),
+        setState(current => current.selection !== selection ? current : {
+          ...current,
+          profile: body.profile && {
+            revision: body.profile.revision,
+            medications: body.profile.medications.map((item: { id: string; name: string; supplied?: boolean }) => ({ ...item, supplied: item.supplied !== false })),
+          },
+          identityVerified: body.profile?.identityVerified === true,
+          canIssuePass: body.canIssuePass,
+          canRecordConsent: body.canRecordConsent,
         });
-        setIdentityVerified(body.profile?.identityVerified === true);
-        setCanIssuePass(body.canIssuePass);
-        setCanRecordConsent(body.canRecordConsent);
       } catch (failure) {
-        if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Could not load the medication list.");
+        if (!controller.signal.aborted) setState(current => current.selection !== selection ? current : {
+          ...current, error: failure instanceof Error ? failure.message : "Could not load the medication list.",
+        });
       }
     })();
     return () => controller.abort();
-  }, [id, token]);
+  }, [id, token, selection]);
 
-  return { profile, setProfile, error, canIssuePass, requestId, identityVerified, canRecordConsent };
+  const setProfile = (profile: Checklist) => {
+    setState(current => current.selection === selection ? { ...current, profile } : current);
+  };
+  return { ...state, setProfile };
 }
 
 export default function MedicationChecklist({ profile, setProfile, error, busy, identityVerified, editOnly = false }: {
@@ -74,10 +81,9 @@ export default function MedicationChecklist({ profile, setProfile, error, busy, 
     {!editOnly && <p className="text-xs text-muted-foreground">{arabic ? "الأدوية الناقصة سابقًا تظل غير محددة حتى صرفها. أزل علامة الصح عن أي أدوية أخرى غير متوفرة." : "Previously missing medications stay unchecked until supplied. Uncheck any other unavailable medications before saving."}</p>}
     {profile.medications.map((item, index) => (
       <div key={index} className="flex flex-wrap items-center gap-2">
-        <input dir="auto" required maxLength={120} value={item.name}
-          aria-label={arabic ? `اسم الدواء ${index + 1}` : `Medication ${index + 1} name`}
-          onChange={event => setProfile({ ...profile, medications: profile.medications.map((row, position) => position === index ? { ...row, name: event.target.value } : row) })}
-          className="min-h-10 min-w-28 flex-1 rounded-lg border border-input px-2 text-base"
+        <MedicationNameInput value={item.name}
+          label={arabic ? `اسم الدواء ${index + 1}` : `Medication ${index + 1} name`}
+          onChange={name => setProfile({ ...profile, medications: profile.medications.map((row, position) => position === index ? { ...row, name } : row) })}
           placeholder={arabic ? "اسم الدواء" : "Medication name"} />
         {!editOnly && <label className="flex min-h-10 items-center gap-1.5 text-xs">
           <input type="checkbox" checked={item.supplied} aria-label={`${arabic ? "تم صرف" : "Supplied"} ${item.name || index + 1}`}

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { medicationCatalogueName, medicationNameMaxLength, normalizeMedicationName } from "./catalogue-name";
 
 export const pharmacyMemberInput = z.object({
   id: z.string().trim().min(1).max(100).optional(),
@@ -10,9 +11,9 @@ const medicationList = {
   revision: z.string().regex(/^[a-f0-9]{64}$/),
   medications: z.array(z.object({
     id: z.uuid().optional(),
-    name: z.string().trim().normalize().min(1).max(120).regex(/^[^\p{Cc}\p{Cf}]+$/u),
+    name: z.string().max(medicationNameMaxLength).regex(/^[^\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]+$/u).transform(normalizeMedicationName).pipe(z.string().min(1).max(medicationNameMaxLength)),
     supplied: z.boolean(),
-  }).strict()).max(24),
+  }).strict().refine(item => Boolean(item.id || medicationCatalogueName(item.name)), "Enter a valid medication name.")).max(24),
 };
 
 function uniqueMedications({ medications }: { medications: z.infer<typeof medicationList.medications> }) {

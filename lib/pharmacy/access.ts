@@ -2,23 +2,28 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireActiveCafe } from "@/lib/require-active-cafe";
 import { prisma } from "@/lib/prisma";
 import { pharmacyProcessingEnabled } from "./config";
-import { PharmacyError } from "./medications";
+import { PharmacyError } from "./error";
 
 export function pharmacyResponse(body: object, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 }
 
 export async function pharmacyRequest(request: NextRequest, adminOnly = false, maxBytes = 2048) {
-  if (request.headers.get("origin") !== request.nextUrl.origin ||
-    !request.headers.get("content-type")?.startsWith("application/json")) {
-    throw new PharmacyError("Invalid request origin or content type.", 403);
-  }
   const access = await requireActiveCafe(request.headers);
   if (!access.allowed) throw new PharmacyError(access.message, access.status);
   const { cafe, user, cafeId } = access.authData;
   if (!cafeId || cafe?.businessType !== "PHARMACY" || !pharmacyProcessingEnabled(cafe.slug) ||
     (user.role !== "CAFE_ADMIN" && (adminOnly || user.role !== "CASHIER" || !user.cashierLocationId))) {
     throw new PharmacyError("Pharmacy staff access required.", 403);
+  }
+  const body = await pharmacyJsonBody(request, maxBytes);
+  return { body, cafe, cafeId, user, isCashier: access.authData.isCashier };
+}
+
+export async function pharmacyJsonBody(request: NextRequest, maxBytes: number) {
+  if (request.headers.get("origin") !== request.nextUrl.origin ||
+    request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+    throw new PharmacyError("Invalid request origin or content type.", 403);
   }
   if (Number(request.headers.get("content-length")) > maxBytes) throw new PharmacyError("Request too large.", 413);
   const reader = request.body?.getReader();
@@ -36,9 +41,9 @@ export async function pharmacyRequest(request: NextRequest, adminOnly = false, m
     parts.push(part.value);
   }
   let body: unknown;
-  try { body = JSON.parse(Buffer.concat(parts).toString("utf8")); }
+  try { body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(parts))); }
   catch { throw new PharmacyError("Invalid request.", 400); }
-  return { body, cafe, cafeId, user, isCashier: access.authData.isCashier };
+  return body;
 }
 
 export function pharmacyRouteError(error: unknown) {

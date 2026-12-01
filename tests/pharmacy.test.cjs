@@ -13,19 +13,19 @@ const ts = require("typescript");
 function loader(mocks) {
   const cache = new Map();
   function load(filename) {
-    const module = { exports: {} };
+    const loaded = { exports: {} };
     if (cache.has(filename)) return cache.get(filename).exports;
-    cache.set(filename, module);
+    cache.set(filename, loaded);
     const code = ts.transpileModule(readFileSync(filename, "utf8"), { compilerOptions: {
       module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true,
     } }).outputText;
-    new Function("module", "exports", "require", code)(module, module.exports, id => {
+    new Function("module", "exports", "require", code)(loaded, loaded.exports, id => {
       if (Object.hasOwn(mocks, id)) return mocks[id];
       if (id.startsWith("@/")) return load(id.slice(2) + ".ts");
       if (id.startsWith(".")) return load(path.join(path.dirname(filename), id) + ".ts");
       return require(id);
     });
-    return module.exports;
+    return loaded.exports;
   }
   return load;
 }
@@ -88,11 +88,13 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
     role: "CASHIER", staffCafeId: cafe.id, cashierLocationId: branch.id } });
   let user = actor;
   const pushes = [];
+  const googlePushes = [];
   const deviceSerials = new Set();
   let pushAccepted = 0;
   const after = [];
   const load = loader({
     "@/lib/prisma": { prisma },
+    "@/lib/wallet/google": { sendGooglePharmacyUpdate: async (...args) => { googlePushes.push(args); return "sent"; } },
     "@/lib/wallet/messages": { getWalletMessage: async () => null },
     "@/lib/wallet/notification-settings": { getWalletNotificationSettings: async () => undefined },
     "@/lib/public-api-security": { applyPublicRateLimit: async () => null, publicApiRateLimiters: {} },
@@ -143,7 +145,7 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   } })).status, 200);
   assert.equal(await prisma.pharmacyMissingMedication.count(), 1);
   const outstanding = await prisma.pharmacyMissingMedication.findFirstOrThrow();
-  assert.equal(outstanding.reminderDueAt.getTime() - outstanding.recordedAt.getTime(), 60_000);
+  assert.equal(outstanding.reminderDueAt.getTime() - outstanding.recordedAt.getTime(), 86_400_000);
   const stampRow = await prisma.stampTransaction.findFirstOrThrow({ where: { customerId: member.id } });
   assert.equal(stampRow.purchaseAmount, null);
   assert.equal(stampRow.locationId, branch.id);
@@ -194,7 +196,7 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   Object.assign(process.env, {
     APPLE_WALLET_ENABLED: "true", APPLE_WALLET_TEAM_ID: "TEAMTEST", APPLE_WALLET_PASS_TYPE_ID: "pass.com.example.test",
     APPLE_WALLET_CERT_PATH: cert, APPLE_WALLET_KEY_PATH: key, APPLE_WALLET_WWDR_PATH: cert,
-    PHARMACY_NAMED_APPLE_NOTICES: "true",
+    PHARMACY_NAMED_APPLE_NOTICES: "true", PHARMACY_GOOGLE_GENERIC_NOTICES: "true",
     APPLE_WALLET_SITE_URL: "https://example.com", APPLE_WALLET_WEB_SERVICE_URL: "https://example.com/service",
     APPLE_WALLET_AUTH_SECRET: "test-only-secret-value".repeat(2),
   });
@@ -291,7 +293,7 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   const consentRoute = load("app/api/pharmacy/consent/route.ts");
   assert.equal((await consentRoute.POST(request("/api/pharmacy/consent", "POST", {
     member: { id: staffMember.id }, consent: doctorConsent,
-  }))).status, 200);
+  }))).status, 409);
   const staffProfile = (await (await read(staffMember.id)).json()).profile;
   assert.equal((await profile.PATCH(request("/api/pharmacy/profile", "PATCH", {
     member: { id: staffMember.id }, profile: { revision: staffProfile.revision, medications: [{ name: optedMedication, supplied: false }] },
@@ -362,8 +364,10 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   const jobs = load("lib/pharmacy/wallet-jobs.ts");
   await jobs.runPharmacyWalletJobs({ cafeId: cafe.id, subjectId: optedIn.id });
   assert.ok(pushes.some(([serial]) => serial === installed.serialNumber));
+  assert.ok(googlePushes.some(([id]) => id === optedIn.id));
+  assert.equal(JSON.stringify(googlePushes).includes(optedMedication), false);
   const discovered = await walletCall("GET", registration.slice(0, -1));
-  assert.deepEqual((await discovered.json()).serialNumbers, [installed.serialNumber]);
+  assert.deepEqual(new Set((await discovered.json()).serialNumbers), new Set([installed.serialNumber, firstPass.serialNumber]));
   const updatedPass = await walletCall("GET", passPath, installed.authenticationToken);
   assert.equal(updatedPass.status, 200);
   writeFileSync(pathToPass, Buffer.from(await updatedPass.arrayBuffer()));
@@ -375,8 +379,10 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   pushes.length = 0;
   pushAccepted = 0;
   const staffPass = await load("lib/pharmacy/apple.ts").getStaffWalletPass(cafe.id, owner.id);
+  const afterResolution = (await (await read(member.id)).json()).profile;
+  assert.equal(afterResolution.medications[0].supplied, true);
   const checkoutAgain = await checkout({ id: member.id, pharmacyVisit: {
-    requestId: randomUUID(), revision: current.revision, medications: current.medications.map(item => ({ ...item, supplied: false })),
+    requestId: randomUUID(), revision: afterResolution.revision, medications: afterResolution.medications.map(item => ({ ...item, supplied: false })),
   } });
   assert.equal(checkoutAgain.status, 200);
   const job = await prisma.pharmacyWalletJob.findFirstOrThrow({ where: { subjectId: member.id, kind: "STAFF_APPLE", cancelledAt: null } });
@@ -412,4 +418,153 @@ test("migrated database enforces stamp transactions, tenant access, reminders, r
   assert.equal(await prisma.pharmacyMedication.count({ where: { customerId: member.id } }), 0);
   assert.equal(await prisma.pharmacyAudit.count({ where: { cafeId: cafe.id, action: "MEDICATION_SUPPLIED" } }), 1);
   assert.equal(JSON.stringify(await prisma.pharmacyAudit.findMany()).includes(medication), false);
+});
+
+test("catalogue normalization preserves Arabic and medication variants and rejects unsafe names", () => {
+  const { medicationCatalogueName: parse } = loader({})("lib/pharmacy/catalogue-name.ts");
+  for (const name of ["panadol extra", "Panadol Extra", "PANADOL\u00a0  EXTRA"]) {
+    assert.equal(parse(name).key, "panadol extra");
+  }
+  assert.equal(parse("أموكسيل XR 500 mg").key, "أموكسيل xr 500 mg");
+  assert.equal(parse("ا\u0654موكسيل").key, parse("أموكسيل").key);
+  assert.notEqual(parse("Amoxil 250 mg").key, parse("Amoxil 500 mg").key);
+  assert.notEqual(parse("Amoxil XR").key, parse("Amoxil IR").key);
+  assert.equal(parse("أ".repeat(120)).name.length, 120);
+  for (const name of [" ", "<b>Panadol</b>", "Medicine\u0000", "Medicine\u202e", "\nMedicine", "M".repeat(121), " ".repeat(120) + "A"]) {
+    assert.equal(parse(name), null, name);
+  }
+});
+
+test("catalogue registration, moderation and checklist resolution stay isolated under concurrent saves", {
+  skip: !process.env.PHARMACY_TEST_DATABASE_URL,
+}, async t => {
+  const prisma = new PrismaClient({ datasourceUrl: process.env.PHARMACY_TEST_DATABASE_URL });
+  t.after(() => prisma.$disconnect());
+  const a = await prisma.cafe.create({ data: { name: "Catalogue Pharmacy A", slug: "catalogue-pharmacy-a", businessType: "PHARMACY" } });
+  const b = await prisma.cafe.create({ data: { name: "Catalogue Pharmacy B", slug: "catalogue-pharmacy-b", businessType: "PHARMACY" } });
+  const previousSlugs = process.env.PHARMACY_APPROVED_SLUGS;
+  process.env.PHARMACY_APPROVED_SLUGS = [a.slug, b.slug].join(",");
+  t.after(() => { process.env.PHARMACY_APPROVED_SLUGS = previousSlugs; });
+  const actorId = randomUUID();
+  let cafe = a;
+  let role = "CASHIER";
+  let authorized = true;
+  const load = loader({
+    "@/lib/prisma": { prisma },
+    "@/lib/require-auth": { requireAuth: async () => ({ isSuperAdmin: role === "SUPER_ADMIN" }) },
+    "@/lib/require-active-cafe": { requireActiveCafe: async () => authorized
+      ? { allowed: true, authData: { cafeId: cafe.id, cafe, user: { id: actorId, role, cashierLocationId: "test" } } }
+      : { allowed: false, status: 401, message: "Sign in." } },
+    "@/lib/pharmacy/wallet-jobs": { refreshPharmacyPrivatePass() {} },
+  });
+  const api = load("app/api/pharmacy/catalogue/route.ts");
+  const studio = load("app/api/studio/medication-catalogue/route.ts");
+  const missing = load("app/api/pharmacy/missing/route.ts");
+  const profileApi = load("app/api/pharmacy/profile/route.ts");
+  const { readMedicationProfile, editPharmacyProfile, recordPharmacyVisit } = load("lib/pharmacy/medications.ts");
+  const { PHARMACY_CONSENT_VERSION } = load("lib/pharmacy/consent.ts");
+  const search = (input, origin) => api.POST(request("/api/pharmacy/catalogue", "POST", { query: input }, origin));
+  const names = async input => {
+    const response = await search(input);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("cache-control"), /no-store/);
+    const body = await response.json();
+    assert.deepEqual(Object.keys(body), ["names"]);
+    return body.names;
+  };
+  const review = body => studio.POST(request("/api/studio/medication-catalogue", "POST", body));
+  const listing = () => studio.GET(new NextRequest("https://example.com/api/studio/medication-catalogue"));
+  const customer = async (cafe, label) => {
+    const row = await prisma.customer.create({ data: {
+      cafeId: cafe.id, name: label, birthday: new Date("1999-01-02"), memberNumber: label,
+      publicToken: randomUUID().replaceAll("-", "") + "ac".repeat(8),
+      pharmacyConsentAt: new Date(), pharmacyIdentityVerifiedAt: new Date(), pharmacyConsentVersion: PHARMACY_CONSENT_VERSION,
+    } });
+    return { cafeId: row.cafeId, customerId: row.id };
+  };
+  const one = await customer(a, "CAT-1");
+  const two = await customer(b, "CAT-2");
+  const row = (name, supplied = true) => ({ name, supplied });
+  const profile = scope => readMedicationProfile(scope, actorId);
+  const save = async (scope, medications) => editPharmacyProfile(scope, actorId, {
+    revision: (await profile(scope)).revision, medications,
+  });
+  const visit = async (scope, medications) => {
+    const previous = await profile(scope);
+    await prisma.$transaction(tx => recordPharmacyVisit(tx, scope, actorId, {
+      revision: previous.revision, requestId: randomUUID(), medications,
+    }));
+  };
+
+  const submitted = ["Panadol Extra", "أموكسيل XR 500 mg", "أموكسيل XR 250 mg", "Panadol 5%"];
+  await visit(one, submitted.map(name => row(name, false)));
+  assert.deepEqual((await profile(one)).medications.map(item => item.supplied), [false, false, false, false]);
+  assert.ok((await names("panadlo")).includes("Panadol Extra"));
+  assert.deepEqual(new Set(await names("أموكسيل")), new Set(submitted.slice(1, 3)));
+  assert.equal((await names("Panadol 5%"))[0], "Panadol 5%");
+  const firstMissing = await prisma.pharmacyMissingMedication.findMany({ where: one, orderBy: { medicationId: "asc" } });
+  await visit(one, (await profile(one)).medications);
+  assert.deepEqual(await prisma.pharmacyMissingMedication.findMany({ where: one, orderBy: { medicationId: "asc" } }), firstMissing);
+  await assert.rejects(() => save(one, [row("<b>Medicine</b>")]), error => error.status === 400);
+  assert.equal((await profile(one)).medications.length, 4);
+
+  cafe = b;
+  assert.deepEqual(await names("Panadol"), []);
+  assert.deepEqual(await names("أموكسيل"), []);
+  assert.equal((await missing.PATCH(request("/api/pharmacy/missing", "PATCH", { id: firstMissing[0].id }))).status, 404);
+  assert.equal((await profileApi.POST(request("/api/pharmacy/profile", "POST", { id: one.customerId }))).status, 404);
+
+  const three = await customer(a, "CAT-3");
+  const concurrent = [save(two, [row("PANADOL EXTRA"), row("Concurrent Drug")]),
+    save(three, [row(" concurrent\u00a0 drug ")])];
+  await Promise.all(concurrent);
+  assert.equal(await prisma.medicationCatalogueEntry.count({ where: { key: "concurrent drug" } }), 1);
+  assert.equal(await prisma.medicationCatalogueSubmission.count({ where: { key: "concurrent drug" } }), 2);
+  assert.equal(await prisma.medicationCatalogueEntry.count({ where: { key: "panadol extra" } }), 1);
+  assert.deepEqual(await names("PANADOL"), ["PANADOL EXTRA"]);
+  await visit(two, (await profile(two)).medications.map(item => ({ ...item, supplied: false })));
+
+  cafe = a;
+  const item = (await profile(one)).medications.find(item => item.name === "Panadol Extra");
+  const absent = firstMissing.find(missing => missing.medicationId === item.id);
+  assert.equal((await missing.PATCH(request("/api/pharmacy/missing", "PATCH", { id: absent.id }))).status, 200);
+  assert.equal((await profile(one)).medications.find(row => row.id === item.id).supplied, true);
+  assert.equal(await prisma.pharmacyMissingMedication.count({ where: { ...one, resolvedAt: null } }), 3);
+  assert.equal(await prisma.pharmacyMissingMedication.count({ where: { ...two, resolvedAt: null } }), 2);
+  assert.equal((await names("panadol extra"))[0], "Panadol Extra");
+
+  assert.equal((await review({ action: "approve", key: "panadol extra" })).status, 403);
+  assert.equal((await listing()).status, 403);
+  authorized = false;
+  assert.equal((await search("Panadol")).status, 401);
+  authorized = true;
+  assert.equal((await search("Panadol", "https://elsewhere.test")).status, 403);
+  role = "SUPER_ADMIN";
+  assert.equal((await search("Panadol")).status, 403);
+  assert.equal((await listing()).status, 200);
+  assert.equal((await review({ action: "approve", key: "panadol 5%" })).status, 200);
+  assert.equal((await review({ action: "approve", key: "panadol extra" })).status, 200);
+  assert.equal((await review({ action: "merge", key: "panadol extra", target: "Pending target" })).status, 400);
+  await save(three, [row("Panadol Extar")]);
+  assert.equal((await review({ action: "merge", key: "panadol extar", target: "Panadol Extra" })).status, 200);
+  assert.equal((await profile(three)).medications[0].name, "Panadol Extar");
+  assert.equal((await review({ action: "delete", key: "panadol 5%" })).status, 200);
+  assert.ok((await profile(one)).medications.some(item => item.name === "Panadol 5%"));
+
+  cafe = b;
+  role = "CASHIER";
+  assert.deepEqual(await names("Panadol Extar"), ["Panadol Extra"]);
+  assert.equal((await search("<b>Medicine</b>")).status, 400);
+  assert.equal((await search("m".repeat(121))).status, 400);
+  assert.equal((await search("m".repeat(2000))).status, 413);
+  const setQuota = (purpose, window, count) => prisma.medicationCatalogueLimit.upsert({
+    where: { cafeId_purpose: { cafeId: b.id, purpose } },
+    create: { cafeId: b.id, purpose, window, count }, update: { window, count },
+  });
+  await setQuota("search", Math.floor(Date.now() / 60_000), 240);
+  assert.equal((await search("Panadol")).status, 429);
+  await setQuota("submission", Math.floor(Date.now() / 86_400_000), 240);
+  await assert.rejects(() => save(two, [row("New Quota Drug")]), error => error.status === 429);
+  assert.equal(await prisma.medicationCatalogueEntry.count({ where: { key: "new quota drug" } }), 0);
+  assert.equal(await prisma.pharmacyMissingMedication.count({ where: { ...two, resolvedAt: null } }), 2);
 });
