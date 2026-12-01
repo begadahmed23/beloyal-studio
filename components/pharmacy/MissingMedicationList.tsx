@@ -17,10 +17,9 @@ export default function MissingMedicationList({ rows, showResolved, page, timezo
   const { arabic } = useBeLoyalLanguage();
   const [pending, setPending] = useState<string>();
   const [error, setError] = useState("");
-  const [removed, setRemoved] = useState<string[]>([]);
   const date = new Intl.DateTimeFormat(arabic ? "ar-EG" : "en-EG", { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   const url = `/dashboard/missing-medications?status=${showResolved ? "resolved" : "open"}`;
-  const visible = showResolved ? rows : rows.filter(row => !removed.includes(row.id));
+  const visible = rows;
 
   async function markSupplied(id: string) {
     setPending(id);
@@ -29,7 +28,6 @@ export default function MissingMedicationList({ rows, showResolved, page, timezo
       const response = await fetch("/api/pharmacy/missing", { method: "PATCH",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
       if (!response.ok) throw new Error((await response.json()).message);
-      setRemoved(current => [...current, id]);
       router.refresh();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "The medication could not be marked as supplied.");
@@ -55,8 +53,9 @@ export default function MissingMedicationList({ rows, showResolved, page, timezo
     </nav>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {!visible.length && <p className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground">{arabic ? "لا توجد أدوية بهذه الحالة." : "No medications with this status."}</p>}
-    <ul className="space-y-2">
-      {visible.map(row => <li key={row.id} className="grid items-center gap-3 rounded-2xl border border-border bg-card p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+    <p className="text-sm text-muted-foreground" role="status">{arabic ? `عدد الأدوية المعروضة: ${visible.length}` : `${visible.length} medication records shown`}</p>
+    <ul className="grid min-w-0 grid-cols-1 gap-3">
+      {visible.map(row => <li key={row.id} className="grid min-w-0 items-center gap-3 rounded-2xl border border-border bg-card p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
         <div className="min-w-0 wrap-break-word">
           <div className="font-semibold"><bdi>{row.name}</bdi></div>
           <div className="text-xs text-muted-foreground">{row.resolution === "SUPPLIED" ? (arabic ? "تم الصرف" : "Supplied") :
