@@ -1,5 +1,5 @@
 "use client";
-import { LOURAN_SURFACE, louranStripPath } from "@/lib/business/black-gold";
+import { LOURAN_CREST_PATH, LOURAN_SURFACE, louranStripPath } from "@/lib/business/black-gold";
 import LanguageToggle, { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
 import type { BusinessType, LoyaltyMode } from "@prisma/client";
@@ -132,9 +132,13 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
       >
         {louran ? (
           <header style={{ background: LOURAN_SURFACE }}>
-            <div className="flex items-end justify-between gap-3 px-5 pb-3 pt-5 sm:px-6">
-              <p className="font-serif text-2xl leading-none text-[#f4d98c]">Mr. Louran</p>
-              <p className="text-end text-xs font-medium tabular-nums text-[#f8ead0]">
+            <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
+              <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={LOURAN_CREST_PATH} alt="" width={58} height={58} className="size-12 shrink-0 object-contain sm:size-[3.625rem]" />
+                <p className="break-words font-serif text-[clamp(1.15rem,5.5vw,1.65rem)] leading-tight text-[#e4ba51]">Mr. Louran</p>
+              </div>
+              <p className="shrink-0 text-end text-xs font-medium tabular-nums text-[#f8ead0]">
                 {rewardReady ? t("Reward ready") : `${visibleStamps}/${rewardTarget} ${t("Visits")}`}
               </p>
             </div>
