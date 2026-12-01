@@ -14,11 +14,17 @@ export function useMedicationChecklist(member?: PharmacyMember) {
   const [identityVerified, setIdentityVerified] = useState(false);
   const [canIssuePass, setCanIssuePass] = useState(false);
   const [canRecordConsent, setCanRecordConsent] = useState(false);
-  const [requestId] = useState(() => crypto.randomUUID());
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const id = member && "id" in member ? member.id : undefined;
   const token = member && "token" in member ? member.token : undefined;
 
   useEffect(() => {
+    setProfile(undefined);
+    setError("");
+    setIdentityVerified(false);
+    setCanIssuePass(false);
+    setCanRecordConsent(false);
+    setRequestId(crypto.randomUUID());
     if (!id && !token) return;
     const controller = new AbortController();
     void (async () => {
