@@ -33,6 +33,7 @@ model Cafe {
   dashboardSecondaryColor       String?
   dashboardBackgroundColor      String?
   dashboardPaletteOverride      Json?
+  walletNotificationSettings    Json?
   rewardTarget                  Int                        @default(7)
   rewardName                    String                     @default("Free Drink")
   rewardDescription             String?
@@ -356,7 +357,7 @@ enum CafeTheme {
   MODERN_MINIMAL
   DARK_LUXURY
   MEDITERRANEAN_BLUE
-  ORGANIC
+  BLACK_GOLD
   RED_ORANGE_LIGHT
   RED_ORANGE_DARK
 }

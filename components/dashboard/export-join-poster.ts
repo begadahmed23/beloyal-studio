@@ -1,3 +1,4 @@
+import { BLACK_GOLD_COLORS } from "@/lib/business/black-gold";
 import { drawFireyJoinPoster } from "./firey-join-poster";
 import { drawMbJoinPoster } from "./mb-join-poster";
 import { drawGourmealJoinPoster } from "./gourmeal-join-poster";
@@ -13,7 +14,7 @@ export async function exportJoinPoster(
   tagline: string,
   progress: string,
   reward: string,
-  brand?: "mb-vape" | "gourmeal" | "firey-nash",
+  brand?: "mb-vape" | "gourmeal" | "firey-nash" | "black-gold",
 ): Promise<Blob> {
   const qr = poster.querySelector("svg");
   const modules = qr?.viewBox.baseVal.width;
@@ -44,6 +45,25 @@ export async function exportJoinPoster(
   if (brand === "firey-nash") {
     if (!logo?.naturalWidth || !logo.naturalHeight) throw new Error("Firey Nash wordmark is unavailable.");
     drawFireyJoinPoster(context, logo, tagline);
+  } else if (brand === "black-gold") {
+    const [gold, pale, black] = BLACK_GOLD_COLORS;
+    context.fillStyle = black;
+    context.fillRect(0, 0, POSTER_WIDTH, POSTER_HEIGHT);
+    context.strokeStyle = gold;
+    context.strokeRect(19, 19, POSTER_WIDTH - 38, POSTER_HEIGHT - 38);
+    if (logo?.naturalWidth && logo.naturalHeight) {
+      const height = 131;
+      const width = height * logo.naturalWidth / logo.naturalHeight;
+      context.drawImage(logo, (POSTER_WIDTH - width) / 2, 44, width, height);
+    }
+    text(name, 202, 23, 700, gold);
+    text(tagline.toUpperCase(), 232, 12, 600, pale);
+    context.fillStyle = "#fff";
+    context.fillRect(82, 262, 256, 256);
+    text(progress, 546, 18, 700, pale);
+    text(reward, 571, 18, 700, pale);
+    text("Scan the QR code to join.", 601, 13, 500, "#e0d4bc");
+    drawJoinPosterCredit(context, POSTER_WIDTH / 2, 642, gold, "#e0d4bc");
   } else if (brand === "gourmeal") {
     drawGourmealJoinPoster(context, tagline, progress, reward);
   } else if (brand === "mb-vape") {
@@ -70,12 +90,12 @@ export async function exportJoinPoster(
   }
 
   // Use whole output pixels per module. The Firey Nash panel reserves four white modules per side.
-  const pixelsPerModule = Math.floor(scale * (brand === "firey-nash" ? Math.min(210 / modules, 244 / (modules + 8)) : 210 / modules));
+  const pixelsPerModule = Math.floor(scale * (brand === "firey-nash" || brand === "black-gold" ? Math.min(210 / modules, 244 / (modules + 8)) : 210 / modules));
   const qrSize = modules * pixelsPerModule;
   context.save();
   context.setTransform(pixelsPerModule, 0, 0, pixelsPerModule,
     Math.floor((canvas.width - qrSize) / 2),
-    brand ? Math.floor((({ gourmeal: 378, "mb-vape": 363, "firey-nash": 351 })[brand]) * scale - qrSize / 2) : 251 * scale);
+    brand ? Math.floor((({ gourmeal: 378, "mb-vape": 363, "firey-nash": 351, "black-gold": 390 })[brand]) * scale - qrSize / 2) : 251 * scale);
   context.fillStyle = brand === "gourmeal" ? GOURMEAL.green : "#111";
   context.fill(new Path2D(path));
   context.restore();

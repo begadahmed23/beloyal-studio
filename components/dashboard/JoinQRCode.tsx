@@ -10,6 +10,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 
+import { BLACK_GOLD_THEME, BLACK_GOLD_COLORS } from "@/lib/business/black-gold";
 import { isMbVape, MB_VAPE_LOGO_URL } from "@/lib/business/mb-vape";
 import { isGourmeal } from "@/lib/business/gourmeal";
 import { fireyNashBrand } from "@/lib/business/points";
@@ -22,11 +23,12 @@ import { JOIN_POSTER_CREDIT } from "./join-poster-credit";
 
 export default function JoinQRCode({ location }: { location?: { id: string; name: string } }) {
   const { t } = useBeLoyalLanguage();
-  const { theme, cafe } = useCafeTheme();
+  const { theme, cafe, savedThemeName } = useCafeTheme();
   const mbVape = isMbVape(cafe);
   const gourmeal = isGourmeal(cafe);
   const firey = cafe.slug === fireyNashBrand.slug;
-  const brand = firey ? "firey-nash" : gourmeal ? "gourmeal" : mbVape ? "mb-vape" : undefined;
+  const blackGold = savedThemeName === BLACK_GOLD_THEME;
+  const brand = blackGold ? "black-gold" : firey ? "firey-nash" : gourmeal ? "gourmeal" : mbVape ? "mb-vape" : undefined;
   const logoUrl = cafe.logoUrl;
   const isBarbershop = cafe.businessType === "BARBERSHOP";
 
@@ -44,7 +46,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
   const previewRef = useRef<HTMLDivElement>(null);
   const posterRef = useRef<HTMLDivElement>(null);
   const [previewScale, setPreviewScale] = useState(0);
-  const [brandedPreview, setBrandedPreview] = useState<{ key: string; url: string | null } | null>(null);
+  const [brandedPreview, setBrandedPreview] = useState<{ key: string; url: string | null; file?: File } | null>(null);
 
   useEffect(() => {
     const preview = previewRef.current;
@@ -80,7 +82,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
     return url.toString();
   }, [cafe.slug, location]);
 
-  const posterKey = JSON.stringify([joinUrl, cafe.name, tagline, progress, reward]);
+  const posterKey = JSON.stringify([joinUrl, cafe.name, tagline, progress, reward, logoUrl, brand]);
   const currentPreview = brandedPreview?.key === posterKey ? brandedPreview : null;
   const brandedPosterUrl = currentPreview?.url;
   const saveUrl = brand ? brandedPosterUrl : downloadUrl;
@@ -96,7 +98,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
     void exportJoinPoster(source, cafe.name, tagline, progress, reward, brand).then((blob) => {
       if (!active) return;
       url = URL.createObjectURL(blob);
-      setBrandedPreview({ key: posterKey, url });
+      setBrandedPreview({ key: posterKey, url, file: new File([blob], filename, { type: "image/png" }) });
     }).catch((error) => {
       if (!active) return;
       console.error("Could not prepare the branded QR poster:", error);
@@ -106,7 +108,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [brand, posterKey, cafe.name, tagline, progress, reward]);
+  }, [brand, posterKey, cafe.name, tagline, progress, reward, filename]);
 
   async function copyJoinLink() {
     try {
@@ -119,6 +121,21 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
       }, 2000);
     } catch (error) {
       console.error("Could not copy join link:", error);
+    }
+  }
+
+  async function sharePoster() {
+    const file = currentPreview?.file;
+    if (!file || !navigator.canShare?.({ files: [file] })) {
+      await downloadPoster();
+      return;
+    }
+    try {
+      await navigator.share({ files: [file], title: `${cafe.name} — ${tagline}` });
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        setDownloadMessage({ type: "error", text: "Could not share the QR poster. Use Download PNG to save it." });
+      }
     }
   }
 
@@ -281,6 +298,12 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
               </button>
             </div>
 
+            {blackGold && brandedPosterUrl && (
+              <button type="button" onClick={sharePoster} className="mt-3 min-h-11 text-sm font-medium underline" style={{ color: BLACK_GOLD_COLORS[0] }}>
+                Share QR image
+              </button>
+            )}
+
             {downloadMessage ? (
               <div
                 role="status"
@@ -323,9 +346,9 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
             {brand ? (
               <>
                 <div ref={posterRef} className="sr-only" aria-hidden="true">
-                  {(mbVape || firey) && (
+                  {(mbVape || firey || (blackGold && logoUrl)) && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={firey ? fireyNashBrand.wordmark : MB_VAPE_LOGO_URL} alt="" />
+                    <img src={firey ? fireyNashBrand.wordmark : blackGold ? logoUrl ?? undefined : MB_VAPE_LOGO_URL} alt="" />
                   )}
                   <QRCode value={joinUrl} size={210} level="H" />
                 </div>

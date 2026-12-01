@@ -1,3 +1,4 @@
+import { prisma } from "../prisma";
 import { passKey, walletRedis } from "./updates";
 import { WALLET_CAMPAIGN_PILOT_CAFE_ID } from "./campaign-access";
 import { DEFAULT_WALLET_NOTIFICATIONS, type WalletNotificationSettings } from "./notification-text";
@@ -14,11 +15,23 @@ function correctOriginalMbLocation(cafeId: string, settings: WalletNotificationS
   }] };
 }
 export async function getWalletNotificationSettings(cafeId: string | undefined) {
-  if (!cafeId || !process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) return undefined;
-  const saved = await walletRedis().get<WalletNotificationSettings>(key(cafeId));
+  if (!cafeId) return undefined;
+  const cafe = await prisma.cafe.findUnique({ where: { id: cafeId }, select: { walletNotificationSettings: true } });
+  if (!cafe) return undefined;
+  if (cafe.walletNotificationSettings) {
+    return { ...DEFAULT_WALLET_NOTIFICATIONS, ...(cafe.walletNotificationSettings as WalletNotificationSettings) };
+  }
+  const saved = process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+    ? await walletRedis().get<WalletNotificationSettings>(key(cafeId))
+    : null;
   if (!saved && cafeId !== WALLET_CAMPAIGN_PILOT_CAFE_ID) return undefined;
   return correctOriginalMbLocation(cafeId, { ...DEFAULT_WALLET_NOTIFICATIONS, ...saved });
 }
-export async function saveWalletNotificationSettings(cafeId: string, settings: WalletNotificationSettings) {
-  await walletRedis().set(key(cafeId), settings);
+
+export async function saveWalletNotificationSettings(cafeId: string, settings: WalletNotificationSettings, updatedAt: Date) {
+  const result = await prisma.cafe.updateMany({
+    where: { id: cafeId, updatedAt },
+    data: { walletNotificationSettings: settings, updatedAt: new Date(Math.max(Date.now(), updatedAt.getTime() + 1)) },
+  });
+  return result.count === 1;
 }

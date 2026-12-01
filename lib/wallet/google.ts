@@ -1,3 +1,5 @@
+import { BLACK_GOLD_THEME } from "@/lib/business/black-gold";
+import { getWalletNotificationSettings } from "./notification-settings";
 import { pharmacyArtworkPath } from "../pharmacy/branding";
 import { fireyNashBrand, walletPointsValue } from "../business/points";
 import { getRewardName } from "../business/terminology";
@@ -68,7 +70,7 @@ function walletImage(url: URL, label: string) {
   return { sourceUri: { uri: url.href }, contentDescription: { defaultValue: { language: "en-US", value: label } } };
 }
 
-export function googleWalletObject(member: WalletMember) {
+export function googleWalletObject(member: WalletMember, settings?: GoogleLocation) {
   const target = getLoyaltyProgressTarget(member.cafe);
   const ready = Boolean(member.rewardEarnedAt) || member.stamps >= target;
   const stamps = Math.max(0, Math.min(member.stamps, target));
@@ -85,6 +87,7 @@ export function googleWalletObject(member: WalletMember) {
     : demoBrand ? walletImage(new URL(demoCafeArtworkPath(demoBrand, "google-strip", { stamps: artStamps, target: artTarget }), site), progress) : mbVape
     ? walletImage(new URL(`${MB_VAPE_ARTWORK_PATH}?asset=strip&stamps=${artStamps}&target=${artTarget}`, site),
         ready ? "All stamps collected. Reward ready." : `${stamps} of ${target} stamps collected.`)
+    : member.cafe.theme === BLACK_GOLD_THEME ? walletImage(new URL(`/api/wallet/artwork/black-gold?stamps=${artStamps}&target=${artTarget}`, site), progress)
     : member.cafe.businessType === "PHARMACY" ? walletImage(new URL(pharmacyArtworkPath(artStamps, artTarget), site), progress) : undefined;
   return { id: objectId(member.id), classId: classId(member.cafe.slug), state: "ACTIVE",
     accountId: member.memberNumber, accountName: member.name,
@@ -92,6 +95,7 @@ export function googleWalletObject(member: WalletMember) {
     loyaltyPoints: { label: points ? (firey ? "FLAMES" : "POINTS") : ready ? "REWARD READY" : member.cafe.businessType === "BARBERSHOP" ? "VISITS" : "STAMPS",
       balance: { string: points ? walletPointsValue(member.pointsBalance, "0") : `${(gourmeal || demoBrand) && ready ? target : stamps}/${target}` } },
     ...(heroImage ? { heroImage } : {}),
+    merchantLocations: member.marketingConsentAt ? walletLocations(settings).map(({ latitude, longitude }) => ({ latitude, longitude })) : [],
     textModulesData: points ? [
       { id: "checkout", header: "AT CHECKOUT", body: firey ? "Show your membership QR at checkout." : "Show your code to collect points or redeem a reward." },
     ] : [
@@ -145,7 +149,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
     } : {}),
     reviewStatus: "UNDER_REVIEW",
     hexBackgroundColor: firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? (/^#[0-9a-f]{6}$/i.test(cafe.backgroundColor) ? cafe.backgroundColor : "#111111"),
-    ...(settings ? { merchantLocations: walletLocations(settings).map(({ latitude, longitude }) => ({ latitude, longitude })) } : {}),
+    ...(settings ? { merchantLocations: [] } : {}),
   };
 }
 export async function updateGoogleWalletClass(cafe: GoogleBrand, settings?: GoogleLocation) {
@@ -185,7 +189,7 @@ export async function createGoogleWalletLink(member: WalletMember & { cafe: Goog
   const createdClass = await api("loyaltyClass", "POST", passClass);
   if (createdClass.status === 409) await updateGoogleWalletClass(member.cafe, settings);
   else if (!createdClass.ok) throw new GoogleWalletError("program", createdClass.status);
-  const object = googleWalletObject(member);
+  const object = googleWalletObject(member, settings);
   const createdObject = await api("loyaltyObject", "POST", object);
   if (createdObject.status === 409) {
     const updated = await api(`loyaltyObject/${object.id}`, "PATCH", { ...object, heroImage: object.heroImage ?? null });
@@ -198,7 +202,7 @@ export async function syncGoogleWalletMember(id: string) {
   const member = await prisma.customer.findUnique({ where: { id }, include: { cafe: true } });
   if (!member) return false;
   // Do not create passes for customers who have never requested one.
-  const object = googleWalletObject(member);
+  const object = googleWalletObject(member, await getWalletNotificationSettings(member.cafeId));
   const response = await api(`loyaltyObject/${object.id}`, "PATCH", { ...object, heroImage: object.heroImage ?? null });
   if (!response.ok && response.status !== 404) throw new GoogleWalletError("balance-sync", response.status);
   return response.ok;

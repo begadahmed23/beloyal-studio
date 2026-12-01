@@ -1,3 +1,4 @@
+import { BLACK_GOLD_THEME, LOURAN_LOGO_PATH, scissorsArtwork } from "@/lib/business/black-gold";
 import { renderPharmacyWalletIcon, renderPharmacyWalletStrip, renderPharmacyMedicationStrip } from "./pharmacy-artwork";
 import { getRewardName } from "../business/terminology";
 import type { BusinessType, LoyaltyMode } from "@prisma/client";
@@ -26,6 +27,7 @@ export type WalletMember = {
   memberNumber: string;
   name: string;
   stamps: number;
+  marketingConsentAt?: Date | null;
   pointsBalance?: { toFixed(): string } | string;
   rewardEarnedAt: Date | null;
   updatedAt: Date;
@@ -98,6 +100,7 @@ export async function createAppleWalletPass(
   const serial = privatePharmacy?.serial ?? member.id;
   const vapeShop = businessType === "VAPE";
   const barber = businessType === "BARBERSHOP";
+  const blackGold = cafe.theme === BLACK_GOLD_THEME;
   const walid = barber && member.cafe.slug === "walid-saad";
   const background = firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? color(cafe.backgroundColor, "#111111");
   const channels = [1, 3, 5].map((offset) => parseInt(background.slice(offset, offset + 2), 16));
@@ -107,7 +110,7 @@ export async function createAppleWalletPass(
   const stamps = Math.max(0, Math.min(member.stamps, target));
   const ready = Boolean(member.rewardEarnedAt) || member.stamps >= target;
   const accent = color(cafe.primaryColor, foreground);
-  const artwork = demoBrand || walid ? "" : businessCardArtwork(
+  const artwork = blackGold ? `<path d="M35 9H340M35 113H340" stroke="${accent}" opacity=".45"/>` : demoBrand || walid ? "" : businessCardArtwork(
     businessType, color(cafe.secondaryColor ?? "", accent), 0.26,
   );
   const escape = (value: string) => value.replace(/[&<>"\']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "\'": "&apos;" })[c]!);
@@ -120,6 +123,11 @@ export async function createAppleWalletPass(
   const circles = Array.from({ length: count }, (_, i) => {
     const x = count === 1 ? 187.5 : 60 + i * (255 / (count - 1));
     const filled = target > 12 ? i < Math.floor(stamps / target * count) : i < stamps;
+    if (blackGold) {
+      const radius = Math.min(18, 119 / count);
+      const scale = radius / 15;
+      return `<circle cx="${x}" cy="62" r="${radius}" fill="${filled ? accent : background}" stroke="${accent}"/><g transform="translate(${x - 12 * scale},${62 - 12 * scale}) scale(${scale})">${scissorsArtwork(filled ? background : accent)}</g>`;
+    }
     if (barber && count <= 8) {
       return `<circle cx="${x}" cy="62" r="21" fill="${filled ? accent : background}" stroke="${accent}" stroke-width="1"/><g transform="translate(${x-12},50)" fill="none" stroke="${filled ? foreground : accent}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" opacity="${filled ? 1 : 0.55}"><circle cx="5.5" cy="6.5" r="3"/><path d="M7.8 8.25 11.5 12 20.5 6.8"/><circle cx="5.5" cy="17.5" r="3"/><path d="M7.8 15.75 11.5 12 20.5 17.2"/><circle cx="11.5" cy="12" r="1" fill="${filled ? foreground : accent}" stroke="none"/></g>`;
     }
@@ -142,16 +150,20 @@ export async function createAppleWalletPass(
     ]).png().toBuffer();
   const initials = member.cafe.name.trim().split(/\s+/).slice(0, 2)
     .map(word => Array.from(word)[0]).join("").toUpperCase() || "B";
-  const customLogo = mbVape || demoBrand || gourmeal ? null : await uploadedLogo(member.cafe.logoUrl);
+  const louranLogo = blackGold && member.cafe.logoUrl === `https://getbeloyal.app${LOURAN_LOGO_PATH}`
+    ? path.join(process.cwd(), "public", LOURAN_LOGO_PATH) : null;
+  const customLogo = louranLogo
+    ? await sharp(louranLogo).resize(120, 96, { fit: "contain", background }).png().toBuffer()
+    : mbVape || demoBrand || gourmeal ? null : await uploadedLogo(member.cafe.logoUrl);
   const iconSize = gourmeal ? 38 : 29;
-  const icon = pharmacy ? await renderPharmacyWalletIcon(87) : firey ? await renderFireyWalletMark("wallet-icon", 87, 87) : gourmeal ? await renderGourmealIcon(iconSize * 3) : demoBrand ? await renderDemoCafeIcon(demoBrand, iconSize * 3) : mbVape ? await renderMbVapeLogo(87, 87, "#ffffff", 8) : await sharp({ create: { width: 87, height: 87, channels: 4, background } })
+  const icon = louranLogo ? await sharp(louranLogo).extract({ left: 0, top: 0, width: 450, height: 425 }).resize(87, 87, { fit: "contain", background }).png().toBuffer() : pharmacy ? await renderPharmacyWalletIcon(87) : firey ? await renderFireyWalletMark("wallet-icon", 87, 87) : gourmeal ? await renderGourmealIcon(iconSize * 3) : demoBrand ? await renderDemoCafeIcon(demoBrand, iconSize * 3) : mbVape ? await renderMbVapeLogo(87, 87, "#ffffff", 8) : await sharp({ create: { width: 87, height: 87, channels: 4, background } })
     .composite([{ input: await textImage(initials, 66, 60), left: 10, top: 13 }]).png().toBuffer();
   const logoWidth = firey ? 106 : gourmeal ? 118 : mbVape ? 60 : customLogo ? 40 : 32;
   const logoHeight = gourmeal || mbVape ? 42 : 32;
   const logo = firey ? await renderFireyWalletMark("wordmark", logoWidth * 3, logoHeight * 3) : gourmeal ? await renderGourmealWordmark(logoWidth * 3, logoHeight * 3, "left") : demoBrand ? await renderDemoCafeIcon(demoBrand, logoWidth * 3) : mbVape ? await renderMbVapeLogo(logoWidth * 3, logoHeight * 3, background) : customLogo ?? await sharp(icon)
     .resize(logoWidth * 3, logoHeight * 3).png().toBuffer();
   const stripHeight = medicationOnFront || (!points && vapeShop) ? 144 : 123;
-  const locations = walletLocations(notificationSettings);
+  const locations = member.marketingConsentAt === null ? [] : walletLocations(notificationSettings);
   const nearby = locations.length ? notificationSettings : null;
   const [icon1x, icon2x, logo1x, logo2x, strip1x, strip2x, signerCert, signerKey, wwdr] = await Promise.all([
     sharp(icon).resize(iconSize, iconSize).png().toBuffer(),
@@ -184,7 +196,7 @@ export async function createAppleWalletPass(
     pass.setLocations(...locations.map(({latitude, longitude, message}) => ({latitude, longitude, relevantText: message})));
   }
   if (walid && !points) {
-    if (!nearby) pass.setLocations({ latitude: 31.2299403, longitude: 29.9547298,
+    if (!nearby && member.marketingConsentAt !== null) pass.setLocations({ latitude: 31.2299403, longitude: 29.9547298,
       relevantText: "Near Waleed Saad? Have your loyalty card ready for your next visit." });
     pass.backFields.push({ key: "walid-reward-status", label: "REWARD STATUS",
       value: ready ? `Your reward is ready at ${member.cafe.name}: ${rewardName}.` : "Record visits to earn your reward.",

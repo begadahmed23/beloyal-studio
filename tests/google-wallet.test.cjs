@@ -23,6 +23,8 @@ function loadPureModule(filename) {
 const source = compile('lib/wallet/google.ts');
 const moduleObject = { exports: {} };
 vm.runInNewContext(source, { exports: moduleObject.exports, require: id => {
+  if (id === '@/lib/business/black-gold') return loadPureModule('lib/business/black-gold.ts');
+  if (id === './notification-settings') return { getWalletNotificationSettings: async () => undefined };
   if (id === '@/lib/prisma') return { prisma: { customer: { findUnique: async () => savedMember } } };
   if (id.includes('loyalty-target')) return loadPureModule('lib/business/loyalty-target.ts');
   if (id === '../pharmacy/branding') return loadPureModule('lib/pharmacy/branding.ts');
@@ -110,12 +112,15 @@ test('private key copies support raw PEM, JSON strings and service-account JSON'
 });
 
 test('business branding and nearby coordinates are scoped to the class', () => {
- const brand = wallet.googleClassBrand({...member.cafe, logoUrl:'https://example.com/cafe.png'}, {nearbyEnabled:true, nearbyLatitude:31.2, nearbyLongitude:29.9});
+ const settings = {nearbyEnabled:true, nearbyLatitude:31.2, nearbyLongitude:29.9};
+ const brand = wallet.googleClassBrand({...member.cafe, logoUrl:'https://example.com/cafe.png'}, settings);
  assert.equal(brand.programLogo.sourceUri.uri,'https://example.com/cafe.png');
  assert.equal(brand.heroImage, undefined);
  assert.equal(brand.classTemplateInfo, undefined);
  assert.equal(brand.hexBackgroundColor, "#123456");
- assert.equal(brand.merchantLocations[0].latitude,31.2);
+ assert.equal(brand.merchantLocations.length, 0);
+ assert.equal(wallet.googleWalletObject({ ...member, marketingConsentAt: new Date() }, settings).merchantLocations[0].latitude, 31.2);
+ assert.equal(wallet.googleWalletObject({ ...member, marketingConsentAt: null }, settings).merchantLocations.length, 0);
  assert.equal(wallet.googleClassBrand(member.cafe,{nearbyEnabled:false}).merchantLocations.length,0);
 });
 

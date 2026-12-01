@@ -75,7 +75,7 @@ export default function WalletNotificationSettings({ cafeId, manageLocation = fa
         },
       });
       setNearbyDrafts({});
-      setStatus(t("Nearby messages saved. Wallet uses the new wording on its next card update."));
+      setStatus(t("Nearby messages saved. Existing passes will refresh automatically."));
     } catch (reason) {
       setError(reason instanceof Error ? t(reason.message) : t("Could not save."));
     } finally {
@@ -111,15 +111,15 @@ export default function WalletNotificationSettings({ cafeId, manageLocation = fa
       <p className="mt-4 text-[10px] font-semibold uppercase tracking-wider text-[var(--wallet-muted,#71717a)]">Example notification</p>
       <p className="mt-2 break-words rounded-xl bg-[var(--wallet-raised,#fafafa)] p-3 text-sm leading-6">{walletNotificationPreview(`${item.reset ? 0 : item.ready ? data.target : Math.min(3, Math.max(0, data.target - 1))}/${data.target}`, item.ready, data.rewardName, data.settings)}</p>
     </div>)}</div>}
-    {pointsMode && editNearbyMessages && locations.length === 0 && <p className="mt-4 text-sm text-[var(--wallet-muted,#71717a)]">{t("No nearby reminders configured.")}</p>}
-    {editNearbyMessages && locations.length > 0 && (
+    {editNearbyMessages && (
       <div className="mt-5 space-y-4 rounded-2xl border border-[var(--wallet-border,#e4e4e7)] p-4 sm:p-5">
         <div>
-          <h3 className="text-sm font-semibold">{t("Apple Wallet nearby messages")}</h3>
+          <h3 className="text-sm font-semibold">{t("Nearby Notifications")}</h3>
           <p className="mt-2 text-xs text-[var(--wallet-muted,#71717a)]">
-            {t(data.settings.nearbyEnabled ? "Nearby reminders enabled" : "Reminders disabled")}
+            {t(locations.length === 0 ? "No nearby reminders configured." : data.settings.nearbyEnabled ? "Nearby reminders enabled" : "Reminders disabled")}
           </p>
         </div>
+        <p className="text-sm text-[var(--wallet-muted,#71717a)]">{t("Wallet may show a saved card near a branch, depending on device permissions. Apple Wallet uses your wording. Google Wallet chooses its own wording.")}</p>
         {locations.map((location, index) => (
           <label key={index} className="block text-xs font-medium">
             {location.name}
@@ -131,13 +131,17 @@ export default function WalletNotificationSettings({ cafeId, manageLocation = fa
                 setStatus("");
               }}
               className="mt-2 min-h-12 w-full rounded-xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] px-3 text-base sm:text-sm" />
+            <span className="mt-2 block rounded-lg bg-[var(--wallet-raised,#f4f4f5)] p-3">
+              <span className="mb-1 block text-[var(--wallet-muted,#71717a)]">{t("Apple Wallet preview")}</span>
+              <span dir="auto" className="block break-words">{nearbyDrafts[index] ?? location.message}</span>
+            </span>
           </label>
         ))}
-        <button type="button" onClick={saveNearbyMessages}
+        {locations.length > 0 && <button type="button" onClick={saveNearbyMessages}
           disabled={saving || !nearbyEdits.length || nearbyEdits.some(edit => !edit.message)}
           className="min-h-11 rounded-xl border border-[var(--wallet-border,#e4e4e7)] px-4 text-sm font-medium disabled:opacity-50">
           {t("Save nearby messages")}
-        </button>
+        </button>}
       </div>
     )}
     {!manageLocation && !editNearbyMessages && locations.length>0 && <div className="mt-5 rounded-2xl border p-4"><h3 className="text-sm font-semibold">Business locations</h3>{locations.map((l,i)=><div key={i} className="mt-3 text-sm">{l.name} · {data.settings.nearbyEnabled ? "Nearby reminders enabled" : "Reminders disabled"}</div>)}</div>}

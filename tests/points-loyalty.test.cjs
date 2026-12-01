@@ -10,7 +10,7 @@ function load(filename) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   new Function("exports", "require", source)(exports, id =>
-    id === "./pharmacy/branding" ? load("lib/pharmacy/branding.ts") : require(id));
+    id === "./pharmacy/branding" ? load("lib/pharmacy/branding.ts") : id === "./business/black-gold" ? load("lib/business/black-gold.ts") : require(id));
   return exports;
 }
 

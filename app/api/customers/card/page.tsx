@@ -19,8 +19,7 @@ type CafeTheme =
   | "COFFEE_CLASSIC"
   | "MODERN_MINIMAL"
   | "DARK_LUXURY"
-  | "SOFT_PASTEL"
-  | "ORGANIC";
+  | "SOFT_PASTEL";
 
 type Cafe = {
   id: string;
@@ -96,18 +95,6 @@ function getThemeStyles(cafe: Cafe): ThemeStyles {
         mutedColor: "#b99da5",
         panelBackground: "rgba(255,210,220,0.05)",
         emptyStampBackground: "#130f11",
-      };
-
-    case "ORGANIC":
-      return {
-        pageBackground:
-          "radial-gradient(circle at top, rgba(95,130,90,0.22) 0%, #0d120d 48%)",
-        cardBackground: "#121812",
-        cardBorder: "rgba(145,180,120,0.16)",
-        headingColor: "#dce8cf",
-        mutedColor: "#93a28b",
-        panelBackground: "rgba(145,180,120,0.05)",
-        emptyStampBackground: "#0b100b",
       };
 
     case "COFFEE_CLASSIC":

@@ -57,6 +57,12 @@ export default async function JoinPage({
     notFound();
   }
 
+  const branch = locationId ? await prisma.cafeLocation.findFirst({
+    where: { cafeId: cafe.id, id: locationId, archivedAt: null }, select: { name: true },
+  }) : null;
+  if (location !== undefined && !branch) notFound();
+
+  const blackGold = cafe.theme === "BLACK_GOLD";
   const gourmeal = isGourmeal(cafe);
   const palette = gourmeal ? getDashboardPalette(cafe) : getBaseDashboardPalette(cafe);
   const businessTheme = getJoinTheme({ ...cafe, ...palette });
@@ -100,7 +106,7 @@ export default async function JoinPage({
 
   return (
     <main data-loyalty-join className="min-h-dvh px-3 py-4 min-[380px]:px-4 sm:px-6 sm:py-10"
-      style={{ ...dashboardThemeVariables(businessTheme), background: businessTheme.pageBackground, accentColor: businessTheme.accent }}>
+      style={{ ...dashboardThemeVariables(businessTheme), background: blackGold ? "radial-gradient(ellipse at top, #231908, #000 55%)" : businessTheme.pageBackground, accentColor: businessTheme.accent }}>
       <div className="mx-auto max-w-md">
         <section className={cardFrame} style={{
           borderColor: businessTheme.border,
@@ -113,7 +119,13 @@ export default async function JoinPage({
               <GourmealWordmark name={cafe.name} className="block h-auto w-[78%] max-w-[275px]" />
             </header>
           ) : (
-            <CardBrandHeader business={cafe} logoUrl={cafe.logoUrl} inheritColors />
+            blackGold && cafe.logoUrl ? (
+              <header className="grid justify-items-center gap-3 px-5 py-5 text-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={cafe.logoUrl} alt={cafe.name} width={116} height={139} className="h-auto max-h-36 w-auto object-contain" />
+                {branch && <p className="font-serif text-base tracking-wider" style={{ color: businessTheme.accent }}>{branch.name}</p>}
+              </header>
+            ) : <CardBrandHeader business={cafe} logoUrl={cafe.logoUrl} inheritColors />
           )}
           <div className={`px-4 pb-6 pt-5 min-[380px]:px-5 sm:px-6 ${gourmeal ? "" : "border-t"}`}
             style={{ borderColor: businessTheme.border }}>
