@@ -123,7 +123,8 @@ export async function createPrivatePharmacyApplePass(
       id: row.id, name: decryptMedication(row.encryptedName, { cafeId, customerId, id: row.medicationId }),
     }));
     const notifyIds = new Set(noticeIds);
-    const names = includeMedicationNotice ? missingItems.filter(item => notifyIds.has(item.id)).map(item => item.name) : [];
+    const names = includeMedicationNotice && missingItems.some(item => notifyIds.has(item.id))
+      ? missingItems.map(item => item.name) : [];
     const notice = names.length ? pharmacyCustomerMessage(settings, names) : undefined;
     // Retain required audit writes; overlap them with rendering, and await
     // every audit before releasing the signed pass.
