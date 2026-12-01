@@ -1,4 +1,5 @@
-import { BLACK_GOLD_THEME, LOURAN_LOGO_PATH, scissorsArtwork } from "@/lib/business/black-gold";
+import { renderLouranCrest, renderLouranStrip } from "./louran-artwork";
+import { BLACK_GOLD_THEME, LOURAN_INK, scissorsArtwork } from "@/lib/business/black-gold";
 import { renderPharmacyWalletIcon, renderPharmacyWalletStrip, renderPharmacyMedicationStrip } from "./pharmacy-artwork";
 import { getRewardName } from "../business/terminology";
 import type { BusinessType, LoyaltyMode } from "@prisma/client";
@@ -102,10 +103,11 @@ export async function createAppleWalletPass(
   const barber = businessType === "BARBERSHOP";
   const blackGold = cafe.theme === BLACK_GOLD_THEME;
   const walid = barber && member.cafe.slug === "walid-saad";
-  const background = firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? color(cafe.backgroundColor, "#111111");
+  const louran = cafe.slug === "mr-louran" && cafe.theme === BLACK_GOLD_THEME;
+  const background = louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? color(cafe.backgroundColor, "#111111");
   const channels = [1, 3, 5].map((offset) => parseInt(background.slice(offset, offset + 2), 16));
   const light = channels[0] * 0.299 + channels[1] * 0.587 + channels[2] * 0.114 > 150;
-  const foreground = gourmeal ? GOURMEAL.stone : walid ? "#F2EEE7" : demoBrand?.ink ?? (light ? "#111111" : "#FFFFFF");
+  const foreground = louran ? "#fff0d2" : gourmeal ? GOURMEAL.stone : walid ? "#F2EEE7" : demoBrand?.ink ?? (light ? "#111111" : "#FFFFFF");
   const target = getLoyaltyProgressTarget(member.cafe);
   const stamps = Math.max(0, Math.min(member.stamps, target));
   const ready = Boolean(member.rewardEarnedAt) || member.stamps >= target;
@@ -143,22 +145,18 @@ export async function createAppleWalletPass(
   const medicationOnFront = Boolean(pharmacy && monthlyMedications?.length && !replacedAt);
   const medicationGrid = medicationOnFront;
   // Wallet crops the sides of store-card strips; keep stamps within the safe centre.
-  const strip = medicationGrid ? await renderPharmacyMedicationStrip(monthlyMedications!, background, foreground, ready ? target : stamps, target) : pharmacy ? await renderPharmacyWalletStrip(ready ? target : stamps, target, "apple") : points || firey ? await renderPointsStrip(background, firey) : gourmeal ? await renderGourmealStrip(ready ? target : stamps, target) : demoBrand ? await renderDemoCafeStrip(demoBrand, ready ? target : stamps, target) : vapeShop ? await renderMbVapeAppleStrip(ready ? target : stamps, target) : await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369" viewBox="0 0 375 123"><rect width="375" height="123" fill="${background}"/>${artwork}${circles}</svg>`))
+  const strip = louran && !points ? await renderLouranStrip(ready ? target : stamps, target, "apple") : medicationGrid ? await renderPharmacyMedicationStrip(monthlyMedications!, background, foreground, ready ? target : stamps, target) : pharmacy ? await renderPharmacyWalletStrip(ready ? target : stamps, target, "apple") : points || firey ? await renderPointsStrip(background, firey) : gourmeal ? await renderGourmealStrip(ready ? target : stamps, target) : demoBrand ? await renderDemoCafeStrip(demoBrand, ready ? target : stamps, target) : vapeShop ? await renderMbVapeAppleStrip(ready ? target : stamps, target) : await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369" viewBox="0 0 375 123"><rect width="375" height="123" fill="${background}"/>${artwork}${circles}</svg>`))
     .composite([
       { input: await textImage(ready ? "YOUR REWARD IS READY" : "A LITTLE CLOSER TO YOUR REWARD", 840, 35), left: 142, top: 30 },
       { input: await textImage(ready ? rewardName : `${stamps} of ${target} ${barber ? "visits" : "stamps"}`, 800, 44), left: 162, top: 292 },
     ]).png().toBuffer();
   const initials = member.cafe.name.trim().split(/\s+/).slice(0, 2)
     .map(word => Array.from(word)[0]).join("").toUpperCase() || "B";
-  const louranLogo = blackGold && member.cafe.logoUrl === `https://getbeloyal.app${LOURAN_LOGO_PATH}`
-    ? path.join(process.cwd(), "public", LOURAN_LOGO_PATH) : null;
-  const customLogo = louranLogo
-    ? await sharp(louranLogo).resize(120, 96, { fit: "contain", background }).png().toBuffer()
-    : mbVape || demoBrand || gourmeal ? null : await uploadedLogo(member.cafe.logoUrl);
+  const customLogo = louran ? await renderLouranCrest(96, 96) : mbVape || demoBrand || gourmeal ? null : await uploadedLogo(member.cafe.logoUrl);
   const iconSize = gourmeal ? 38 : 29;
-  const icon = louranLogo ? await sharp(louranLogo).extract({ left: 0, top: 0, width: 450, height: 425 }).resize(87, 87, { fit: "contain", background }).png().toBuffer() : pharmacy ? await renderPharmacyWalletIcon(87) : firey ? await renderFireyWalletMark("wallet-icon", 87, 87) : gourmeal ? await renderGourmealIcon(iconSize * 3) : demoBrand ? await renderDemoCafeIcon(demoBrand, iconSize * 3) : mbVape ? await renderMbVapeLogo(87, 87, "#ffffff", 8) : await sharp({ create: { width: 87, height: 87, channels: 4, background } })
+  const icon = louran ? await renderLouranCrest(87, 87) : pharmacy ? await renderPharmacyWalletIcon(87) : firey ? await renderFireyWalletMark("wallet-icon", 87, 87) : gourmeal ? await renderGourmealIcon(iconSize * 3) : demoBrand ? await renderDemoCafeIcon(demoBrand, iconSize * 3) : mbVape ? await renderMbVapeLogo(87, 87, "#ffffff", 8) : await sharp({ create: { width: 87, height: 87, channels: 4, background } })
     .composite([{ input: await textImage(initials, 66, 60), left: 10, top: 13 }]).png().toBuffer();
-  const logoWidth = firey ? 106 : gourmeal ? 118 : mbVape ? 60 : customLogo ? 40 : 32;
+  const logoWidth = firey ? 106 : gourmeal ? 118 : mbVape ? 60 : louran ? 32 : customLogo ? 40 : 32;
   const logoHeight = gourmeal || mbVape ? 42 : 32;
   const logo = firey ? await renderFireyWalletMark("wordmark", logoWidth * 3, logoHeight * 3) : gourmeal ? await renderGourmealWordmark(logoWidth * 3, logoHeight * 3, "left") : demoBrand ? await renderDemoCafeIcon(demoBrand, logoWidth * 3) : mbVape ? await renderMbVapeLogo(logoWidth * 3, logoHeight * 3, background) : customLogo ?? await sharp(icon)
     .resize(logoWidth * 3, logoHeight * 3).png().toBuffer();

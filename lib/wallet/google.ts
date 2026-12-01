@@ -1,4 +1,4 @@
-import { BLACK_GOLD_THEME } from "@/lib/business/black-gold";
+import { BLACK_GOLD_THEME, LOURAN_CREST_PATH, LOURAN_INK, louranStripPath } from "@/lib/business/black-gold";
 import { getWalletNotificationSettings } from "./notification-settings";
 import { pharmacyArtworkPath } from "../pharmacy/branding";
 import { fireyNashBrand, walletPointsValue } from "../business/points";
@@ -87,7 +87,7 @@ export function googleWalletObject(member: WalletMember, settings?: GoogleLocati
     : demoBrand ? walletImage(new URL(demoCafeArtworkPath(demoBrand, "google-strip", { stamps: artStamps, target: artTarget }), site), progress) : mbVape
     ? walletImage(new URL(`${MB_VAPE_ARTWORK_PATH}?asset=strip&stamps=${artStamps}&target=${artTarget}`, site),
         ready ? "All stamps collected. Reward ready." : `${stamps} of ${target} stamps collected.`)
-    : member.cafe.theme === BLACK_GOLD_THEME ? walletImage(new URL(`/api/wallet/artwork/black-gold?stamps=${artStamps}&target=${artTarget}`, site), progress)
+    : member.cafe.theme === BLACK_GOLD_THEME ? walletImage(new URL(member.cafe.slug === "mr-louran" ? louranStripPath(artStamps, artTarget) : `/api/wallet/artwork/black-gold?stamps=${artStamps}&target=${artTarget}`, site), progress)
     : member.cafe.businessType === "PHARMACY" ? walletImage(new URL(pharmacyArtworkPath(artStamps, artTarget), site), progress) : undefined;
   return { id: objectId(member.id), classId: classId(member.cafe.slug), state: "ACTIVE",
     accountId: member.memberNumber, accountName: member.name,
@@ -119,6 +119,8 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
   const site = process.env.GOOGLE_WALLET_SITE_URL!;
   const firey = cafe.slug === fireyNashBrand.slug;
   if (cafe.businessType === "PHARMACY" && logo === fallback) logo = new URL("/api/wallet/artwork/pharmacy?asset=icon", site);
+  const louran = cafe.slug === "mr-louran" && cafe.theme === BLACK_GOLD_THEME;
+  if (louran) logo = new URL(LOURAN_CREST_PATH, site);
   if (firey) logo = new URL(fireyNashBrand.walletIcon, site);
   if (mbVape) logo = new URL(MB_VAPE_ARTWORK_PATH + "?asset=icon&v=2", site);
   if (demoBrand) logo = new URL(demoCafeArtworkPath(demoBrand, "icon"), site);
@@ -148,7 +150,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
       },
     } : {}),
     reviewStatus: "UNDER_REVIEW",
-    hexBackgroundColor: firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? (/^#[0-9a-f]{6}$/i.test(cafe.backgroundColor) ? cafe.backgroundColor : "#111111"),
+    hexBackgroundColor: louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? (/^#[0-9a-f]{6}$/i.test(cafe.backgroundColor) ? cafe.backgroundColor : "#111111"),
     ...(settings ? { merchantLocations: [] } : {}),
   };
 }

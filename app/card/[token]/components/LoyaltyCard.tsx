@@ -1,4 +1,5 @@
 "use client";
+import { LOURAN_SURFACE, louranStripPath } from "@/lib/business/black-gold";
 import LanguageToggle, { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
 import type { BusinessType, LoyaltyMode } from "@prisma/client";
@@ -110,6 +111,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
   const points = cafe.loyaltyMode === "POINTS";
   const copy = (en: string, ar: string) => lang === "ar" ? ar : en;
   const firey = cafe.slug === fireyNashBrand.slug;
+  const louran = cafe.slug === "mr-louran" && cafe.theme === "BLACK_GOLD" && !points;
   const flameCard = firey && points;
   const unit = firey ? copy("flames", "لهب") : copy("points", "نقطة");
   const defaultRule = cafe.businessType === "BARBERSHOP" ? "One visit per eligible service." : "One stamp per eligible purchase.";
@@ -125,14 +127,25 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
           borderColor: cardBorder,
           color: textPrimary,
           colorScheme: cardIsLight ? "light" : "dark",
-          fontFamily: demoBrand ? "system-ui, sans-serif" : undefined,
+          fontFamily: demoBrand || louran ? "system-ui, sans-serif" : undefined,
         }}
       >
-        {flameCard ? <FireyCardFace balance={customer.pointsBalance ?? "0"} label={copy("Flame balance", "رصيد اللهب")} /> :
+        {louran ? (
+          <header style={{ background: LOURAN_SURFACE }}>
+            <div className="flex items-end justify-between gap-3 px-5 pb-3 pt-5 sm:px-6">
+              <p className="font-serif text-2xl leading-none text-[#f4d98c]">Mr. Louran</p>
+              <p className="text-end text-xs font-medium tabular-nums text-[#f8ead0]">
+                {rewardReady ? t("Reward ready") : `${visibleStamps}/${rewardTarget} ${t("Visits")}`}
+              </p>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={louranStripPath(Math.min(visibleStamps, 99), Math.min(rewardTarget, 99))} alt="" width={900} height={300} className="block h-auto w-full border-y border-[#a17b4460]" />
+          </header>
+        ) : flameCard ? <FireyCardFace balance={customer.pointsBalance ?? "0"} label={copy("Flame balance", "رصيد اللهب")} /> :
           <CardBrandHeader business={cafe} balance={points ? { value: customer.pointsBalance ?? "0", label: firey ? copy("Flames", "اللهب") : copy("Points balance", "رصيد النقاط") } : undefined} progress={points ? undefined : { target: rewardTarget, stamps: visibleStamps, label: t(rewardReady ? "Reward ready" : cafe.businessType === "BARBERSHOP" ? "Visits" : "Stamps") }}
           logoUrl={props.showLogo ? props.logoUrl : null}
           onLogoError={props.logoUrl ? () => props.onLogoError(props.logoUrl!) : undefined} />}
-        {!points && <CardStampStrip business={cafe} target={rewardTarget} stamps={visibleStamps} accent={props.primaryColor}
+        {!points && !louran && <CardStampStrip business={cafe} target={rewardTarget} stamps={visibleStamps} accent={props.primaryColor}
           ink={textPrimary} background={cardBackground} newStampIndex={props.newStampIndex} />}
 
         <div data-card-body className={points ? "space-y-4 px-5 py-5 sm:px-7 sm:py-6" : demoBrand ? "space-y-3.5 px-4 pt-5 pb-4 min-[380px]:px-5" : "space-y-3 px-4 py-4 min-[380px]:px-5"}>
@@ -152,8 +165,8 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
             onClick={onShowQrCode}
             className={`flex w-full touch-manipulation items-center justify-center gap-2 px-4 text-sm font-semibold transition-opacity hover:opacity-85 ${demoBrand ? "min-h-12 rounded-[14px]" : "min-h-11 rounded-xl"}`}
             style={{
-              backgroundColor: flameCard ? props.primaryColor : mbVape ? MB_VAPE_WALNUT : demoBrand && cardIsLight ? demoBrand.panelEnd : textPrimary,
-              color: flameCard ? "#0b0b0c" : mbVape ? MB_VAPE_IVORY : demoBrand && cardIsLight ? demoBrand.stamp : cardBackground,
+              backgroundColor: flameCard || louran ? props.primaryColor : mbVape ? MB_VAPE_WALNUT : demoBrand && cardIsLight ? demoBrand.panelEnd : textPrimary,
+              color: flameCard || louran ? "#171310" : mbVape ? MB_VAPE_IVORY : demoBrand && cardIsLight ? demoBrand.stamp : cardBackground,
             }}
           >
             <QrCode size={18} aria-hidden="true" /> {points ? copy("Show membership QR", "عرض كود العضوية") : t("Show QR Code")}
@@ -213,7 +226,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
                       {available ? (
                         <button type="button" onClick={() => props.onRedeemReward(reward)}
                           className={flameCard ? "flex min-h-12 w-full items-center justify-between gap-2 rounded-[14px] px-4 text-start text-sm font-semibold transition-opacity hover:opacity-90 active:opacity-75" : "min-h-11 w-full rounded-xl px-4 text-sm font-semibold transition-opacity active:opacity-75"}
-                          style={{ backgroundColor: flameCard ? props.primaryColor : textPrimary, color: flameCard ? "#0b0b0c" : cardBackground }}>
+                          style={{ backgroundColor: flameCard || louran ? props.primaryColor : textPrimary, color: flameCard || louran ? "#171310" : cardBackground }}>
                           {copy("Redeem reward", "استبدال المكافأة")}
                           {flameCard && <ArrowUpRight size={17} className="shrink-0 rtl:-scale-x-100" aria-hidden="true" />}
                         </button>

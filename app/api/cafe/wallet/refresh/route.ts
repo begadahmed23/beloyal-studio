@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     select: { id: true, name: true, slug: true, theme: true, businessType: true, loyaltyMode: true, logoUrl: true,
       primaryColor: true, secondaryColor: true, backgroundColor: true, rewardTarget: true, rewardName: true, updatedAt: true },
   });
-  if ((cafe.slug === fireyNashBrand.slug || getDemoCafeCard(cafe)) && googleWalletEnabled()) {
+  if ((cafe.slug === "mr-louran" || cafe.slug === fireyNashBrand.slug || getDemoCafeCard(cafe)) && googleWalletEnabled()) {
     after(async () => {
       try {
         await updateGoogleWalletClass(cafe, await getWalletNotificationSettings(cafe.id));

@@ -10,7 +10,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 
-import { BLACK_GOLD_THEME, BLACK_GOLD_COLORS, LOURAN_LOGO_PATH } from "@/lib/business/black-gold";
+import { BLACK_GOLD_THEME, BLACK_GOLD_COLORS, LOURAN_CREST_PATH, LOURAN_LOGO_PATH } from "@/lib/business/black-gold";
 import { isMbVape, MB_VAPE_LOGO_URL } from "@/lib/business/mb-vape";
 import { isGourmeal } from "@/lib/business/gourmeal";
 import { fireyNashBrand } from "@/lib/business/points";
@@ -30,7 +30,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
   const blackGold = savedThemeName === BLACK_GOLD_THEME;
   const brand = blackGold ? "black-gold" : firey ? "firey-nash" : gourmeal ? "gourmeal" : mbVape ? "mb-vape" : undefined;
   const logoUrl = cafe.logoUrl;
-  const posterLogoUrl = logoUrl === `https://getbeloyal.app${LOURAN_LOGO_PATH}` ? LOURAN_LOGO_PATH : logoUrl;
+  const posterLogoUrl = logoUrl === `https://getbeloyal.app${LOURAN_LOGO_PATH}` ? LOURAN_CREST_PATH : logoUrl;
   const isBarbershop = cafe.businessType === "BARBERSHOP";
 
   const tagline = location?.name ?? (firey || gourmeal ? "Loyalty card" : isBarbershop ? "Sharp style. Loyal clients." : cafe.businessType === "CAFE" ? "Let coffee connect us" : "Member rewards");
@@ -177,8 +177,8 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
         borderRadius: theme.radiusMedium,
       }}
     >
-      <div className="grid lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col justify-between p-4 sm:p-8">
+      <div className={blackGold ? "grid lg:grid-cols-[1fr_minmax(18rem,26rem)]" : "grid lg:grid-cols-2"}>
+        <div className={`flex min-w-0 flex-col p-4 sm:p-8 ${blackGold ? "justify-center" : "justify-between"}`}>
           <div>
             <p
               className="text-sm font-medium"

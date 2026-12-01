@@ -1,3 +1,4 @@
+import { renderLouranStrip } from "@/lib/wallet/louran-artwork";
 import sharp from "sharp";
 import { BLACK_GOLD_COLORS, scissorsArtwork } from "@/lib/business/black-gold";
 
@@ -8,6 +9,10 @@ export async function GET(request: Request) {
   if (!Number.isInteger(target) || target < 1 || target > 99 ||
       !Number.isInteger(stamps) || stamps < 0 || stamps > target) {
     return new Response(null, { status: 400 });
+  }
+  if (query.get("edition") === "louran") {
+    const image = await renderLouranStrip(stamps, target, "google");
+    return new Response(new Uint8Array(image), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
   }
   const [gold, , background] = BLACK_GOLD_COLORS;
   const count = Math.min(target, 12);
