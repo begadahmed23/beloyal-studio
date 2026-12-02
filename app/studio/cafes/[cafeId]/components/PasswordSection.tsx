@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { type Ref, useRef, useState } from "react";
+import { isStrongPassword, passwordRequirements } from "@/lib/auth/password-policy";
 import {
   CheckCircle2,
   Eye,
@@ -14,38 +15,24 @@ type PasswordSectionProps = {
   ownerEmail: string | null;
 };
 
-const passwordRules = [
-  "At least 8 characters",
-  "One uppercase letter",
-  "One lowercase letter",
-  "One number",
-];
-
-function isStrongPassword(value: string) {
-  return (
-    value.length >= 8 &&
-    /[A-Z]/.test(value) &&
-    /[a-z]/.test(value) &&
-    /\d/.test(value)
-  );
-}
-
 export default function PasswordSection({
   cafeId,
   ownerEmail,
 }: PasswordSectionProps) {
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const newPasswordField = useRef<HTMLInputElement>(null);
+  const confirmPasswordField = useRef<HTMLInputElement>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
   async function changePassword() {
+    const newPassword = newPasswordField.current?.value ?? "";
+    const confirmPassword = confirmPasswordField.current?.value ?? "";
+    setSuccess("");
+
     if (!isStrongPassword(newPassword)) {
-      setError(
-        "Password must be at least 8 characters and include uppercase, lowercase, and a number."
-      );
+      setError(passwordRequirements);
       return;
     }
 
@@ -74,8 +61,8 @@ export default function PasswordSection({
         throw new Error(data?.message || "Failed to change password.");
       }
 
-      setNewPassword("");
-      setConfirmPassword("");
+      if (newPasswordField.current) newPasswordField.current.value = "";
+      if (confirmPasswordField.current) confirmPasswordField.current.value = "";
       setSuccess(
         "Password changed. The café owner has been signed out everywhere."
       );
@@ -110,27 +97,21 @@ export default function PasswordSection({
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               <PasswordInput
                 label="New password"
-                value={newPassword}
-                onChange={setNewPassword}
+                inputRef={newPasswordField}
                 visible={showPassword}
                 onToggle={() => setShowPassword((current) => !current)}
                 disabled={saving}
               />
               <PasswordInput
                 label="Confirm password"
-                value={confirmPassword}
-                onChange={setConfirmPassword}
+                inputRef={confirmPasswordField}
                 visible={showPassword}
                 onToggle={() => setShowPassword((current) => !current)}
                 disabled={saving}
               />
 
               <div className="sm:col-span-2">
-                <div className="grid gap-1 text-xs text-[#77777E] sm:grid-cols-2">
-                  {passwordRules.map((rule) => (
-                    <span key={rule}>• {rule}</span>
-                  ))}
-                </div>
+                <p className="text-xs text-[#77777E]">{passwordRequirements}</p>
 
                 {error && (
                   <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -148,7 +129,7 @@ export default function PasswordSection({
                 <button
                   type="button"
                   onClick={changePassword}
-                  disabled={saving || !newPassword || !confirmPassword}
+                  disabled={saving}
                   className="mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#1D1D1F] px-5 text-sm font-semibold text-white transition hover:bg-[#343438] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {saving ? (
@@ -173,15 +154,13 @@ export default function PasswordSection({
 
 function PasswordInput({
   label,
-  value,
-  onChange,
+  inputRef,
   visible,
   onToggle,
   disabled,
 }: {
   label: string;
-  value: string;
-  onChange: (value: string) => void;
+  inputRef: Ref<HTMLInputElement>;
   visible: boolean;
   onToggle: () => void;
   disabled: boolean;
@@ -194,8 +173,7 @@ function PasswordInput({
       <span className="relative block">
         <input
           type={visible ? "text" : "password"}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
+          ref={inputRef}
           autoComplete="new-password"
           disabled={disabled}
           className="h-12 w-full rounded-xl border border-black/[0.09] bg-[#FAFAFB] px-4 pr-12 text-sm text-[#171719] outline-none transition focus:border-black/25 focus:ring-4 focus:ring-black/[0.04] disabled:opacity-60"

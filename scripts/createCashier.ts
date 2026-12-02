@@ -1,5 +1,6 @@
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
+import { isStrongPassword, passwordRequirements } from "../lib/auth/password-policy";
 
 process.env.ALLOW_CASHIER_CREATION = "true";
 
@@ -35,7 +36,7 @@ async function main() {
       .toLowerCase();
 
     const password = await readline.question(
-      "Cashier password (minimum 12 characters): "
+      "Cashier password: "
     );
 
     if (!cafeSlug) {
@@ -56,10 +57,8 @@ async function main() {
       );
     }
 
-    if (password.length < 12) {
-      throw new Error(
-        "Password must contain at least 12 characters."
-      );
+    if (!isStrongPassword(password)) {
+      throw new Error(passwordRequirements);
     }
 
     const { prisma } = await import(

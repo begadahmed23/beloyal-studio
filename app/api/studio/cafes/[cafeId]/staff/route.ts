@@ -1,5 +1,8 @@
+import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
+import { isStrongPassword, passwordRequirements } from "@/lib/auth/password-policy";
 import { prisma } from "@/lib/prisma";
 import { provisionStaff } from "@/lib/business/provision-staff";
 import { StoreCapacityError } from "@/lib/business/store-capacity";
@@ -14,15 +17,6 @@ function json(body: unknown, status = 200) {
     status,
     headers: { "Cache-Control": "private, no-store, max-age=0" },
   });
-}
-
-function strongPassword(value: string) {
-  return (
-    value.length >= 12 &&
-    /[A-Z]/.test(value) &&
-    /[a-z]/.test(value) &&
-    /[0-9]/.test(value)
-  );
 }
 
 export async function GET(
@@ -260,7 +254,7 @@ export async function POST(
       return json({ message: "Enter a valid account name." }, 400);
     }
 
-    if (!email || !email.includes("@") || email.length > 320) {
+    if (email.length > 320 || !z.email().safeParse(email).success) {
       return json({ message: "Enter a valid email." }, 400);
     }
 
@@ -268,11 +262,10 @@ export async function POST(
       return json({ message: "Select Admin or Cashier." }, 400);
     }
 
-    if (!strongPassword(password)) {
+    if (!isStrongPassword(password)) {
       return json(
         {
-          message:
-            "Password must be at least 12 characters with uppercase, lowercase, and a number.",
+          message: passwordRequirements,
         },
         400,
       );
@@ -306,6 +299,9 @@ export async function POST(
     return json({ user }, 201);
   } catch (error) {
     if (error instanceof StoreCapacityError) return json({ message: error.message }, error.status);
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return json({ message: "An account already exists with this email." }, 409);
+    }
     console.error("Studio create staff error:", error);
     return json(
       {

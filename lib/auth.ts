@@ -1,7 +1,10 @@
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 
 import { prisma } from "@/lib/prisma";
+import { credentialPassword } from "@/lib/auth/credentials";
+import { isStrongPassword, passwordLength, passwordRequirements } from "@/lib/auth/password-policy";
 
 export const auth = betterAuth({
   appName: "Loyalty Platform",
@@ -53,8 +56,17 @@ trustedOrigins: [
     disableSignUp:
       process.env.ALLOW_CASHIER_CREATION !== "true",
 
-    minPasswordLength: 12,
-    maxPasswordLength: 128,
+    ...passwordLength,
+    password: credentialPassword,
+  },
+
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      const password = ctx.path === "/sign-up/email" ? ctx.body?.password : ctx.body?.newPassword;
+      if (typeof password === "string" && !isStrongPassword(password)) {
+        throw new APIError("BAD_REQUEST", { message: passwordRequirements });
+      }
+    }),
   },
 
   session: {

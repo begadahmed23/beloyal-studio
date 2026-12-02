@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { hashPassword, verifyPassword } from "better-auth/crypto";
+import { resetCredentialPassword } from "@/lib/auth/credentials";
+import { isStrongPassword, passwordRequirements } from "@/lib/auth/password-policy";
 
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/require-super-admin";
@@ -71,52 +72,15 @@ export async function PATCH(
           ? body.confirmPassword
           : "";
 
-      const isStrongPassword =
-        newPassword.length >= 12 &&
-        newPassword.length <= 128 &&
-        /[A-Z]/.test(newPassword) &&
-        /[a-z]/.test(newPassword) &&
-        /[0-9]/.test(newPassword);
-
-      if (!isStrongPassword) {
-        return json(
-          {
-            message:
-              "Password must be 12–128 characters with uppercase, lowercase, and a number.",
-          },
-          400,
-        );
+      if (!isStrongPassword(newPassword)) {
+        return json({ message: passwordRequirements }, 400);
       }
 
       if (newPassword !== confirmPassword) {
         return json({ message: "The passwords do not match." }, 400);
       }
 
-      const passwordHash = await hashPassword(newPassword);
-
-      await prisma.$transaction(async (tx) => {
-        const updated = await tx.account.updateMany({
-          where: {
-            userId: target.id,
-            providerId: "credential",
-          },
-          data: { password: passwordHash, updatedAt: new Date() },
-        });
-
-        if (updated.count !== 1) {
-          throw new Error(
-            "The password account could not be found.",
-          );
-        }
-
-        const credential = await tx.account.findFirst({ where: { userId: target.id, providerId: "credential" }, select: { password: true } });
-        if (!credential?.password || !(await verifyPassword({ hash: credential.password, password: newPassword }))) {
-          throw new Error("Password verification failed.");
-        }
-        await tx.session.deleteMany({
-          where: { userId: target.id },
-        });
-      });
+      await resetCredentialPassword(target.id, newPassword);
     }
 
     if ("isEnabled" in body) {

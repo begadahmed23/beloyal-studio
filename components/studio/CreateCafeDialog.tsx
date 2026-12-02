@@ -21,6 +21,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { isStrongPassword, passwordLength, passwordRequirements } from "@/lib/auth/password-policy";
 import { businessTypeLabels, getBusinessTerminology } from "@/lib/business/terminology";
 import ThemeGallery from "@/components/theme/ThemeGallery";
 import { branchQuote, fireyNashBrand, isFireyNashName, restaurantCategories } from "@/lib/business/points";
@@ -35,15 +36,6 @@ type Props = {
 
 const inputClassName =
   "h-12 w-full rounded-xl border border-black/[0.09] bg-white px-4 text-sm text-[#202124] outline-none transition placeholder:text-[#A0A1A6] hover:border-black/[0.15] focus:border-[#8B8F96] focus:ring-4 focus:ring-black/[0.035] disabled:cursor-not-allowed disabled:bg-[#F1F1F3] disabled:opacity-70";
-
-function isStrongPassword(value: string) {
-  return (
-    value.length >= 8 &&
-    /[A-Z]/.test(value) &&
-    /[a-z]/.test(value) &&
-    /[0-9]/.test(value)
-  );
-}
 
 export default function CreateCafeDialog({
   onCreated,
@@ -62,8 +54,6 @@ export default function CreateCafeDialog({
   const [branches, setBranches] = useState<string[]>([]);
   const [cashiersPerBranch, setCashiersPerBranch] = useState("5");
   const [accountName, setAccountName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [rewardName, setRewardName] =
     useState("Free Drink");
   const [rewardTarget, setRewardTarget] =
@@ -98,8 +88,6 @@ export default function CreateCafeDialog({
     setBranches([]);
     setCashiersPerBranch("5");
     setAccountName("");
-    setEmail("");
-    setPassword("");
     setRewardName("Free Drink");
     setRewardTarget("7");
     setMonthlyPrice(null);
@@ -151,17 +139,26 @@ export default function CreateCafeDialog({
     }
   }
 
-  async function createCafe(event: FormEvent) {
+  async function createCafe(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (loading) {
       return;
     }
 
+    // Autofill can change the DOM fields without firing a React change event.
+    const fields = new FormData(event.currentTarget);
+    const email = String(fields.get("email") ?? "");
+    const password = String(fields.get("password") ?? "");
+    const confirmation = String(fields.get("confirmPassword") ?? "");
+
     if (!isStrongPassword(password)) {
-      setError(
-        "Password must be at least 8 characters and include an uppercase letter, a lowercase letter, and a number."
-      );
+      setError(passwordRequirements);
+      return;
+    }
+
+    if (password !== confirmation) {
+      setError("The passwords do not match.");
       return;
     }
 
@@ -275,6 +272,7 @@ export default function CreateCafeDialog({
         </DialogHeader>
 
         <form
+          method="post"
           onSubmit={createCafe}
           autoComplete="off"
           className="space-y-5 p-5 sm:p-7"
@@ -424,10 +422,7 @@ export default function CreateCafeDialog({
 
                 <input
                   type="email"
-                  value={email}
-                  onChange={(event) =>
-                    setEmail(event.target.value)
-                  }
+                  name="email"
                   autoComplete="off"
                   required
                   disabled={loading}
@@ -437,7 +432,7 @@ export default function CreateCafeDialog({
             </div>
 
             <div className="mt-4">
-              <label className="mb-2 block text-sm font-medium text-[#48484D]">
+              <label htmlFor="studio-owner-password" className="mb-2 block text-sm font-medium text-[#48484D]">
                 Temporary password
               </label>
 
@@ -446,12 +441,10 @@ export default function CreateCafeDialog({
                   type={
                     showPassword ? "text" : "password"
                   }
-                  value={password}
-                  onChange={(event) =>
-                    setPassword(event.target.value)
-                  }
+                  id="studio-owner-password"
+                  name="password"
                   autoComplete="new-password"
-                  minLength={8}
+                  minLength={passwordLength.minPasswordLength}
                   required
                   disabled={loading}
                   className={`${inputClassName} pr-12`}
@@ -478,9 +471,22 @@ export default function CreateCafeDialog({
                 </button>
               </div>
 
+              <label className="mt-3 block text-sm font-medium text-[#48484D]">
+                Confirm temporary password
+                <input
+                  className={`mt-2 ${inputClassName}`}
+                  name="confirmPassword"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  minLength={passwordLength.minPasswordLength}
+                  required
+                  disabled={loading}
+                />
+              </label>
+
               <p className="mt-2 flex items-center gap-1.5 text-xs text-[#929298]">
                 <ShieldCheck size={13} />
-                8+ characters with uppercase, lowercase, and a number.
+                {passwordRequirements}
               </p>
             </div>
           </section>

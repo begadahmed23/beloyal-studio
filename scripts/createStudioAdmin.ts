@@ -1,5 +1,6 @@
 import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
+import { isStrongPassword, passwordRequirements } from "../lib/auth/password-policy";
 
 import { prisma } from "../lib/prisma";
 
@@ -25,7 +26,7 @@ async function main() {
       .toLowerCase();
 
     const password = await readline.question(
-      "Admin password (minimum 12 characters): "
+      "Admin password: "
     );
 
     if (!name) {
@@ -36,10 +37,8 @@ async function main() {
       throw new Error("Enter a valid email.");
     }
 
-    if (password.length < 12) {
-      throw new Error(
-        "Password must contain at least 12 characters."
-      );
+    if (!isStrongPassword(password)) {
+      throw new Error(passwordRequirements);
     }
 
     const existing = await prisma.user.findUnique({

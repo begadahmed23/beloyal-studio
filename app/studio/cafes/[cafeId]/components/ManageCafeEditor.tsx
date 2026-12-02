@@ -24,12 +24,14 @@ import {
   FormEvent,
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
 import ThemeGallery from "@/components/theme/ThemeGallery";
 import { getDashboardThemeColors, type DashboardThemeName as CafeTheme } from "@/lib/cafe-theme";
 import StaffManagementPanel from "@/components/staff/StaffManagementPanel";
+import { isStrongPassword, passwordRequirements } from "@/lib/auth/password-policy";
 import PasswordSection from "./PasswordSection";
 import SubscriptionControlPanel, {
   type SubscriptionDraft,
@@ -204,7 +206,8 @@ export default function ManageCafeEditor() {
 
   const [storeLimit, setStoreLimit] = useState("1");
   const [quotePeriod, setQuotePeriod] = useState<"MONTHLY" | "YEARLY" | "">("");
-  const [initialOwnerPassword, setInitialOwnerPassword] = useState("");
+  const initialOwnerPassword = useRef<HTMLInputElement>(null);
+  const confirmOwnerPassword = useRef<HTMLInputElement>(null);
   const [rewardName, setRewardName] =
     useState("");
 
@@ -802,21 +805,35 @@ export default function ManageCafeEditor() {
         <h2 className="font-semibold">Create owner login</h2>
         <p>Enter the owner name and email above and set an initial password.</p>
         <label className="grid gap-1">Initial password
-          <input type="password" autoComplete="new-password" minLength={12} value={initialOwnerPassword}
-            onChange={event => setInitialOwnerPassword(event.target.value)} className="rounded-lg border border-black/15 p-2" />
+          <input ref={initialOwnerPassword} type="password" autoComplete="new-password"
+            className="rounded-lg border border-black/15 p-2" />
         </label>
-        <button type="button" disabled={saving || !ownerName || !ownerEmail || initialOwnerPassword.length < 12}
+        <label className="grid gap-1">Confirm initial password
+          <input ref={confirmOwnerPassword} type="password" autoComplete="new-password"
+            className="rounded-lg border border-black/15 p-2" />
+        </label>
+        <p className="text-xs text-[#77777E]">{passwordRequirements}</p>
+        <button type="button" disabled={saving || !ownerName || !ownerEmail}
           className="rounded-lg border px-4 py-2 disabled:opacity-50"
           onClick={async () => {
-            setSaving(true); setError(""); setSuccess("");
+            setError(""); setSuccess("");
+            const password = initialOwnerPassword.current?.value ?? "";
+            if (!isStrongPassword(password)) {
+              setError(passwordRequirements);
+              return;
+            }
+            if (password !== confirmOwnerPassword.current?.value) {
+              setError("The passwords do not match.");
+              return;
+            }
+            setSaving(true);
             try {
               const response = await fetch(`/api/studio/cafes/${cafeId}/owner`, {
                 method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ name: ownerName, email: ownerEmail, password: initialOwnerPassword }),
+                body: JSON.stringify({ name: ownerName, email: ownerEmail, password }),
               });
               const body = await response.json();
               if (!response.ok) throw new Error(body.message);
-              setInitialOwnerPassword("");
               setCafe({ ...cafe, user: body.user });
               setSuccess("Owner login created.");
             } catch (error) { setError((error as Error).message); }

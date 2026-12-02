@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { hashPassword } from "better-auth/crypto";
+import { resetCredentialPassword } from "@/lib/auth/credentials";
+import { isStrongPassword, passwordRequirements } from "@/lib/auth/password-policy";
 
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/require-super-admin";
@@ -7,16 +8,6 @@ import { requireSuperAdmin } from "@/lib/require-super-admin";
 type RouteContext = {
   params: Promise<{ cafeId: string }>;
 };
-
-function isStrongPassword(value: string) {
-  return (
-    value.length >= 8 &&
-    value.length <= 128 &&
-    /[A-Z]/.test(value) &&
-    /[a-z]/.test(value) &&
-    /\d/.test(value)
-  );
-}
 
 export async function POST(
   request: NextRequest,
@@ -51,8 +42,7 @@ export async function POST(
     if (!isStrongPassword(newPassword)) {
       return NextResponse.json(
         {
-          message:
-            "Password must be 8–128 characters and include uppercase, lowercase, and a number.",
+          message: passwordRequirements,
         },
         { status: 400 }
       );
@@ -87,25 +77,7 @@ export async function POST(
       );
     }
 
-    const passwordHash = await hashPassword(newPassword);
-
-    await prisma.$transaction(async (tx) => {
-      const updated = await tx.account.updateMany({
-        where: {
-          userId: cafe.user!.id,
-          providerId: "credential",
-        },
-        data: { password: passwordHash },
-      });
-
-      if (updated.count !== 1) {
-        throw new Error("The owner's password account could not be found.");
-      }
-
-      await tx.session.deleteMany({
-        where: { userId: cafe.user!.id },
-      });
-    });
+    await resetCredentialPassword(cafe.user.id, newPassword);
 
     return NextResponse.json({
       message: "Password changed and existing sessions revoked.",

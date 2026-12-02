@@ -1,5 +1,6 @@
 "use client";
 
+import { isStrongPassword, passwordRequirements } from "@/lib/auth/password-policy";
 import {
   Activity,
   CheckCircle2,
@@ -13,6 +14,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 
@@ -110,8 +112,9 @@ export default function StaffManagementPanel({
   const [name, setName] = useState("");
   const [locationId, setLocationId] = useState("");
   const locations = data?.locations ?? [];
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const emailField = useRef<HTMLInputElement>(null);
+  const passwordField = useRef<HTMLInputElement>(null);
+  const confirmationField = useRef<HTMLInputElement>(null);
   const [showPasswords, setShowPasswords] = useState(false);
   const [role, setRole] =
     useState<Role>("CASHIER");
@@ -132,10 +135,6 @@ export default function StaffManagementPanel({
     useState(50);
   const [resetUserId, setResetUserId] =
     useState<string | null>(null);
-  const [newPassword, setNewPassword] =
-    useState("");
-  const [confirmPassword, setConfirmPassword] =
-    useState("");
   const [resetNotice, setResetNotice] = useState<{ id: string; message: string; error: boolean } | null>(null);
 
   const load = useCallback(async () => {
@@ -264,10 +263,12 @@ export default function StaffManagementPanel({
 
   async function createAccount() {
     if (saving) return;
-    const password = (document.getElementById("staff-create-password") as HTMLInputElement | null)?.value ?? "";
-    const confirmation = (document.getElementById("staff-create-confirm") as HTMLInputElement | null)?.value ?? "";
-    if (password !== confirmation || password.length < 12 || password.length > 128 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
-      setError("Enter matching passwords with 12–128 characters, uppercase, lowercase and a number.");
+    const email = emailField.current?.value ?? "";
+    const password = passwordField.current?.value ?? "";
+    const confirmation = confirmationField.current?.value ?? "";
+    setSuccess("");
+    if (password !== confirmation || !isStrongPassword(password)) {
+      setError(password !== confirmation ? "The passwords do not match." : passwordRequirements);
       return;
     }
 
@@ -301,10 +302,9 @@ export default function StaffManagementPanel({
       }
 
       setName("");
-      setEmail("");
-      setPassword("");
-      const confirmationField = document.getElementById("staff-create-confirm") as HTMLInputElement | null;
-      if (confirmationField) confirmationField.value = "";
+      if (emailField.current) emailField.current.value = "";
+      if (passwordField.current) passwordField.current.value = "";
+      if (confirmationField.current) confirmationField.current.value = "";
       setRole("CASHIER");
       setLocationId("");
       setSuccess("Account created successfully.");
@@ -326,8 +326,8 @@ export default function StaffManagementPanel({
     const newPassword = fields?.querySelector<HTMLInputElement>('[name="staffNewPassword"]')?.value ?? "";
     const confirmPassword = fields?.querySelector<HTMLInputElement>('[name="staffConfirmPassword"]')?.value ?? "";
     setResetNotice(null);
-    if (newPassword.length < 12 || newPassword.length > 128 || !/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/[0-9]/.test(newPassword) || newPassword !== confirmPassword) {
-      setResetNotice({ id: staff.id, message: "Use matching passwords of 12–128 characters with uppercase, lowercase and a number.", error: true });
+    if (!isStrongPassword(newPassword) || newPassword !== confirmPassword) {
+      setResetNotice({ id: staff.id, message: newPassword !== confirmPassword ? "The passwords do not match." : passwordRequirements, error: true });
       return;
     }
 
@@ -362,8 +362,6 @@ export default function StaffManagementPanel({
 
       setResetNotice({ id: staff.id, message: body.message || "Password changed and sessions revoked.", error: false });
       setResetUserId(null);
-      setNewPassword("");
-      setConfirmPassword("");
       setSuccess(
         body.message ||
           "Password changed and sessions revoked.",
@@ -552,10 +550,7 @@ export default function StaffManagementPanel({
 
           <input
             type="email"
-            value={email}
-            onChange={(event) =>
-              setEmail(event.target.value)
-            }
+            ref={emailField}
             placeholder="Email"
             className={`h-11 border px-3 text-base outline-none sm:text-sm ${
               themed
@@ -572,11 +567,8 @@ export default function StaffManagementPanel({
 
           <input
             type={showPasswords ? "text" : "password"}
-            value={password}
-            onChange={(event) =>
-              setPassword(event.target.value)
-            }
-            id="staff-create-password" autoComplete="new-password" placeholder="Temporary password"
+            ref={passwordField}
+            autoComplete="new-password" placeholder="Temporary password"
             className={`h-11 border px-3 text-base outline-none sm:text-sm ${
               themed
                 ? ""
@@ -590,7 +582,7 @@ export default function StaffManagementPanel({
             }}
           />
 
-          <input id="staff-create-confirm" type={showPasswords ? "text" : "password"} autoComplete="new-password" placeholder="Confirm temporary password" className="h-11 rounded-xl border border-black/10 px-3 text-base" style={inputStyle} />
+          <input ref={confirmationField} type={showPasswords ? "text" : "password"} autoComplete="new-password" placeholder="Confirm temporary password" className="h-11 rounded-xl border border-black/10 px-3 text-base" style={inputStyle} />
           {canCreateAdmins ? (
             <select
               value={role}
@@ -687,7 +679,7 @@ export default function StaffManagementPanel({
           }`}
           style={mutedStyle}
         >
-          <button type="button" onClick={() => setShowPasswords(v => !v)} className="underline mr-2">{showPasswords ? "Hide passwords" : "Show passwords"}</button> Passwords require 12+ characters with uppercase, lowercase, and a number.
+          <button type="button" onClick={() => setShowPasswords(v => !v)} className="underline mr-2">{showPasswords ? "Hide passwords" : "Show passwords"}</button> {passwordRequirements}
         </p>
       </div>
 
@@ -825,8 +817,6 @@ export default function StaffManagementPanel({
                               ? null
                               : staff.id,
                           );
-                          setNewPassword("");
-                          setConfirmPassword("");
                           setError("");
                           setSuccess("");
                         }}
@@ -849,23 +839,11 @@ export default function StaffManagementPanel({
                     <div className="mt-2 grid gap-2 sm:grid-cols-2">
                       <input
                         type={showPasswords ? "text" : "password"}
-                        value={newPassword}
-                        onChange={(event) =>
-                          setNewPassword(
-                            event.target.value,
-                          )
-                        }
                         name="staffNewPassword" autoComplete="new-password" placeholder="New password"
                         className="h-10 rounded-lg border border-black/[0.10] bg-white px-3 text-base outline-none sm:text-xs"
                       />
                       <input
                         type={showPasswords ? "text" : "password"}
-                        value={confirmPassword}
-                        onChange={(event) =>
-                          setConfirmPassword(
-                            event.target.value,
-                          )
-                        }
                         name="staffConfirmPassword" autoComplete="new-password" placeholder="Confirm password"
                         className="h-10 rounded-lg border border-black/[0.10] bg-white px-3 text-base outline-none sm:text-xs"
                       />

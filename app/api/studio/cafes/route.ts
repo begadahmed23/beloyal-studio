@@ -4,7 +4,9 @@ import { dashboardPaletteSelect, dashboardPaletteUpdate, getDashboardPalette } f
 import { NextRequest, NextResponse } from "next/server";
 import { BusinessType, Prisma, RestaurantCategory } from "@prisma/client";
 
-import { provisioningAuth } from "@/lib/provisioning-auth";
+import { randomUUID } from "node:crypto";
+import { newCredentialAccount } from "@/lib/auth/credentials";
+import { isStrongPassword, passwordRequirements } from "@/lib/auth/password-policy";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin } from "@/lib/require-super-admin";
 import {
@@ -30,15 +32,6 @@ function createSlug(value: string) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-}
-
-function isStrongPassword(value: string) {
-  return (
-    value.length >= 8 &&
-    /[A-Z]/.test(value) &&
-    /[a-z]/.test(value) &&
-    /[0-9]/.test(value)
-  );
 }
 
 function differenceInDays(
@@ -639,7 +632,7 @@ export async function POST(
       );
     }
 
-    if (!email.includes("@")) {
+    if (!z.email().safeParse(email).success) {
       return NextResponse.json(
         {
           message:
@@ -654,8 +647,7 @@ export async function POST(
     if (!isStrongPassword(password)) {
       return NextResponse.json(
         {
-          message:
-            "Password must be at least 8 characters and include an uppercase letter, a lowercase letter, and a number.",
+          message: passwordRequirements,
         },
         {
           status: 400,
@@ -784,6 +776,8 @@ export async function POST(
     const [dashboardPrimaryColor, dashboardSecondaryColor, dashboardBackgroundColor] = useFireyPalette
       ? FIREY_NASH_COLORS : pharmacy ? PHARMACY_COLORS : getDashboardThemeColors(baseDashboardTheme);
 
+    const ownerId = randomUUID();
+    const credential = await newCredentialAccount(ownerId, password);
     const cafe =
       await prisma.cafe.create({
         data: {
@@ -836,69 +830,31 @@ export async function POST(
           monthlyPrice,
 
           isActive: true,
+          user: {
+            create: {
+              id: ownerId,
+              name: ownerName,
+              email,
+              role: "CAFE_ADMIN",
+              accounts: { create: credential },
+            },
+          },
         },
+        include: { user: { select: { id: true, name: true, email: true } } },
       });
 
-    try {
-      const signup =
-        await provisioningAuth.api.signUpEmail({
-          body: {
-            name: ownerName,
-            email,
-            password,
-          },
-        });
-
-      if (!signup.user) {
-        throw new Error(
-          "The business login account was not created.",
-        );
-      }
-
-      const user =
-        await prisma.user.update({
-          where: {
-            id: signup.user.id,
-          },
-
-          data: {
-            role: "CAFE_ADMIN",
-            cafeId: cafe.id,
-          },
-
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        });
-
-      return NextResponse.json(
-        {
-          cafe: {
-            ...cafe,
-            ...getDashboardPalette(cafe),
-
-            monthlyPrice:
-              cafe.monthlyPrice?.toNumber() ??
-              0,
-          },
-
-          user,
+    const { user, ...business } = cafe;
+    return NextResponse.json(
+      {
+        cafe: {
+          ...business,
+          ...getDashboardPalette(business),
+          monthlyPrice: business.monthlyPrice?.toNumber() ?? 0,
         },
-        {
-          status: 201,
-        },
-      );
-    } catch (accountError) {
-      await prisma.cafe.delete({
-        where: {
-          id: cafe.id,
-        },
-      });
-
-      throw accountError;
-    }
+        user,
+      },
+      { status: 201 },
+    );
   } catch (error) {
     console.error(
       "POST Studio café error:",
