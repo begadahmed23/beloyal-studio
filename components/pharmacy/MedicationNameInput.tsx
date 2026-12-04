@@ -28,11 +28,11 @@ export default function MedicationNameInput({ value, onChange, label, placeholde
         });
         if (!response.ok) return;
         const { names } = await response.json() as { names: string[] };
-        if (!controller.signal.aborted) setResult({ value, names: names.filter(name => name !== value) });
+        if (!controller.signal.aborted) setResult({ value, names });
       } catch {
         // Free-text entry stays available if suggestions are unavailable.
       }
-    }, 200);
+    }, 100);
     return () => {
       window.clearTimeout(timer);
       controller.abort();

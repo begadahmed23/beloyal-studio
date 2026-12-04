@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 
 import { ActionButton } from "@/components/ui/action-button";
+import { useStampConfirmation } from "@/components/ui/use-stamp-confirmation";
 import MbVapeStamp from "@/components/brand/MbVapeStamp";
 import type { PharmacyVisitInput } from "@/lib/pharmacy/input";
 import PharmacyProfileDialog from "@/components/pharmacy/PharmacyProfileDialog";
@@ -111,6 +112,7 @@ export default function MemberCard({
 
   const [pendingAction, setPendingAction] = useState<"stamp" | "redeem" | "delete" | null>(null);
   const requestInFlight = useRef(false);
+  const stampConfirmation = useStampConfirmation();
   const loading = pendingAction !== null;
 
   const [stampFeedback, setStampFeedback] = useState<{
@@ -118,6 +120,7 @@ export default function MemberCard({
     text: string;
   } | null>(null);
 
+  const stampConfirmed = stampConfirmation.confirmed.has(customer.id);
   const paidStampTarget = getLoyaltyProgressTarget(cafe);
 
   const rewardReady =
@@ -284,7 +287,7 @@ export default function MemberCard({
   }
 
   async function addStamp(amount: number | null = null, pharmacyVisit?: PharmacyVisitInput) {
-    if (requestInFlight.current || rewardReady) {
+    if (requestInFlight.current || rewardReady || stampConfirmation.isActive(customer.id)) {
       return;
     }
 
@@ -347,6 +350,7 @@ export default function MemberCard({
         ],
       });
 
+      stampConfirmation.show(customer.id);
       notifyDashboard();
 
       setStampFeedback({
@@ -1104,7 +1108,8 @@ export default function MemberCard({
               onClick={rewardReady ? () => setRedeemOpen(true) : (spendingEnabled || pharmacyEnabled) ? () => setPurchaseOpen(true) : () => void addStamp()}
               disabled={loading}
               pending={pendingAction === "stamp"}
-              icon={rewardReady ? <Gift size={18} /> : stampFeedback?.type === "success" ? <CheckCircle2 size={18} /> : <LoyaltyIcon size={18} />}
+              success={stampConfirmed}
+              icon={rewardReady ? <Gift size={18} /> : <LoyaltyIcon size={18} />}
               className="flex min-h-12 w-full items-center justify-center gap-2 px-3 py-2.5 text-sm font-semibold pointer-fine:hover:opacity-90 active:opacity-80 disabled:opacity-75"
               style={{
                 backgroundColor: rewardReady ? theme.success : theme.accent,
@@ -1112,7 +1117,7 @@ export default function MemberCard({
                 borderRadius: theme.radiusMedium,
               }}
             >
-              {rewardReady ? `Redeem ${cafe.rewardName}` : isBarbershop ? t("Record Visit") : t("Add Stamp")}
+              {stampConfirmed ? (isBarbershop ? (arabic ? "تم تسجيل الزيارة" : "Visit recorded") : (arabic ? "تم إضافة الختم" : "Stamp added")) : rewardReady ? `Redeem ${cafe.rewardName}` : isBarbershop ? t("Record Visit") : t("Add Stamp")}
             </ActionButton>
             <p
               role="status"

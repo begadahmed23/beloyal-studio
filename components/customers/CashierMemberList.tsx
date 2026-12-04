@@ -18,6 +18,7 @@ import {
   useState,
 } from "react";
 import { ActionButton } from "@/components/ui/action-button";
+import { useStampConfirmation } from "@/components/ui/use-stamp-confirmation";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import BirthdayRewardAction from "@/components/customers/BirthdayRewardAction";
 import MbVapeStamp from "@/components/brand/MbVapeStamp";
@@ -53,7 +54,7 @@ type CashierMembersResponse = {
 };
 
 export default function CashierMemberList() {
-  const { t } = useBeLoyalLanguage();
+  const { t, arabic } = useBeLoyalLanguage();
   const { theme, cafe, pharmacyEnabled } = useCafeTheme();
   const spendingEnabled = isSpendingTrackingEnabled(cafe);
   const [pendingMember, setPendingMember] = useState<Member | null>(null);
@@ -77,6 +78,7 @@ export default function CashierMemberList() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const requests = useRef(new Set<string>());
+  const stampConfirmation = useStampConfirmation();
   const memberRead = useRef(0);
   const [actions, setActions] = useState<Record<string, {
     status: "pending" | "success" | "error";
@@ -153,7 +155,7 @@ export default function CashierMemberList() {
     purchaseAmount?: number | null,
     pharmacyVisit?: PharmacyVisitInput,
   ) {
-    if (requests.current.has(memberId)) return;
+    if (requests.current.has(memberId) || (operation === "stamp" && stampConfirmation.isActive(memberId))) return;
     requests.current.add(memberId);
 
     setActions((previous) => ({
@@ -184,13 +186,14 @@ export default function CashierMemberList() {
         );
       }
 
-      await loadMembers(search);
+      if (operation === "stamp") stampConfirmation.show(memberId);
       setPendingMember(null);
       setPendingOperation(null);
       setActions((previous) => ({
         ...previous,
         [memberId]: { status: "success", operation, text: body.message || (operation === "redeem" ? "Reward redeemed." : "Card updated.") },
       }));
+      await loadMembers(search);
     } catch (error) {
       setActions((previous) => ({
         ...previous,
@@ -281,6 +284,7 @@ export default function CashierMemberList() {
         {filteredMembers.map((member) => {
           const action = actions[member.id];
           const busy = action?.status === "pending";
+          const stampConfirmed = stampConfirmation.confirmed.has(member.id);
 
           return (
             <div
@@ -470,7 +474,8 @@ export default function CashierMemberList() {
                   type="button"
                   disabled={busy || member.rewardReady}
                   pending={busy && action?.operation === "stamp"}
-                  icon={action?.status === "success" && action.operation === "stamp" ? <CheckCircle2 size={16} /> : <StampIcon size={16} />}
+                  success={stampConfirmed}
+                  icon={<StampIcon size={16} />}
                   onClick={() => {
                     if (spendingEnabled || pharmacyEnabled) {
                       setPendingMember(member);
@@ -484,7 +489,7 @@ export default function CashierMemberList() {
                     borderRadius: theme.radiusMedium,
                   }}
                 >
-                  {t(unit === "visit" ? "Add visit" : "Add stamp")}
+                  {stampConfirmed ? (unit === "visit" ? (arabic ? "تم تسجيل الزيارة" : "Visit recorded") : (arabic ? "تم إضافة الختم" : "Stamp added")) : t(unit === "visit" ? "Add visit" : "Add stamp")}
                 </ActionButton>
 
                 <ActionButton
