@@ -77,15 +77,21 @@ async function almaMedicationRows(names: string[]) {
   layers.push({ input: heading.data, left: 90, top: 14 });
   const panel = `<rect x="65" y="4" width="995" height="339" rx="20" fill="${cream}"/>`;
   if (names.length >= 4) {
-    const count = names.length > 6 ? 4 : names.length;
-    const labels = await Promise.all(names.slice(0, count).map(name => text(name, 47)));
-    if (labels.every(label => label.info.width <= 418 && label.info.height <= 70)) {
-      const arabicFirst = /\p{Script=Arabic}/u.test(names[0].match(/\p{L}/u)?.[0] ?? "");
+    const labels = [];
+    for (const name of names) {
+      let label = await text(name, 47);
+      if (label.info.width > 418) label = await text(name, 42);
+      if (label.info.width <= 418 && label.info.height <= 70) labels.push({ ...label, name });
+      if (labels.length === 6) break;
+    }
+    const count = labels.length;
+    if (count >= 2) {
+      const arabicFirst = /\p{Script=Arabic}/u.test(labels[0].name.match(/\p{L}/u)?.[0] ?? "");
       labels.forEach((label, index) => {
         const column = arabicFirst ? 1 - index % 2 : index % 2;
         const x = 90 + column * 485;
         const y = 84 + Math.floor(index / 2) * 84;
-        const rtl = /\p{Script=Arabic}/u.test(names[index].match(/\p{L}/u)?.[0] ?? "");
+        const rtl = /\p{Script=Arabic}/u.test(label.name.match(/\p{L}/u)?.[0] ?? "");
         const icon = rtl ? x + 442 : x + 18;
         layers.push({ input: label.data, left: rtl ? x + 417 - label.info.width : x + 43,
           top: y + Math.floor((84 - label.info.height) / 2) });
@@ -94,7 +100,10 @@ async function almaMedicationRows(names: string[]) {
           <rect x="-15" y="-7" width="30" height="14" rx="7" fill="${cream}"/>
           <path d="M0 -7h8a7 7 0 0 1 0 14H0Z" fill="${gold}"/></g>`);
       });
-      if (count < names.length) layers.push({ input: (await text(`${names.length - count} in Pass Details ›`, 44)).data, left: 90, top: 269 });
+      if (count < names.length) {
+        const hint = await text(`+${names.length - count} in Details`, 36);
+        layers.push({ input: hint.data, left: 1035 - hint.info.width, top: 22 });
+      }
       return { layers, decoration: panel + rules.join("") };
     }
   }
