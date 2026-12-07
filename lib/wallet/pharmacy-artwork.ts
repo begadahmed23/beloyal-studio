@@ -75,6 +75,29 @@ async function almaMedicationRows(names: string[]) {
   }
   const heading = await text("Monthly Medications", 58, true);
   layers.push({ input: heading.data, left: 90, top: 14 });
+  const panel = `<rect x="65" y="4" width="995" height="339" rx="20" fill="${cream}"/>`;
+  if (names.length >= 4) {
+    const count = names.length > 6 ? 4 : names.length;
+    const labels = await Promise.all(names.slice(0, count).map(name => text(name, 47)));
+    if (labels.every(label => label.info.width <= 418 && label.info.height <= 70)) {
+      const arabicFirst = /\p{Script=Arabic}/u.test(names[0].match(/\p{L}/u)?.[0] ?? "");
+      labels.forEach((label, index) => {
+        const column = arabicFirst ? 1 - index % 2 : index % 2;
+        const x = 90 + column * 485;
+        const y = 84 + Math.floor(index / 2) * 84;
+        const rtl = /\p{Script=Arabic}/u.test(names[index].match(/\p{L}/u)?.[0] ?? "");
+        const icon = rtl ? x + 442 : x + 18;
+        layers.push({ input: label.data, left: rtl ? x + 417 - label.info.width : x + 43,
+          top: y + Math.floor((84 - label.info.height) / 2) });
+        rules.push(`<path d="M${x} ${y}h460" stroke="${gold}" opacity=".46" stroke-width="2"/>
+          <g transform="translate(${icon} ${y + 42}) rotate(-38)" stroke="${burgundy}" stroke-width="3">
+          <rect x="-15" y="-7" width="30" height="14" rx="7" fill="${cream}"/>
+          <path d="M0 -7h8a7 7 0 0 1 0 14H0Z" fill="${gold}"/></g>`);
+      });
+      if (count < names.length) layers.push({ input: (await text(`${names.length - count} in Pass Details ›`, 44)).data, left: 90, top: 269 });
+      return { layers, decoration: panel + rules.join("") };
+    }
+  }
   let y = 84;
   let shown = 0;
   for (const name of names.slice(0, 3)) {
@@ -101,8 +124,7 @@ async function almaMedicationRows(names: string[]) {
     const hint = await text(message, 44);
     layers.push({ input: hint.data, left: 90, top: y + 10 });
   }
-  return { layers, decoration: `<rect x="65" y="4" width="995" height="339" rx="20" fill="${cream}"/>
-    ${rules.join("")}` };
+  return { layers, decoration: panel + rules.join("") };
 }
 
 export async function renderPharmacyMedicationStrip(names: string[], background: string, foreground: string, stamps: number, target: number, alma = false) {

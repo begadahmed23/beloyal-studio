@@ -755,6 +755,12 @@ test("Alma prescription rows regenerate on the same verified pass with a complet
     previous = files["strip.png"];
     assert.equal((await require("sharp")(previous).metadata()).height, 144);
   }
+  const short = ["كتافلام ٥٠ مجم", "نيكسيوم ٤٠ مجم", "Med C", "Med D", "Med E", "Med F"];
+  const six = await build(short);
+  for (const index of [2, 3, 4, 5]) {
+    const changed = await build(short.map((name, i) => i === index ? "Edited" : name));
+    assert.ok(!six["strip.png"].equals(changed["strip.png"]), `visible medication ${index + 1}`);
+  }
   const baseline = await build(names.slice(0, 1));
   const other = await build(names.slice(0, 1), { ...pharmacy, cafe: { ...pharmacy.cafe, id: "other" } });
   assert.ok(!other["strip.png"].equals(baseline["strip.png"]));
