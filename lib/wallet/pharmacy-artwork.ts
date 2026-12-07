@@ -59,14 +59,59 @@ export function pharmacyMedicationLayout(names: string[]) {
   }));
 }
 
-export async function renderPharmacyMedicationStrip(names: string[], background: string, foreground: string, stamps: number, target: number) {
-  const escape = (v: string) => v.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
+const escapeMarkup = (v: string) => v.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]!);
+
+// All coordinates are @3x. Keep text in the center 315 points for narrow displays.
+async function almaMedicationRows(names: string[]) {
+  const fontfile = path.join(process.cwd(), "lib/wallet/fonts/DejaVuSans.ttf");
+  const layers: { input: Buffer; left: number; top: number }[] = [];
+  const rules: string[] = [];
+  async function text(value: string, size: number, bold = false, wrap = false) {
+    return sharp({ text: {
+      text: `<span foreground="${burgundy}">${escapeMarkup(value)}</span>`,
+      font: `DejaVu Sans ${bold ? "Bold " : ""}${size}`, fontfile, rgba: true, dpi: 72,
+      ...(wrap ? { width: 815, wrap: "word-char" as const } : {}),
+    } }).png().toBuffer({ resolveWithObject: true });
+  }
+  const heading = await text("Monthly Medications", 58, true);
+  layers.push({ input: heading.data, left: 90, top: 14 });
+  let y = 84;
+  let shown = 0;
+  for (const name of names.slice(0, 3)) {
+    const label = await text(name, 51, false, true);
+    const rowHeight = Math.max(82, label.info.height + 20);
+    // Keep the full name and strength together. Reserve room for overflow guidance.
+    const bottom = shown + 1 < names.length ? 286 : 342;
+    if (y + rowHeight > bottom) break;
+    const firstLetter = name.match(/\p{L}/u)?.[0] ?? "";
+    const rtl = /\p{Script=Arabic}|\p{Script=Hebrew}/u.test(firstLetter);
+    const iconX = rtl ? 1010 : 115;
+    layers.push({ input: label.data, left: rtl ? 970 - label.info.width : 155,
+      top: y + Math.floor((rowHeight - label.info.height) / 2) });
+    rules.push(`<path d="M90 ${y}h945" stroke="${gold}" opacity=".46" stroke-width="2"/>
+      <g transform="translate(${iconX} ${y + rowHeight / 2}) rotate(-38)" stroke="${burgundy}" stroke-width="3">
+        <rect x="-19" y="-9" width="38" height="18" rx="9" fill="${cream}"/>
+        <path d="M0 -9h10a9 9 0 0 1 0 18H0Z" fill="${gold}"/>
+      </g>`);
+    shown++;
+    y += rowHeight;
+  }
+  if (!names.length || shown < names.length) {
+    const message = !names.length ? "No medications recorded" : `${names.length - shown} in Pass Details ›`;
+    const hint = await text(message, 44);
+    layers.push({ input: hint.data, left: 90, top: y + 10 });
+  }
+  return { layers, decoration: `<rect x="65" y="4" width="995" height="339" rx="20" fill="${cream}"/>
+    ${rules.join("")}` };
+}
+
+export async function renderPharmacyMedicationStrip(names: string[], background: string, foreground: string, stamps: number, target: number, alma = false) {
   const fontfile = path.join(process.cwd(), "lib/wallet/fonts/DejaVuSans.ttf");
   const label = async (value: string, width: number, height: number, size: number) => {
     // Fit at a native font size before resorting to bitmap scaling. Wrapping a
     // huge font and shrinking the entire image produces unnecessarily tiny text.
     const render = (fontSize: number) => sharp({ text: {
-      text: `<span foreground="${foreground}" weight="bold">${escape(value)}</span>`,
+      text: `<span foreground="${foreground}" weight="bold">${escapeMarkup(value)}</span>`,
       font: `DejaVu Sans Bold ${fontSize}`, fontfile, rgba: true, width, wrap: "word-char", dpi: 72,
     } }).png().toBuffer({ resolveWithObject: true });
     const largest = await render(size);
@@ -87,26 +132,33 @@ export async function renderPharmacyMedicationStrip(names: string[], background:
     return sharp(smallest.data).resize(width, height, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
   };
   const composites: { input: Buffer; left: number; top: number }[] = [];
-  const cells = pharmacyMedicationLayout(names);
-  const headingPromise = label("MONTHLY MEDICATIONS / الأدوية الشهرية", 945, 44, 48);
-  // Bound parallel rendering to keep large lists from saturating memory.
-  // All buffers are request-local and never cached or written to disk.
-  for (let i = 0; i < cells.length; i += 4) {
-    const batch = await Promise.all(cells.slice(i, i + 4).map(async cell => {
-      const input = await label(cell.name, cell.width, cell.height, 82);
-      const { height = 0 } = await sharp(input).metadata();
-      return { input, left: cell.left, top: cell.top + Math.floor((cell.height - height) / 2) };
-    }));
-    composites.push(...batch);
+  let separators: string;
+  if (alma) {
+    const rows = await almaMedicationRows(names);
+    composites.push(...rows.layers);
+    separators = rows.decoration;
+  } else {
+    const cells = pharmacyMedicationLayout(names);
+    const headingPromise = label("MONTHLY MEDICATIONS / الأدوية الشهرية", 945, 44, 48);
+    // Bound parallel rendering to keep large lists from saturating memory.
+    // All buffers are request-local and never cached or written to disk.
+    for (let i = 0; i < cells.length; i += 4) {
+      const batch = await Promise.all(cells.slice(i, i + 4).map(async cell => {
+        const input = await label(cell.name, cell.width, cell.height, 82);
+        const { height = 0 } = await sharp(input).metadata();
+        return { input, left: cell.left, top: cell.top + Math.floor((cell.height - height) / 2) };
+      }));
+      composites.push(...batch);
+    }
+    composites.push({ input: await headingPromise, left: 90, top: 8 });
+    // Draw a small separator in the existing column gutter, not inside the text.
+    // This preserves the full width and font size of each medication name.
+    separators = cells.flatMap((cell, index) => {
+      const next = cells[index + 1];
+      if (!next || next.top !== cell.top) return [];
+      return [`<circle cx="${cell.left + cell.width + 10}" cy="${cell.top + cell.height / 2}" r="5" fill="${gold}"/>`];
+    }).join("");
   }
-  composites.push({ input: await headingPromise, left: 90, top: 8 });
-  // Draw a small separator in the existing column gutter, not inside the text.
-  // This preserves the full width and font size of each medication name.
-  const separators = cells.flatMap((cell, index) => {
-    const next = cells[index + 1];
-    if (!next || next.top !== cell.top) return [];
-    return [`<circle cx="${cell.left + cell.width + 10}" cy="${cell.top + cell.height / 2}" r="5" fill="${gold}"/>`];
-  }).join("");
   const count = Math.min(12, Math.max(1, target));
   const step = Math.min(116, Math.floor(945 / count));
   const diameter = Math.min(66, step - 10);

@@ -1,3 +1,4 @@
+import { ALMA_CAFE_ID, ALMA_MEDICATION_DESIGN_VERSION } from "./alma";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { walletPassTypeForBusiness } from "@/lib/wallet/config";
@@ -39,7 +40,7 @@ export async function findPrivatePharmacyPass(serial: string, type?: string, db:
     });
     if (!pass || (!allowUnclaimed && pass.claimHash) || !pass.customer.publicToken || !pharmacyAccountActive(pass.customer.cafe) || !pharmacyNamedAppleEnabled(pass.customer.cafe.slug) ||
       (type && !walletPassTypeForBusiness(type, pass.customer.cafe.slug))) return null;
-    return { kind: "customer" as const, serial, pass, version: Math.max(PHARMACY_CUSTOMER_DESIGN_VERSION, pass.updatedAt.getTime(),
+    return { kind: "customer" as const, serial, pass, version: Math.max(pass.cafeId === ALMA_CAFE_ID ? ALMA_MEDICATION_DESIGN_VERSION : PHARMACY_CUSTOMER_DESIGN_VERSION, pass.updatedAt.getTime(),
       pass.customer.updatedAt.getTime(), pass.customer.cafe.updatedAt.getTime()) };
   }
   if (!serial.startsWith(staffPrefix)) return null;

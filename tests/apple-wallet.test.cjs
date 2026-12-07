@@ -729,3 +729,37 @@ test("only the verified pharmacy Apple pass carries medication names and the sta
   assert.equal(JSON.stringify(staffPass).includes(member.name), false);
   assert.equal(Object.hasOwn(staffPass, "barcodes"), false);
 });
+
+test("Alma prescription rows regenerate on the same verified pass with a complete native list", async () => {
+  const { createAppleWalletPass } = load("lib/wallet/apple.ts");
+  const { ALMA_CAFE_ID } = load("lib/pharmacy/alma.ts");
+  const pharmacy = { ...member, cafe: { ...member.cafe, id: ALMA_CAFE_ID, slug: "alma-pharmacy", businessType: "PHARMACY" } };
+  const names = ["دواء XR 5 mg", "Name <A> & B", "دواء", "Example ".repeat(15).trim(),
+    ...Array.from({ length: 6 }, (_, i) => `Example ${i}`)];
+  const serial = "pharmacy-member-test-alma";
+  const build = async (list, person = pharmacy) => unzipSync(await createAppleWalletPass(person,
+    undefined, undefined, undefined, { serial, monthlyMedications: list }));
+  let token;
+  let previous;
+  for (const list of [[], names.slice(0, 1), names.slice(0, 5), names, [names[3]], ["Edited"], []]) {
+    const files = await build(list);
+    const pass = JSON.parse(files["pass.json"]);
+    assert.equal(pass.storeCard.backFields.find(f => f.key === "pharmacy-monthly-medications").value,
+      list.join("\n") || "No monthly medications recorded.");
+    assert.equal(pass.serialNumber, serial);
+    token ??= pass.authenticationToken;
+    assert.equal(pass.authenticationToken, token);
+    assert.equal(pass.barcodes[0].message, `BL:${pharmacy.publicToken}`);
+    assert.equal(pass.storeCard.secondaryFields.find(f => f.key === "member").value, member.name);
+    assert.ok(!previous?.equals(files["strip.png"]));
+    previous = files["strip.png"];
+    assert.equal((await require("sharp")(previous).metadata()).height, 144);
+  }
+  const baseline = await build(names.slice(0, 1));
+  const other = await build(names.slice(0, 1), { ...pharmacy, cafe: { ...pharmacy.cafe, id: "other" } });
+  assert.ok(!other["strip.png"].equals(baseline["strip.png"]));
+  const stamped = await build(names.slice(0, 1), { ...pharmacy, stamps: pharmacy.stamps + 1 });
+  assert.ok(!stamped["strip.png"].equals(baseline["strip.png"]));
+  const redacted = await build(undefined);
+  assert.ok(!JSON.parse(redacted["pass.json"]).storeCard.backFields.some(f => f.key === "pharmacy-monthly-medications"));
+});

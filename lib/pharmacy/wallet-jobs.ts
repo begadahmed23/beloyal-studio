@@ -1,3 +1,4 @@
+import { ALMA_CAFE_ID, ALMA_MEDICATION_DESIGN_VERSION } from "./alma";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import type { PharmacyWalletJob } from "@prisma/client";
@@ -184,4 +185,23 @@ export async function expeditePharmacyAppleJobs(cafeId: string, customerId: stri
     data: { nextRunAt: new Date() },
   });
   await runPharmacyWalletJobs({ cafeId, subjectId: customerId });
+}
+
+// Refresh existing private passes in bounded batches using only pass metadata.
+// A later medication edit already triggers its own immediate Wallet refresh.
+export async function refreshAlmaMedicationDesign() {
+  if (!walletUpdatesEnabled() || !pharmacyNamedAppleEnabled("alma-pharmacy")) return;
+  const version = new Date(ALMA_MEDICATION_DESIGN_VERSION);
+  const passes = await prisma.pharmacyCustomerPass.findMany({
+    where: { cafeId: ALMA_CAFE_ID, claimHash: null, updatedAt: { lt: version } },
+    select: { serial: true, updatedAt: true }, orderBy: { updatedAt: "asc" }, take: 5,
+  });
+  await Promise.all(passes.map(async pass => {
+    const result = await notifyWalletMember(pass.serial, false, "alma-pharmacy");
+    if (result?.failed) return;
+    await prisma.pharmacyCustomerPass.updateMany({
+      where: { cafeId: ALMA_CAFE_ID, serial: pass.serial, updatedAt: pass.updatedAt },
+      data: { updatedAt: version },
+    });
+  }));
 }

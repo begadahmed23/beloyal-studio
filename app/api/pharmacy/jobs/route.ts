@@ -1,4 +1,4 @@
-import { runPharmacyWalletJobs } from "@/lib/pharmacy/wallet-jobs";
+import { refreshAlmaMedicationDesign, runPharmacyWalletJobs } from "@/lib/pharmacy/wallet-jobs";
 import { NextResponse } from "next/server";
 
 function pharmacyResponse(body: object, status = 200) {
@@ -12,7 +12,11 @@ export async function GET(request: Request) {
   if (!await isPharmacySchedulerAuthorized(request.headers.get("authorization"))) {
     return pharmacyResponse({ message: "Unauthorized." }, 401);
   }
-  try { return pharmacyResponse({ processed: await runPharmacyWalletJobs() }); }
+  try {
+    const processed = await runPharmacyWalletJobs();
+    await refreshAlmaMedicationDesign();
+    return pharmacyResponse({ processed });
+  }
   catch {
     console.error("Pharmacy scheduled worker failed.");
     return pharmacyResponse({ message: "Wallet worker failed." }, 500);
