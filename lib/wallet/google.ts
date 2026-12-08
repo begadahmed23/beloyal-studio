@@ -1,3 +1,4 @@
+import { walidStripPath } from "@/lib/business/walid-saad";
 import { BLACK_GOLD_THEME, LOURAN_CREST_PATH, LOURAN_INK, louranStripPath } from "@/lib/business/black-gold";
 import { getWalletNotificationSettings } from "./notification-settings";
 import { pharmacyArtworkPath } from "../pharmacy/branding";
@@ -83,7 +84,7 @@ export function googleWalletObject(member: WalletMember, settings?: GoogleLocati
   const progress = ready ? "Reward ready" : `${stamps}/${target} stamps`;
   const points = member.cafe.loyaltyMode === "POINTS";
   const firey = member.cafe.slug === fireyNashBrand.slug;
-  const heroImage = firey ? walletImage(new URL(fireyNashBrand.walletStrip, site), "Firey Nash") : points ? undefined : gourmeal ? walletImage(new URL(gourmealStripPath(artStamps, artTarget, "google-strip"), site), progress)
+  const heroImage = firey ? walletImage(new URL(fireyNashBrand.walletStrip, site), "Firey Nash") : points ? undefined : member.cafe.slug === "walid-saad" ? walletImage(new URL(walidStripPath(artStamps, artTarget), site), progress) : gourmeal ? walletImage(new URL(gourmealStripPath(artStamps, artTarget, "google-strip"), site), progress)
     : demoBrand ? walletImage(new URL(demoCafeArtworkPath(demoBrand, "google-strip", { stamps: artStamps, target: artTarget }), site), progress) : mbVape
     ? walletImage(new URL(`${MB_VAPE_ARTWORK_PATH}?asset=strip&stamps=${artStamps}&target=${artTarget}`, site),
         ready ? "All stamps collected. Reward ready." : `${stamps} of ${target} stamps collected.`)

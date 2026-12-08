@@ -1,3 +1,4 @@
+import { walidStripPath } from "@/lib/business/walid-saad";
 import type { BusinessType, LoyaltyMode } from "@prisma/client";
 import { Pill } from "lucide-react";
 import { Check, Coffee, Layers, Scissors, Store } from "lucide-react";
@@ -114,6 +115,9 @@ export function CardStampStrip({ business, target, stamps, accent, ink, backgrou
   background: string;
   newStampIndex?: number | null;
 }) {
+  if (business.slug === "walid-saad") {
+    return <Image src={walidStripPath(Math.min(stamps, target, 99), Math.min(target, 99))} alt="" width={1125} height={369} unoptimized className="block h-auto w-full" />;
+  }
   if (business.slug === fireyNashBrand.slug) {
     const count = Math.min(target, 12);
     const filled = Math.floor(stamps / Math.max(1, target) * count);
