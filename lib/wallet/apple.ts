@@ -1,3 +1,4 @@
+import { renderWalidStrip } from "@/lib/wallet/walid-artwork";
 import { ALMA_CAFE_ID } from "../pharmacy/alma";
 import { LOURAN_HEADER_HEIGHT, LOURAN_HEADER_WIDTH, renderLouranCrest, renderLouranHeader, renderLouranStrip } from "./louran-artwork";
 import { BLACK_GOLD_THEME, LOURAN_INK, scissorsArtwork } from "@/lib/business/black-gold";
@@ -147,7 +148,7 @@ export async function createAppleWalletPass(
   const medicationOnFront = Boolean(pharmacy && monthlyMedications && (alma || monthlyMedications.length) && !replacedAt);
   const medicationGrid = medicationOnFront;
   // Wallet crops the sides of store-card strips; keep stamps within the safe centre.
-  const strip = louran && !points ? await renderLouranStrip(ready ? target : stamps, target, "apple") : medicationGrid ? await renderPharmacyMedicationStrip(monthlyMedications!, background, foreground, ready ? target : stamps, target, alma) : pharmacy ? await renderPharmacyWalletStrip(ready ? target : stamps, target, "apple") : points || firey ? await renderPointsStrip(background, firey) : gourmeal ? await renderGourmealStrip(ready ? target : stamps, target) : demoBrand ? await renderDemoCafeStrip(demoBrand, ready ? target : stamps, target) : vapeShop ? await renderMbVapeAppleStrip(ready ? target : stamps, target) : await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369" viewBox="0 0 375 123"><rect width="375" height="123" fill="${background}"/>${artwork}${circles}</svg>`))
+  const strip = walid && !points ? await renderWalidStrip(ready ? target : stamps, target) : louran && !points ? await renderLouranStrip(ready ? target : stamps, target, "apple") : medicationGrid ? await renderPharmacyMedicationStrip(monthlyMedications!, background, foreground, ready ? target : stamps, target, alma) : pharmacy ? await renderPharmacyWalletStrip(ready ? target : stamps, target, "apple") : points || firey ? await renderPointsStrip(background, firey) : gourmeal ? await renderGourmealStrip(ready ? target : stamps, target) : demoBrand ? await renderDemoCafeStrip(demoBrand, ready ? target : stamps, target) : vapeShop ? await renderMbVapeAppleStrip(ready ? target : stamps, target) : await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369" viewBox="0 0 375 123"><rect width="375" height="123" fill="${background}"/>${artwork}${circles}</svg>`))
     .composite([
       { input: await textImage(ready ? "YOUR REWARD IS READY" : "A LITTLE CLOSER TO YOUR REWARD", 840, 35), left: 142, top: 30 },
       { input: await textImage(ready ? rewardName : `${stamps} of ${target} ${barber ? "visits" : "stamps"}`, 800, 44), left: 162, top: 292 },
