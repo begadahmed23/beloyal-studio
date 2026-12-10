@@ -20,7 +20,7 @@ const identifier = (value: string) => /^[a-z0-9_-]{1,200}$/i.test(value);
 // Discover the new pass artwork and credit on already installed passes.
 const PASS_DESIGN_VERSION = Date.UTC(2026, 10, 23, 19, 48);
 function designVersion(slug: string) {
-  if (slug === "mr-louran") return Date.UTC(2026, 11, 1, 18, 3);
+  if (slug === "mr-louran") return Date.UTC(2026, 11, 10, 19, 0);
   if (isGourmeal({ slug })) return Date.UTC(2026, 10, 26, 10, 44);
   if (slug === "firey-nash") return Date.UTC(2026, 10, 24, 14);
   return PASS_DESIGN_VERSION;

@@ -1,5 +1,5 @@
 "use client";
-import { LOURAN_CREST_PATH, LOURAN_SURFACE, louranStripPath } from "@/lib/business/black-gold";
+import { LOURAN_NAME, LOURAN_CREST_PATH, LOURAN_SURFACE, louranStripPath } from "@/lib/business/black-gold";
 import LanguageToggle, { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
 import type { BusinessType, LoyaltyMode } from "@prisma/client";
@@ -136,14 +136,14 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
               <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={LOURAN_CREST_PATH} alt="" width={58} height={58} className="size-12 shrink-0 object-contain sm:size-[3.625rem]" />
-                <p className="break-words font-serif text-[clamp(1.15rem,5.5vw,1.65rem)] leading-tight text-[#e4ba51]">Mr. Louran</p>
+                <p className="break-words font-serif text-[clamp(1.15rem,5.5vw,1.65rem)] leading-tight text-[#FFD700]">{LOURAN_NAME}</p>
               </div>
-              <p className="shrink-0 text-end text-xs font-medium tabular-nums text-[#f8ead0]">
+              <p className="shrink-0 text-end text-xs font-medium tabular-nums text-[#FFD700]">
                 {rewardReady ? t("Reward ready") : `${visibleStamps}/${rewardTarget} ${t("Visits")}`}
               </p>
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={louranStripPath(Math.min(visibleStamps, 99), Math.min(rewardTarget, 99))} alt="" width={900} height={300} className="block h-auto w-full border-y border-[#a17b4460]" />
+            <img src={louranStripPath(Math.min(visibleStamps, 99), Math.min(rewardTarget, 99))} alt="" width={900} height={300} className="block h-auto w-full border-y border-[#FFD700]" />
           </header>
         ) : flameCard ? <FireyCardFace balance={customer.pointsBalance ?? "0"} label={copy("Flame balance", "رصيد اللهب")} /> :
           <CardBrandHeader business={cafe} balance={points ? { value: customer.pointsBalance ?? "0", label: firey ? copy("Flames", "اللهب") : copy("Points balance", "رصيد النقاط") } : undefined} progress={points ? undefined : { target: rewardTarget, stamps: visibleStamps, label: t(rewardReady ? "Reward ready" : cafe.businessType === "BARBERSHOP" ? "Visits" : "Stamps") }}

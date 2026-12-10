@@ -1,4 +1,4 @@
-import { LOURAN_CREST_PATH, LOURAN_SURFACE } from "@/lib/business/black-gold";
+import { LOURAN_NAME, LOURAN_CREST_PATH, LOURAN_SURFACE } from "@/lib/business/black-gold";
 import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
 import { getRewardName } from "@/lib/business/terminology";
 import { CardBrandHeader, cardFrame } from "@/components/loyalty/CardBrand";
@@ -108,20 +108,20 @@ export default async function JoinPage({
 
   return (
     <main data-loyalty-join className="min-h-dvh px-3 py-4 min-[380px]:px-4 sm:px-6 sm:py-10"
-      style={{ ...dashboardThemeVariables(businessTheme), background: blackGold ? "radial-gradient(ellipse at top, #231908, #000 55%)" : businessTheme.pageBackground, accentColor: businessTheme.accent }}>
+      style={{ ...dashboardThemeVariables(businessTheme), background: louran ? "#000000" : blackGold ? "radial-gradient(ellipse at top, #231908, #000 55%)" : businessTheme.pageBackground, accentColor: businessTheme.accent }}>
       <div className={louran ? "mx-auto max-w-lg font-sans" : "mx-auto max-w-md"}>
         <section className={cardFrame} style={{
           borderColor: businessTheme.border,
-          background: businessTheme.shellBackground,
+          background: louran ? LOURAN_SURFACE : businessTheme.shellBackground,
           color: businessTheme.textPrimary,
         }}>
           {louran ? (
             <header className="relative flex items-center gap-5 px-5 py-6 sm:gap-7 sm:px-8 sm:py-8" style={{ background: LOURAN_SURFACE }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={LOURAN_CREST_PATH} alt="" width={96} height={96} className="size-[4.5rem] shrink-0 object-contain sm:size-24" />
-              <div className="min-w-0 border-s border-[#a17b4480] ps-4 sm:ps-6">
-                <h1 className="font-serif text-[clamp(1.4rem,6.5vw,2.15rem)] leading-none text-[#f4d98c]">Mr. Louran</h1>
-                {branch && <p className="mt-2 text-xs font-medium tracking-widest text-[#dec49a]">{branch.name}</p>}
+              <div className="min-w-0 border-s border-[#FFD700] ps-4 sm:ps-6">
+                <h1 className="font-serif text-[clamp(1.4rem,6.5vw,2.15rem)] leading-none text-[#FFD700]">{LOURAN_NAME}</h1>
+                {branch && <p className="mt-2 text-xs font-medium tracking-widest text-[#FFD700]">{branch.name}</p>}
               </div>
             </header>
           ) : gourmeal ? (
@@ -143,7 +143,7 @@ export default async function JoinPage({
             <JoinForm
               cafeSlug={cafe.slug}
               locationId={locationId}
-              cafeName={cafe.name}
+              cafeName={louran ? LOURAN_NAME : cafe.name}
               businessType={cafe.businessType}
               medicationConsentRequired={cafe.businessType === "PHARMACY" && pharmacyProcessingEnabled(cafe.slug)}
               pointsMode={cafe.loyaltyMode === "POINTS"}

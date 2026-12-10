@@ -1,7 +1,7 @@
 import { renderWalidStrip } from "@/lib/wallet/walid-artwork";
 import { ALMA_CAFE_ID } from "../pharmacy/alma";
 import { LOURAN_HEADER_HEIGHT, LOURAN_HEADER_WIDTH, renderLouranCrest, renderLouranHeader, renderLouranStrip } from "./louran-artwork";
-import { BLACK_GOLD_THEME, LOURAN_INK, scissorsArtwork } from "@/lib/business/black-gold";
+import { BLACK_GOLD_THEME, LOURAN_GOLD, LOURAN_INK, scissorsArtwork } from "@/lib/business/black-gold";
 import { renderPharmacyWalletIcon, renderPharmacyWalletStrip, renderPharmacyMedicationStrip } from "./pharmacy-artwork";
 import { getRewardName } from "../business/terminology";
 import type { BusinessType, LoyaltyMode } from "@prisma/client";
@@ -109,11 +109,11 @@ export async function createAppleWalletPass(
   const background = louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? color(cafe.backgroundColor, "#111111");
   const channels = [1, 3, 5].map((offset) => parseInt(background.slice(offset, offset + 2), 16));
   const light = channels[0] * 0.299 + channels[1] * 0.587 + channels[2] * 0.114 > 150;
-  const foreground = louran ? "#fff0d2" : gourmeal ? GOURMEAL.stone : walid ? "#F2EEE7" : demoBrand?.ink ?? (light ? "#111111" : "#FFFFFF");
+  const foreground = louran ? LOURAN_GOLD : gourmeal ? GOURMEAL.stone : walid ? "#F2EEE7" : demoBrand?.ink ?? (light ? "#111111" : "#FFFFFF");
   const target = getLoyaltyProgressTarget(member.cafe);
   const stamps = Math.max(0, Math.min(member.stamps, target));
   const ready = Boolean(member.rewardEarnedAt) || member.stamps >= target;
-  const accent = color(cafe.primaryColor, foreground);
+  const accent = louran ? LOURAN_GOLD : color(cafe.primaryColor, foreground);
   const artwork = blackGold ? `<path d="M35 9H340M35 113H340" stroke="${accent}" opacity=".45"/>` : demoBrand || walid ? "" : businessCardArtwork(
     businessType, color(cafe.secondaryColor ?? "", accent), 0.26,
   );
@@ -200,7 +200,7 @@ export async function createAppleWalletPass(
     if (!nearby && member.marketingConsentAt !== null) pass.setLocations({ latitude: 31.2299403, longitude: 29.9547298,
       relevantText: "Near Waleed Saad? Have your loyalty card ready for your next visit." });
     pass.backFields.push({ key: "walid-reward-status", label: "REWARD STATUS",
-      value: ready ? `Your reward is ready at ${member.cafe.name}: ${rewardName}.` : "Record visits to earn your reward.",
+      value: ready ? `Your reward is ready at ${displayName}: ${rewardName}.` : "Record visits to earn your reward.",
       changeMessage: "%@" });
     pass.backFields.push({ key: "shop-location", label: "FIND WALEED SAAD",
       value: "467 Abou Quer, Fleming, Alexandria\nhttps://maps.app.goo.gl/DLqwQhwqEPJCnfpd8" });

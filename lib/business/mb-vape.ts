@@ -1,3 +1,4 @@
+import { LOURAN_NAME } from "./black-gold";
 import type { BusinessType } from "@prisma/client";
 
 export const MB_VAPE_ARTWORK_PATH = "/api/wallet/artwork/mb-vape";
@@ -12,6 +13,7 @@ export function isMbVape(business: { slug: string; businessType: BusinessType })
 }
 
 export function walletBusinessName(business: Parameters<typeof isMbVape>[0] & { name: string }) {
+  if (business.slug === "mr-louran") return LOURAN_NAME;
   return isMbVape(business) ? "MB Store" : business.name;
 }
 

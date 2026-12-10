@@ -73,7 +73,7 @@ export async function exportJoinPoster(
     }
     context.fillStyle = gold;
     context.font = "37px Georgia, serif";
-    context.fillText(name === "MR LOURAN" ? "Mr. Louran" : name, 210, 167, 338);
+    context.fillText(name === "MR LOURAN" ? "MR.Louran" : name, 210, 167, 338);
     text(tagline.toUpperCase(), 203, 12, 600, "#d4ad75");
     context.fillStyle = gold;
     context.save();

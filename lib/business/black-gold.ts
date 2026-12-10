@@ -7,9 +7,11 @@ export function scissorsArtwork(stroke: string) {
 }
 
 export const LOURAN_CREST_PATH = "/brands/mr-louran/crest.png";
-export const LOURAN_INK = "#171310";
-export const LOURAN_SURFACE = "repeating-linear-gradient(126deg, transparent 0 7px, #e4ba5109 7px 8px), radial-gradient(ellipse at 12% 48%, #49331c, #211912 44%, #100e0c 86%)";
+export const LOURAN_NAME = "MR.Louran";
+export const LOURAN_GOLD = "#FFD700";
+export const LOURAN_INK = "#000000";
+export const LOURAN_SURFACE = LOURAN_INK;
 
 export function louranStripPath(stamps: number, target: number) {
-  return `/api/wallet/artwork/black-gold?stamps=${stamps}&target=${target}&edition=louran&v=2`;
+  return `/api/wallet/artwork/black-gold?stamps=${stamps}&target=${target}&edition=louran&v=3`;
 }
