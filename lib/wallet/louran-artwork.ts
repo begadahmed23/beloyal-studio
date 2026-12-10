@@ -36,20 +36,22 @@ export async function renderLouranStrip(stamps: number, target: number, format: 
   const earned = Math.floor(stamps / target * count);
   const columns = count > 6 ? Math.ceil(count / 2) : count;
   const slots = Array.from({ length: count }, (_, i) => {
-    const step = Math.min(58, 276 / columns);
+    const step = Math.min(66, 276 / columns);
     const rowCount = i < columns ? columns : count - columns;
     const x = 187.5 + (i % columns - (rowCount - 1) / 2) * step;
     const y = count > 6 ? (i < columns ? 35 : 86) : 61;
-    const size = Math.min(23, step / 2.45 - 1);
+    const size = Math.min(16, step / 3);
     const filled = i < earned;
-    return `<g transform="translate(${x} ${y})"><rect x="-${size}" y="-${size}" width="${size * 2}" height="${size * 2}" rx="7" fill="${filled ? gold : "#000000"}" stroke="${gold}" stroke-width="1" transform="rotate(45) scale(.84)"/><g transform="translate(-10 -10) scale(.85)">${scissorsArtwork(filled ? "#000000" : gold)}</g></g>`;
+    return `<g transform="translate(${x} ${y})"><circle r="${size}" fill="${filled ? gold : "#141414"}" stroke="${filled ? gold : "#796c55"}"/><g transform="translate(-9 -9) scale(.75)">${scissorsArtwork(filled ? "#151515" : gold)}</g></g>`;
   }).join("");
-  const lines = Array.from({ length: 15 }, (_, i) =>
-    `<path d="M-${36 + i * 5} -20 Q${128 + i * 8} 17 ${123 + i * 11} 167"/>`).join("");
+  const top = count > 6 ? 9 : 32;
+  const strapHeight = 123 - top * 2;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 375 123" preserveAspectRatio="none">
-  <rect width="375" height="123" fill="#000000"/>
-  <g fill="none" stroke="${gold}" stroke-opacity=".28" stroke-width=".55">${lines}<path d="M26 15H349M26 108H349"/></g>
-  ${slots}
+    <defs><linearGradient id="leather" x2="0" y2="1"><stop stop-color="#252525"/><stop offset=".4" stop-color="#191919"/><stop offset="1" stop-color="#101010"/></linearGradient></defs>
+    <rect width="375" height="123" fill="#000"/>
+    <rect x="-3" y="${top}" width="381" height="${strapHeight}" fill="url(#leather)" stroke="#373530"/>
+    <path d="M0 ${top + 4}h375 M0 ${top + strapHeight - 4}h375" fill="none" stroke="#776d5a" stroke-width=".65" stroke-dasharray="2 3"/>
+    ${slots}
   </svg>`;
   return sharp(Buffer.from(svg)).png().toBuffer();
 }

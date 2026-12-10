@@ -119,9 +119,9 @@ export default async function JoinPage({
             <header className="relative flex items-center gap-5 px-5 py-6 sm:gap-7 sm:px-8 sm:py-8" style={{ background: LOURAN_SURFACE }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={LOURAN_CREST_PATH} alt="" width={96} height={96} className="size-[4.5rem] shrink-0 object-contain sm:size-24" />
-              <div className="min-w-0 border-s border-[#FFD700] ps-4 sm:ps-6">
-                <h1 className="font-serif text-[clamp(1.4rem,6.5vw,2.15rem)] leading-none text-[#FFD700]">{LOURAN_NAME}</h1>
-                {branch && <p className="mt-2 text-xs font-medium tracking-widest text-[#FFD700]">{branch.name}</p>}
+              <div className="min-w-0 border-s border-[#C9AE7C] ps-4 sm:ps-6">
+                <h1 className="font-serif text-[clamp(1.4rem,6.5vw,2.15rem)] leading-none text-[#C9AE7C]">{LOURAN_NAME}</h1>
+                {branch && <p className="mt-2 text-xs font-medium tracking-widest text-[#C9AE7C]">{branch.name}</p>}
               </div>
             </header>
           ) : gourmeal ? (

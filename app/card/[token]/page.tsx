@@ -1277,7 +1277,7 @@ const visibleStamps = rewardReady
     ? withAlpha("#171717", 0.5)
     : withAlpha("#FFFFFF", 0.48));
 
-  const cardBorder = louran ? "#FFD700" : blackGold?.border ?? (cardIsLight
+  const cardBorder = louran ? "#C9AE7C" : blackGold?.border ?? (cardIsLight
     ? withAlpha("#000000", 0.1)
     : withAlpha("#FFFFFF", 0.1));
 
