@@ -346,37 +346,6 @@ export async function POST(
     const phone = normalizePhone(
       validationResult.data.phone ?? ""
     );
-    const instagram = action === "join"
-      ? normalizeInstagram(validationResult.data.instagram ?? "")
-      : "";
-
-    const hasPhone = phone.length > 0;
-    const hasInstagram = instagram.length > 0;
-
-    if (!hasPhone && !hasInstagram) {
-      return jsonResponse(
-        { error: action === "recover" ? "Please enter your phone number." : "Please enter a phone number or Instagram username." },
-        400
-      );
-    }
-
-    if (hasPhone && !/^01\d{9}$/.test(phone)) {
-      return jsonResponse(
-        { error: "Please enter a valid Egyptian 11-digit phone number." },
-        400
-      );
-    }
-
-    if (
-      hasInstagram &&
-      !/^[a-z0-9._]{1,30}$/.test(instagram)
-    ) {
-      return jsonResponse(
-        { error: "Please enter a valid Instagram username." },
-        400
-      );
-    }
-
     const cafe = await prisma.cafe.findUnique({
       where: {
         slug,
@@ -399,6 +368,37 @@ export async function POST(
     }
 
     const pharmacy = cafe.businessType === "PHARMACY";
+    const instagram = !pharmacy && action === "join"
+      ? normalizeInstagram(validationResult.data.instagram ?? "")
+      : "";
+
+    const hasPhone = phone.length > 0;
+    const hasInstagram = instagram.length > 0;
+
+    if (!hasPhone && !hasInstagram) {
+      return jsonResponse(
+        { error: pharmacy || action === "recover" ? "Please enter your phone number." : "Please enter a phone number or Instagram username." },
+        400
+      );
+    }
+
+    if (hasPhone && !/^01\d{9}$/.test(phone)) {
+      return jsonResponse(
+        { error: "Please enter a valid Egyptian 11-digit phone number." },
+        400
+      );
+    }
+
+    if (
+      hasInstagram &&
+      !/^[a-z0-9._]{1,30}$/.test(instagram)
+    ) {
+      return jsonResponse(
+        { error: "Please enter a valid Instagram username." },
+        400
+      );
+    }
+
     const medicationConsentRequired = pharmacy && pharmacyProcessingEnabled(slug);
     if (action === "join" && pharmacy && (!validationResult.data.privacyAccepted ||
       !validationResult.data.marketingConsent || (medicationConsentRequired && (!validationResult.data.pharmacyConsent || !validationResult.data.pharmacyWalletConsent)))) {

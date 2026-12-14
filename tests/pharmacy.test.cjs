@@ -66,7 +66,9 @@ test("pharmacy signup requires each checkbox and saves dated consent evidence", 
   }), { params: Promise.resolve({ slug: "test-pharmacy" }) });
   for (const flag of Object.keys(all)) assert.equal((await join({ ...all, [flag]: undefined })).status, 400, flag);
   assert.equal((await join({ ...all, pharmacyWalletConsent: false })).status, 400);
-  assert.equal((await join(all)).status, 201);
+  assert.equal((await join({ ...all, phone: undefined, instagram: "handle" })).status, 400);
+  assert.equal((await join({ ...all, instagram: "handle" })).status, 201);
+  assert.equal(created[0].instagram, null);
   assert.equal(created.length, 1);
   assert.equal(created[0].pharmacyConsentVersion, PHARMACY_CONSENT_VERSION);
   assert.equal(created[0].pharmacyConsentAt, created[0].pharmacyWalletConsentAt);

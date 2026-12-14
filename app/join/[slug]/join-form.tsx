@@ -50,6 +50,7 @@ export default function JoinForm({
   const category = restaurantCategory && restaurantCategory !== "OTHER" ? restaurantCategories[restaurantCategory] : null;
   const firey = cafeSlug === fireyNashBrand.slug;
   const unitsArabic = firey ? "اللهب" : "النقاط";
+  const pharmacy = businessType === "PHARMACY";
   const isBarbershop = businessType === "BARBERSHOP";
   const loyaltyTarget = getLoyaltyProgressTarget({
     businessType,
@@ -110,10 +111,15 @@ export default function JoinForm({
     setError("");
 
     const cleanPhone = phoneDigits(phone);
-    const cleanInstagram = mode === "join" ? instagram.trim().replace(/^@+/, "").toLowerCase() : "";
+    const cleanInstagram = !pharmacy && mode === "join" ? instagram.trim().replace(/^@+/, "").toLowerCase() : "";
 
     if (mode === "recover" && !cleanPhone) {
       setError(t("Enter the phone number you used to create your card."));
+      return;
+    }
+
+    if (pharmacy && !cleanPhone) {
+      setError(t("Please enter a valid 11-digit phone number."));
       return;
     }
 
@@ -332,7 +338,7 @@ export default function JoinForm({
             htmlFor="customer-phone"
             className="mb-2 block text-sm font-medium"
             style={{ color: theme.textSecondary }}
-          >{t("Phone number")}{mode === "join" && <span style={{ color: theme.textMuted }}>{" " + t("(optional)")}</span>}
+          >{t("Phone number")}{!pharmacy && mode === "join" && <span style={{ color: theme.textMuted }}>{" " + t("(optional)")}</span>}
           </label>
 
           <input
@@ -350,7 +356,7 @@ export default function JoinForm({
               mode === "recover" ? "go" : "next"
             }
             placeholder="01XXXXXXXXX"
-            required={mode === "recover"}
+            required={pharmacy || mode === "recover"}
             minLength={11}
             maxLength={11}
             className={inputClassName}
@@ -363,7 +369,7 @@ export default function JoinForm({
           >{t("Enter your 11-digit Egyptian phone number.")}</p>
         </div>
 
-        {mode === "join" && (
+        {!pharmacy && mode === "join" && (
           <div>
             <label
               htmlFor="customer-instagram"
