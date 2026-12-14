@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CreditCard, Flame, Gift, MapPin, TrendingUp, Users } from "lucide-react";
+import { ChevronDown, CreditCard, Flame, Gift, MapPin, TrendingUp, Users } from "lucide-react";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
 type Analytics = { members: number; newMembers: number; returning: number; outstanding: string; today: string };
@@ -114,7 +114,11 @@ export default function PointsAnalytics({ analytics, breakdown, purchaseCount, n
           </dl>
         </section>
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <details className="group rounded-2xl border border-border bg-card px-4 sm:px-6">
+        <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-2 font-semibold">
+          {copy("Balances & popular rewards", "الأرصدة وأشهر المكافآت")}<ChevronDown size={18} className="group-open:rotate-180"/>
+        </summary>
+      <div className="grid gap-4 pb-4 md:grid-cols-2">
         <section className={panel}>
           <h2 className="flex items-center gap-2 text-lg font-semibold"><Flame size={18} className="text-primary" aria-hidden="true" />{copy("Loyalty balances", "أرصدة الولاء")}</h2>
           <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
@@ -129,6 +133,7 @@ export default function PointsAnalytics({ analytics, breakdown, purchaseCount, n
           </li>)}</ul> : <p className="mt-3 text-sm text-muted-foreground">{copy("No rewards redeemed yet.", "مفيش مكافآت مستبدلة لسه.")}</p>}
         </section>
       </div>
+      </details>
     </section>
   );
 }

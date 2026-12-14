@@ -7,7 +7,7 @@ import Image from "next/image";
 import FireyCardFace from "@/components/loyalty/FireyCardFace";
 import { getDemoCafeCard } from "@/lib/business/demo-cafe-cards";
 import { fireyNashBrand } from "@/lib/business/points";
-import { ArrowUpRight, ChevronDown, Flame, MapPin, MessageCircle, QrCode, RefreshCw } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Flame, Gift, MapPin, MessageCircle, QrCode, RefreshCw } from "lucide-react";
 import { CardBrandHeader, CardStampStrip, cardFrame } from "@/components/loyalty/CardBrand";
 import { MB_VAPE_IVORY, MB_VAPE_WALNUT } from "@/lib/business/mb-vape";
 import AppleWalletButton from "./AppleWalletButton";
@@ -127,7 +127,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
           borderColor: cardBorder,
           color: textPrimary,
           colorScheme: cardIsLight ? "light" : "dark",
-          fontFamily: demoBrand || louran ? "system-ui, sans-serif" : undefined,
+          fontFamily: demoBrand || louran || points ? "system-ui, sans-serif" : undefined,
         }}
       >
         {louran ? (
@@ -197,55 +197,70 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
 
           {props.birthdayText && <BirthdayCustomerDisplay {...props} />}
           {points && !!customer.rewards?.length && (
-            <section aria-labelledby="card-rewards" className={flameCard ? "space-y-4 border-t pt-5" : "space-y-3 border-t pt-4"} style={{ borderColor: cardBorder }}>
-              <h2 id="card-rewards" className={flameCard ? "text-[1.375rem] font-semibold tracking-tight" : "text-lg font-semibold tracking-tight"}>{copy("Rewards", "المكافآت")}</h2>
+            <section id="rewards" aria-labelledby="card-rewards" className="scroll-mt-4 space-y-4 border-t pt-5" style={{ borderColor: cardBorder }}>
+              <header className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="card-rewards" className="text-2xl font-semibold tracking-tight">{copy("Your rewards", "مكافآتك")}</h2>
+                <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold tabular-nums"
+                  style={{background: flameCard ? "#38251b" : props.primarySoft, color: flameCard ? "#ffb375" : textPrimary}}>
+                  {flameCard ? <Flame size={15} aria-hidden/> : <Gift size={15} aria-hidden/>}
+                  {customer.pointsBalance ?? "0"} {unit}
+                </span>
+              </header>
               {customer.rewards.map(reward => {
                 const cost = Number(reward.cost);
                 const balance = Math.min(cost, Number(customer.pointsBalance ?? "0"));
                 const available = reward.remaining === "0";
-                return (
-                  <article key={reward.id} className={flameCard ? "overflow-hidden rounded-[24px] border shadow-[0_12px_24px_#0003]" : "overflow-hidden rounded-[20px] border"}
-                    style={{ borderColor: cardBorder, background: flameCard ? "linear-gradient(155deg, #201914 0%, #151517 56%)" : props.surfaceColor }}>
-                    {reward.photoUrl && (
-                      <div className={flameCard ? "grid aspect-[4/3] place-items-center border-b p-3 sm:aspect-[16/10]" : "grid place-items-center border-b p-2"}
-                        style={{ background: flameCard ? "radial-gradient(ellipse at 50% 85%, #392017 0%, #101012 72%)" : cardBackground, borderColor: cardBorder }}>
-                        <Image src={reward.photoUrl} alt={reward.name} width={460} height={300} unoptimized
-                          className={flameCard ? "h-full min-h-0 w-full rounded-[14px] object-contain" : "h-auto max-h-52 w-full rounded-xl object-contain"} />
-                      </div>
-                    )}
-                    <div className={flameCard ? "space-y-3.5 px-4 py-5 sm:px-5" : "space-y-3 p-4"}>
-                      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                        <h3 className={flameCard ? "min-w-0 flex-1 wrap-anywhere text-lg leading-tight font-semibold tracking-tight" : "min-w-0 wrap-anywhere text-base font-semibold tracking-tight"}>{reward.name}</h3>
-                        <p className={flameCard ? "inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums" : "rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums"} style={{ color: flameCard ? props.primaryColor : textPrimary, backgroundColor: props.primarySoft }}>
-                          {flameCard && <Flame size={13} className="shrink-0" aria-hidden="true" />}
-                          <bdi className="wrap-anywhere">{reward.cost}</bdi> {unit}
-                        </p>
-                      </div>
-                      {reward.description && <p className="wrap-anywhere text-sm leading-relaxed" style={{ color: textSecondary }}>{reward.description}</p>}
-                      {reward.conditions && <p className="wrap-anywhere text-xs leading-relaxed" style={{ color: textSecondary }}>{reward.conditions}</p>}
-                      {!!reward.locations.length && <p className={flameCard ? "flex items-start gap-1.5 wrap-anywhere text-xs" : "wrap-anywhere text-xs"} style={{ color: textMuted }}>
-                        {flameCard && <MapPin size={13} className="shrink-0" aria-hidden="true" />}
-                        <span className="min-w-0">{reward.locations.map(item => item.location.name).join(" · ")}</span>
-                      </p>}
-                      {available ? (
-                        <button type="button" onClick={() => props.onRedeemReward(reward)}
-                          className={flameCard ? "flex min-h-12 w-full items-center justify-between gap-2 rounded-[14px] px-4 text-start text-sm font-semibold transition-opacity hover:opacity-90 active:opacity-75" : "min-h-11 w-full rounded-xl px-4 text-sm font-semibold transition-opacity active:opacity-75"}
-                          style={{ backgroundColor: flameCard || louran ? props.primaryColor : textPrimary, color: flameCard || louran ? "#171310" : cardBackground }}>
-                          {copy("Redeem reward", "استبدال المكافأة")}
-                          {flameCard && <ArrowUpRight size={17} className="shrink-0 rtl:-scale-x-100" aria-hidden="true" />}
-                        </button>
-                      ) : (
-                        <div className={flameCard ? "space-y-2 border-t pt-3" : "space-y-2"} style={flameCard ? { borderColor: cardBorder } : undefined}>
-                          <p className="text-xs font-medium" style={{ color: textSecondary }}>{copy(`${reward.remaining} more ${unit} needed`, `فاضل ${reward.remaining} ${unit}`)}</p>
-                          <div role="progressbar" aria-label={reward.name} aria-valuemin={0} aria-valuemax={cost} aria-valuenow={balance}
-                            className="h-1.5 overflow-hidden rounded-full" style={{ backgroundColor: props.primarySoft }}>
-                            <div className="h-full rounded-full" style={{ width: `${balance / cost * 100}%`, backgroundColor: props.primaryColor }} />
-                          </div>
-                        </div>
-                      )}
+                const accent = flameCard ? "#ff994e" : props.primaryColor;
+                const muted = flameCard ? "#cec7c1" : textSecondary;
+                return <article key={reward.id} className="overflow-hidden rounded-[22px] border"
+                  style={{borderColor: flameCard ? available ? "#93512c" : "#403a36" : cardBorder,
+                    background: flameCard ? "#201e1d" : props.surfaceColor, color: flameCard ? "#fffaf4" : textPrimary}}>
+                  <div className="relative isolate flex min-h-28 flex-col items-start justify-between gap-5 overflow-hidden p-4"
+                    style={{background: flameCard ? "radial-gradient(ellipse at 80% 20%,#6c3420,#241d19 80%)" : props.primarySoft}}>
+                    {reward.photoUrl ? <>
+                      <Image src={reward.photoUrl} alt="" width={700} height={410} unoptimized
+                        className="absolute inset-0 -z-20 size-full object-cover object-[center_56%]"/>
+                      <div className="absolute inset-0 -z-10 bg-linear-to-t from-black/95 via-black/15 to-black/25"/>
+                    </> : <Gift size={110} className="absolute -end-3 -top-1 -z-10 rotate-12 opacity-10" aria-hidden/>}
+                    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold"
+                      style={{ background: available ? flameCard ? "#ffae70" : "#fff" : "#131313e8", color: available ? "#1a1410" : "#fff" }}>
+                      {available ? copy("Ready to redeem", "جاهزة للاستبدال") : copy(`${reward.remaining} more ${unit}`, `فاضل ${reward.remaining} ${unit}`)}
+                    </span>
+                    <div className={reward.photoUrl ? "mt-14 text-white" : ""}>
+                      <h3 dir="auto" className="wrap-anywhere text-[1.35rem] font-bold leading-tight tracking-tight">{reward.name}</h3>
+                      <p className="mt-1 flex items-center gap-1 text-sm font-semibold tabular-nums" style={{color: flameCard ? "#ffbb85" : undefined}}>
+                        {flameCard && <Flame size={15} aria-hidden/>}<bdi>{reward.cost}</bdi> {unit}
+                      </p>
                     </div>
-                  </article>
-                );
+                  </div>
+                  <div className="space-y-3 p-4">
+                    {reward.description && <p dir="auto" className="wrap-anywhere text-sm leading-relaxed" style={{color:muted}}>{reward.description}</p>}
+                    {!!reward.locations.length && <p className="flex items-start gap-1.5 text-xs leading-5" style={{color:muted}}>
+                      <MapPin size={15} className="mt-0.5 shrink-0" aria-hidden/>
+                      <span className="min-w-0 wrap-anywhere">{reward.locations.map(item => item.location.name).join(" · ")}</span>
+                    </p>}
+                    {reward.conditions && <details className="group border-t text-sm" style={{borderColor:flameCard ? "#443c36" : cardBorder}}>
+                      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between font-medium">
+                        {copy("Reward conditions","شروط المكافأة")}<ChevronDown size={16} className="group-open:rotate-180"/>
+                      </summary>
+                      <p dir="auto" className="whitespace-pre-line wrap-anywhere pb-2 leading-6" style={{color:muted}}>{reward.conditions}</p>
+                    </details>}
+                    {available ? <>
+                      <button type="button" onClick={() => props.onRedeemReward(reward)}
+                        className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl px-4 text-start text-sm font-bold active:opacity-80"
+                        style={{ backgroundColor: flameCard ? accent : textPrimary, color: flameCard ? "#20140a" : cardBackground }}>
+                        {copy("Show reward QR", "عرض كود المكافأة")}<ArrowUpRight size={18} className="rtl:-scale-x-100" aria-hidden/>
+                      </button>
+                      <p className="text-center text-xs leading-5" style={{color:muted}}>{copy("Open at checkout. The code lasts up to 5 minutes.", "افتح الكود عند الكاشير. صلاحيته لحد ٥ دقايق.")}</p>
+                    </> : <div className="space-y-2">
+                      <p className="flex justify-between gap-2 text-xs font-medium tabular-nums"><span>{copy("Your progress","رصيدك")}</span><bdi>{balance} / {reward.cost}</bdi></p>
+                      <div role="progressbar" aria-label={reward.name} aria-valuemin={0} aria-valuemax={cost} aria-valuenow={balance}
+                        className="h-2 overflow-hidden rounded-full" style={{backgroundColor:flameCard ? "#49413c" : props.primarySoft}}>
+                        <div className="h-full rounded-full" style={{width:`${balance / cost * 100}%`,backgroundColor:accent}}/>
+                      </div>
+                    </div>}
+                  </div>
+                </article>;
               })}
             </section>
           )}

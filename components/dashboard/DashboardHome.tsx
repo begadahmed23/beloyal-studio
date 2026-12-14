@@ -6,7 +6,7 @@ import { getLoyaltyProgressTarget } from "@/lib/business/loyalty-target";
 
 import Link from "next/link";
 import {
-  ArrowRight,
+  ArrowRight, ChevronDown,
   Coffee,
   Store,
   Monitor,
@@ -30,12 +30,20 @@ import { useCafeTheme } from "@/components/theme/CafeThemeProvider";
 
 export default function DashboardHome({ missingMedications }: { missingMedications?: ReactNode }) {
   const { cafe, userRole } = useCafeTheme();
+  const { arabic } = useBeLoyalLanguage();
 
   if (cafe.loyaltyMode === "POINTS" && userRole !== "CASHIER") return (
-    <div className="space-y-7">
+    <div className="min-w-0 space-y-4">
       <PointsDashboard view="overview" />
-      {cafe.businessType !== "PHARMACY" && <BirthdaySummary />}
-      <AdminFeedbackPanel />
+      <details className="group rounded-2xl border border-border bg-card px-4 sm:px-6">
+        <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-2 font-semibold">
+          {arabic ? "أعياد الميلاد وآراء العملاء" : "Birthdays & customer feedback"}<ChevronDown size={18} className="group-open:rotate-180"/>
+        </summary>
+        <div className="space-y-4 pb-4">
+          {cafe.businessType !== "PHARMACY" && <BirthdaySummary />}
+          <AdminFeedbackPanel />
+        </div>
+      </details>
     </div>
   );
 

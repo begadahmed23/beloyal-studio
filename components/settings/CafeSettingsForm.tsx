@@ -82,7 +82,7 @@ function formatStatus(value: string) {
     .join(" ");
 }
 
-export default function CafeSettingsForm() {
+export default function CafeSettingsForm({ panel }: { panel?: string }) {
   const { t } = useBeLoyalLanguage();
  const {
   theme,
@@ -368,7 +368,7 @@ export default function CafeSettingsForm() {
 
   return (
     <div>
-      <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
+      <div className={panel ? "hidden" : "flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between"}>
         <div>
           <p
             className="text-sm font-medium"
@@ -404,9 +404,9 @@ export default function CafeSettingsForm() {
 
       </div>
 
-      <div className="mt-8 grid gap-6">
+      <div className={panel ? "grid min-w-0 gap-4" : "mt-8 grid gap-6"}>
         {!isKato && !isKeka && (
-        <form onSubmit={(event) => handleSubmit(event, "general")}
+        <form hidden={!!panel && panel !== "business"} onSubmit={(event) => handleSubmit(event, "general")}
           className="border p-5 sm:p-7"
           style={cardStyle}
         >
@@ -590,7 +590,7 @@ export default function CafeSettingsForm() {
         </form>
         )}
 
-        <form onSubmit={(event) => handleSubmit(event, "branding")} className="border p-5 sm:p-7" style={cardStyle}>
+        <form hidden={!!panel && panel !== "brand"} onSubmit={(event) => handleSubmit(event, "branding")} className="border p-5 sm:p-7" style={cardStyle}>
           <SectionHeader theme={theme} icon={Palette} title={t("Dashboard appearance")}
             description={t("Choose a palette for the owner and cashier dashboards.")} />
           <div className="mt-5">
@@ -602,7 +602,7 @@ export default function CafeSettingsForm() {
           {saveControls("branding", "Save appearance")}
         </form>
 
-        <form onSubmit={(event) => handleSubmit(event, "loyalty")}
+        <form hidden={!!panel && panel !== "business"} onSubmit={(event) => handleSubmit(event, "loyalty")}
           className="border p-5 sm:p-7"
           style={cardStyle}
         >
@@ -856,7 +856,7 @@ export default function CafeSettingsForm() {
           </div>
         </form>
 
-        <form onSubmit={(event) => handleSubmit(event, "feedback")}
+        <form hidden={!!panel && panel !== "feedback"} onSubmit={(event) => handleSubmit(event, "feedback")}
           className="border p-5 sm:p-7"
           style={cardStyle}
         >
@@ -982,7 +982,7 @@ export default function CafeSettingsForm() {
           {saveControls("feedback", "Save Feedback")}
         </form>
 
-        <form onSubmit={(event) => handleSubmit(event, "reviews")}
+        <form hidden={!!panel && panel !== "feedback"} onSubmit={(event) => handleSubmit(event, "reviews")}
           className="border p-5 sm:p-7"
           style={cardStyle}
         >

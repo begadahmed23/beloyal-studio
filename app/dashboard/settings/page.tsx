@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { Gift, Store, Palette, MapPin, Cake, Users, MessageCircle, CreditCard } from "lucide-react";
+import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import PointsDashboard from "@/components/dashboard/PointsDashboard";
@@ -11,6 +13,8 @@ import StaffManagementPanel from "@/components/staff/StaffManagementPanel";
 import { useCafeTheme } from "@/components/theme/CafeThemeProvider";
 
 export default function SettingsPage() {
+  const [tab, setTab] = useState("rewards");
+  const { arabic, dir } = useBeLoyalLanguage();
   const router = useRouter();
   const { cafe, userRole, theme } = useCafeTheme();
 
@@ -24,9 +28,35 @@ export default function SettingsPage() {
     return null;
   }
 
+  if (cafe.loyaltyMode === "POINTS") {
+    const tabs = [
+      ["rewards","Rewards","المكافآت",Gift], ["business","Business","النشاط",Store],
+      ["brand","Appearance","المظهر",Palette], ["branches","Branches","الفروع",MapPin],
+      ["birthdays","Birthdays","أعياد الميلاد",Cake], ["team","Staff","الموظفون",Users],
+      ["feedback","Feedback","التقييمات",MessageCircle], ["account","Account","الحساب",CreditCard],
+    ] as const;
+    return <div dir={dir} className="min-w-0 space-y-5 text-foreground">
+      <header><p className="text-sm text-muted-foreground">{cafe.name}</p>
+        <h1 className="text-3xl font-semibold tracking-tight">{arabic ? "الإعدادات" : "Settings"}</h1>
+      </header>
+      <nav aria-label={arabic ? "أقسام الإعدادات" : "Settings sections"} className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        {tabs.map(([id,en,ar,Icon]) => <button key={id} type="button" aria-pressed={tab === id}
+          onClick={() => setTab(id)}
+          className={`flex min-h-12 min-w-0 items-center gap-2 rounded-xl border px-3 text-start text-sm font-semibold ${tab===id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-secondary"}`}>
+          <Icon size={16} className="shrink-0"/><span className="wrap-anywhere">{arabic ? ar : en}</span>
+        </button>)}
+      </nav>
+      <div hidden={tab !== "rewards"}><PointsDashboard view="rewards"/></div>
+      <div hidden={!["business","brand","feedback"].includes(tab)}><CafeSettingsForm panel={tab}/></div>
+      <div hidden={tab !== "branches"}><StoreLocations key={cafe.id}/></div>
+      <div hidden={tab !== "birthdays"}>{cafe.businessType !== "PHARMACY" && <BirthdayRewardsSettings/>}</div>
+      <div hidden={tab !== "team"}><StaffManagementPanel endpoint="/api/cafe/staff" title={arabic ? "الموظفون ونشاط الكاشير" : "Staff & cashier activity"}/></div>
+      <div hidden={tab !== "account"}><AccountSubscriptionSettings/></div>
+    </div>;
+  }
+
   return (
     <div className="space-y-7 border p-3 shadow-sm sm:p-5 lg:p-6" style={{ backgroundColor: theme.surfaceRaised, borderColor: theme.border, borderRadius: theme.radiusLarge }}>
-      {cafe.loyaltyMode === "POINTS" && <PointsDashboard view="rewards" />}
       <CafeSettingsForm />
       <StoreLocations key={cafe.id} />
       {cafe.businessType !== "PHARMACY" && <BirthdayRewardsSettings />}

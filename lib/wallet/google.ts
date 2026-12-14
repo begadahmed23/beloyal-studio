@@ -98,13 +98,13 @@ export function googleWalletObject(member: WalletMember, settings?: GoogleLocati
     ...(heroImage ? { heroImage } : {}),
     merchantLocations: member.marketingConsentAt ? walletLocations(settings).map(({ latitude, longitude }) => ({ latitude, longitude })) : [],
     textModulesData: points ? [
-      { id: "checkout", header: "AT CHECKOUT", body: firey ? "Show your membership QR at checkout." : "Show your code to collect points or redeem a reward." },
+      { id: "checkout", header: "AT CHECKOUT", body: "Show your membership QR to earn points. Open View rewards below to get a timed reward QR." },
     ] : [
       { id: "reward", header: "YOUR REWARD", body: demoBrand?.id === "loretto" ? displayWalletReward(getRewardName(member.cafe)) : getRewardName(member.cafe) },
       ...(mbVape ? [{ id: "progress", header: "STAMPS", body: progress }] : []),
       ...(demoBrand ? [{ id: "progress", header: ready ? "REWARD READY" : "STAMPS", body: `${ready ? target : stamps}/${target}` }] : []),
     ],
-    linksModuleData: { uris: [{ id: "card", uri: new URL(`/card/${member.publicToken}`, site).href, description: "Open your BeLoyal card" }] } };
+    linksModuleData: { uris: [{ id: "card", uri: new URL(`/card/${member.publicToken}`, site).href, description: points ? "View rewards" : "Open your BeLoyal card" }] } };
 }
 type GoogleBrand = WalletMember["cafe"] & { logoUrl?: string | null };
 type GoogleLocation = Parameters<typeof walletLocations>[0];

@@ -579,6 +579,9 @@ test("Firey Nash signs a points pass with flame artwork and the existing checkou
   const pass = JSON.parse(strFromU8(zip["pass.json"]));
   assert.equal(pass.storeCard.headerFields[0].changeMessage, "Your flame balance is now %@. 100%% delicious");
   assert.deepEqual(pass.locations.map(location => location.relevantText), ["سيدي جابر","النقل والهندسة"]);
+  assert.match(pass.storeCard.secondaryFields.find(f => f.key === "rewards-hint").value, /Pass Details/);
+  assert.ok(pass.storeCard.backFields.find(f => f.key === "progress").value.endsWith("/card/" + member.publicToken));
+  assert.match(pass.storeCard.backFields.find(f => f.key === "instructions").value, /timed QR/);
   assert.equal(pass.storeCard.headerFields[0].label, "FLAMES");
   assert.equal(pass.storeCard.headerFields[0].value, "109.9");
   assert.equal(pass.logoText, undefined);

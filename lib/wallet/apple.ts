@@ -218,9 +218,11 @@ export async function createAppleWalletPass(
   } else {
     pass.secondaryFields.push({ key: "member", label: "MEMBER", value: member.name });
   }
-  if (!firey && !medicationOnFront) pass.auxiliaryFields.push(points
-    ? { key: "collect", label: "AT CHECKOUT", value: "Show your membership QR" }
-    : { key: "reward", label: "YOUR REWARD", value: rewardName });
+  if (points && !medicationOnFront) {
+    pass.secondaryFields.push({ key: "rewards-hint", label: "VIEW REWARDS", value: "••• → Pass Details" });
+  } else if (!firey && !medicationOnFront) {
+    pass.auxiliaryFields.push({ key: "reward", label: "YOUR REWARD", value: rewardName });
+  }
   if (replacedAt) {
     pass.setExpirationDate(replacedAt);
     pass.backFields.push({ key: "replacement", label: "CARD REPLACED",
@@ -241,8 +243,8 @@ export async function createAppleWalletPass(
     value: privatePharmacy.missingMedications.join("\n"),
   });
   pass.backFields.push(
-    { key: "progress", label: points ? (firey ? "Flames & rewards" : "Points & rewards") : "Live stamps & rewards", value: cardUrl },
-    { key: "instructions", label: "How to use", value: medicationOnFront ? "Show this loyalty QR at the pharmacy to record your visit." : points ? (firey ? "Show your membership QR at checkout." : "Show this QR code at checkout to collect points or redeem rewards.") : "Show this QR code at checkout. Open your online card for your current stamps and rewards." },
+    { key: "progress", label: points ? "View rewards & get a reward QR" : "Live stamps & rewards", value: cardUrl },
+    { key: "instructions", label: "How to use", value: medicationOnFront ? "Show this loyalty QR at the pharmacy to record your visit." : points ? "Show your membership QR to earn points. To redeem, open the rewards link, choose a reward and show its timed QR to the cashier." : "Show this QR code at checkout. Open your online card for your current stamps and rewards." },
     { key: "provider", label: "Powered by", value: "BeLoyal" },
   );
   // The QR contains only the existing opaque loyalty token, never medication data.
