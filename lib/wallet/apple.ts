@@ -82,7 +82,7 @@ export async function createAppleWalletPass(
   message?: WalletMessage | null,
   notificationSettings?: WalletNotificationSettings,
   passType = businessWalletPassType(member.cafe.slug) ?? process.env.APPLE_WALLET_PASS_TYPE_ID!,
-  privatePharmacy?: { serial: string; notice?: string; monthlyMedications?: string[]; missingMedications?: string[] },
+  privatePharmacy?: { serial: string; notice?: string; priorNotice?: boolean; monthlyMedications?: string[]; missingMedications?: string[] },
   replacedAt?: Date | null,
 ) {
   const site = new URL(process.env.APPLE_WALLET_SITE_URL!);
@@ -209,7 +209,30 @@ export async function createAppleWalletPass(
   const balanceChangeMessage = pharmacy ? (ready ? "Your pharmacy reward is ready. Loyalty stamps: %@." : "Your pharmacy visit has been recorded. Loyalty stamps: %@.") : points ? pointsChangeMessage(firey, member.pointsTransactions?.[0]?.kind, notificationSettings) : notificationSettings
     ? walletProgressChangeMessage(ready, rewardName, notificationSettings, !ready && stamps === 0)
     : "Your loyalty progress is now %@.";
-  pass.headerFields.push({ key: "balance", label: points ? (firey ? "FLAMES" : "POINTS") : ready ? "REWARD READY" : barber ? "VISITS" : "STAMPS", value: points ? pointsValue : `${(gourmeal || demoBrand) && ready ? target : stamps}/${target}`, ...(walid ? {} : { changeMessage: balanceChangeMessage }) });
+  const balance = points ? pointsValue : `${(gourmeal || demoBrand) && ready ? target : stamps}/${target}`;
+  const balanceLabel = points ? (firey ? "FLAMES" : "POINTS") : ready ? "REWARD READY" : barber ? "VISITS" : "STAMPS";
+  const almaStamps = alma && !points && !replacedAt;
+  const medicationNotice = privatePharmacy?.monthlyMedications && privatePharmacy.notice && !privatePharmacy.priorNotice;
+  let availabilityAlert = "%@";
+  if (almaStamps) {
+    // Wallet highlights changes to a matching front field. Keep the count in
+    // place, but use the original stable balance key in Pass Details for alerts.
+    pass.headerFields.push({ key: `alma-stamps-${stamps}-${target}`, label: balanceLabel, value: balance });
+    const suffix = (ready ? notificationSettings?.rewardSuffix
+      : stamps === 0 ? notificationSettings?.resetSuffix : notificationSettings?.stampSuffix)?.trim();
+    const template = stamps === 0 && !ready ? "Your loyalty progress is now %@." : balanceChangeMessage;
+    const alert = suffix ? `${template} ${suffix.replace(/%/g, "%%")}` : template;
+    // A single checkout can change both fields. Two alerts can collapse into
+    // Wallet's generic store-card banner. Keep the consent-gated notice intact.
+    pass.backFields.push({ key: "balance", label: balanceLabel, value: balance,
+      ...(!medicationNotice ? { changeMessage: alert } : {}) });
+    // Keep the original notice value stable. A design refresh alone must not
+    // replay an existing medication notice on the lock screen.
+    if (medicationNotice) availabilityAlert = alert.replace("%@", balance) + "\n%@";
+  } else {
+    pass.headerFields.push({ key: "balance", label: balanceLabel, value: balance,
+      ...(walid ? {} : { changeMessage: balanceChangeMessage }) });
+  }
   if (medicationOnFront) {
     // Keep the member name in its own front-facing field. The strip and header already show stamp progress.
     pass.secondaryFields.push({ key: "member", label: "MEMBER", value: member.name });
@@ -237,7 +260,7 @@ export async function createAppleWalletPass(
   });
   if (privatePharmacy) pass.backFields.push({ key: "pharmacy-availability", label: "PHARMACY UPDATE",
     value: privatePharmacy.notice ?? (privatePharmacy.missingMedications?.length ? "Your pharmacy is checking medication availability." : "No current medication availability update."),
-    ...(privatePharmacy.monthlyMedications && privatePharmacy.notice ? { changeMessage: "%@" } : {}) });
+    ...(medicationNotice ? { changeMessage: availabilityAlert } : {}) });
   if (privatePharmacy?.missingMedications?.length) pass.backFields.push({
     key: "pharmacy-missing-items", label: "الأدوية غير المتوفرة / MISSING MEDICATIONS",
     value: privatePharmacy.missingMedications.join("\n"),

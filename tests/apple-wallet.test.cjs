@@ -782,3 +782,51 @@ test("Alma prescription rows regenerate on the same verified pass with a complet
   const redacted = await build(undefined);
   assert.ok(!JSON.parse(redacted["pass.json"]).storeCard.backFields.some(f => f.key === "pharmacy-monthly-medications"));
 });
+
+test("Alma shows a plain count and one pharmacy alert per stamp, including a missing item", async () => {
+  const { createAppleWalletPass } = load("lib/wallet/apple.ts");
+  const { ALMA_CAFE_ID } = load("lib/pharmacy/alma.ts");
+  const cafe = { ...member.cafe, id: ALMA_CAFE_ID, slug: "alma-pharmacy", name: "Alma Pharmacy",
+    businessType: "PHARMACY", rewardTarget: 8, rewardName: "Pharmacy Reward" };
+  const serial = "pharmacy-member-test-alert";
+  const render = async (stamps, notice, settings, campaign, priorNotice = false) => {
+    const files = unzipSync(await createAppleWalletPass({ ...member, cafe, stamps }, campaign, settings,
+      undefined, { serial, monthlyMedications: ["Test A"], notice, priorNotice }));
+    const pass = JSON.parse(files["pass.json"]);
+    assert.equal(pass.serialNumber, serial);
+    assert.equal(pass.barcodes[0].message, `BL:${member.publicToken}`);
+    const [header] = pass.storeCard.headerFields;
+    assert.equal(header.value, `${stamps}/7`);
+    assert.equal(header.changeMessage, undefined);
+    return pass.storeCard;
+  };
+  const alerts = (before, after) => {
+    const old = new Map(Object.values(before).flat().map(f => [f.key, f.value]));
+    return Object.values(after).flat().filter(f => f.changeMessage && old.has(f.key) && old.get(f.key) !== f.value)
+      .map(f => f.changeMessage.replace(/%%|%@/g, match => match === "%%" ? "%" : f.value));
+  };
+  const five = await render(5);
+  const six = await render(6);
+  const expected = "Your pharmacy visit has been recorded. Loyalty stamps: 6/7.";
+  const installed = { headerFields: [{ key: "balance", value: "5/7" }], backFields: five.backFields.filter(f => f.key !== "balance") };
+  assert.deepEqual(alerts(installed, five), []);
+  assert.deepEqual(alerts(installed, six), [expected]);
+  assert.notEqual(five.headerFields[0].key, six.headerFields[0].key);
+  assert.deepEqual(alerts(five, six), [expected]);
+  assert.deepEqual(alerts(six, await render(6)), []);
+  const missing = "Contact the pharmacy.\nTest A";
+  const combined = await render(6, missing);
+  assert.deepEqual(alerts(five, combined), [expected + "\n" + missing]);
+  assert.equal(combined.backFields.find(f => f.key === "pharmacy-availability").value, missing);
+  const earlier = await render(5, missing);
+  const stillMissing = await render(6, missing, undefined, undefined, true);
+  assert.deepEqual(alerts(earlier, stillMissing), [expected]);
+  assert.deepEqual(alerts(combined, six), []);
+  assert.deepEqual(alerts(combined, await render(6, missing)), []);
+  const settings = { stampSuffix: "شكراً 100%", rewardSuffix: "Enjoy!", resetSuffix: "Start again." };
+  assert.deepEqual(alerts(five, await render(6, undefined, settings)), [expected + " شكراً 100%"]);
+  const ready = await render(7, undefined, settings);
+  assert.deepEqual(alerts(six, ready), ["Your pharmacy reward is ready. Loyalty stamps: 7/7. Enjoy!"]);
+  assert.deepEqual(alerts(ready, await render(0, undefined, settings)), ["Your loyalty progress is now 0/7. Start again."]);
+  assert.deepEqual(alerts(six, await render(6, undefined, undefined, { text: "Campaign", updatedAt: 1 })), ["Campaign"]);
+});

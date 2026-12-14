@@ -1,4 +1,5 @@
 import { staffPrefix, findPrivatePharmacyPass } from "./apple-records";
+import { ALMA_CAFE_ID } from "./alma";
 export { isPharmacyAppleSerial, findPrivatePharmacyPass } from "./apple-records";
 import { randomUUID } from "node:crypto";
 import { createWalletEnrollment, hashWalletSignupClaim, hashWalletPairingCode, walletPairingCode, walletSignupEnrollmentSeconds } from "./wallet-enrollment";
@@ -111,7 +112,7 @@ export async function createPrivatePharmacyApplePass(
       settingsPromise, campaignPromise,
       db.pharmacyMissingMedication.findMany({
         where: { cafeId, customerId, resolvedAt: null },
-        select: { id: true, medicationId: true, encryptedName: true }, orderBy: [{ recordedAt: "asc" }, { id: "asc" }],
+        select: { id: true, medicationId: true, encryptedName: true, recordedAt: true }, orderBy: [{ recordedAt: "asc" }, { id: "asc" }],
       }),
       db.pharmacyMedication.findMany({
         where: { cafeId, customerId, archivedAt: null },
@@ -126,10 +127,19 @@ export async function createPrivatePharmacyApplePass(
     const names = includeMedicationNotice && missingItems.some(item => notifyIds.has(item.id))
       ? missingItems.map(item => item.name) : [];
     const notice = names.length ? pharmacyCustomerMessage(settings, names) : undefined;
+    // The stamp is inserted before missing items in the same checkout. A later
+    // transaction should announce its own progress, without repeating old names.
+    const latestMissing = missing.at(-1);
+    const priorNotice = cafeId === ALMA_CAFE_ID && notice && latestMissing
+      ? Boolean(await db.stampTransaction.findFirst({
+          where: { cafeId, customerId, type: { in: ["ADD", "REDEEM"] }, createdAt: { gt: latestMissing.recordedAt } },
+          select: { id: true },
+        }))
+      : false;
     // Retain required audit writes; overlap them with rendering, and await
     // every audit before releasing the signed pass.
     const [pass] = await Promise.all([
-      createAppleWalletPass(member, campaign, settings, passType, { serial: entry.serial, notice, monthlyMedications, missingMedications: missingItems.map(item => item.name) }),
+      createAppleWalletPass(member, campaign, settings, passType, { serial: entry.serial, notice, priorNotice, monthlyMedications, missingMedications: missingItems.map(item => item.name) }),
       monthlyMedications.length ? pharmacyAudit(db, cafeId, "customer-wallet", "MONTHLY_MEDICATION_LIST_SERVED", customerId) : Promise.resolve(),
       names.length ? pharmacyAudit(db, cafeId, "customer-wallet", "MEDICATION_NOTICE_SERVED", customerId) : Promise.resolve(),
     ]);
