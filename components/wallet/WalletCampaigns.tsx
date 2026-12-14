@@ -31,7 +31,7 @@ function dispatchStatus(campaign: WalletCampaign, count: ReturnType<typeof total
 export default function WalletCampaigns({ businesses, initialCafeId, studio = false, branded = false, businessCanSend = false, pointsMode = false, pharmacyMode = false }: { businesses: Business[]; initialCafeId: string; studio?: boolean; branded?: boolean; businessCanSend?: boolean; pointsMode?: boolean; pharmacyMode?: boolean }) {
   const { t, arabic } = useBeLoyalLanguage();
   const [panel, setPanel] = useState("send");
-  const split = branded && pointsMode && !studio;
+  const split = branded && (pointsMode || pharmacyMode) && !studio;
   const canSend = studio || businessCanSend;
   const [cafeId, setCafeId] = useState(initialCafeId);
   const [data, setData] = useState<Audience | null>(null);
@@ -135,7 +135,7 @@ export default function WalletCampaigns({ businesses, initialCafeId, studio = fa
     {studio && <a href="/studio" className="mb-6 inline-flex min-h-11 items-center gap-2 text-sm text-[var(--wallet-secondary,#52525b)] hover:opacity-90"><ArrowLeft size={16} /> BeLoyal Studio</a>}
     <header className="flex flex-col justify-between gap-5 rounded-3xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] p-4 shadow-sm sm:flex-row sm:items-end sm:p-6">
       <div>
-        <Heading className="text-2xl font-semibold tracking-tight sm:text-3xl">{pharmacy ? "Pharmacy messages" : t("Wallet campaigns")}</Heading>
+        <Heading className="text-2xl font-semibold tracking-tight sm:text-3xl">{pharmacy ? (arabic ? "رسائل الصيدلية" : "Pharmacy messages") : t("Wallet campaigns")}</Heading>
         <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--wallet-secondary,#52525b)]">{split && panel !== "send" ? (arabic ? "إدارة رسائل المحفظة والتذكيرات" : "Manage Wallet messages and branch reminders.") : canSend ? t("Choose who gets the message, write it, then review before sending.") : t("View message history and manage automatic Wallet updates.")}</p>
       </div>
       {studio && <div className="w-full sm:w-64"><label htmlFor="campaign-business" className="mb-2 block text-xs font-medium text-[var(--wallet-secondary,#52525b)]">Business</label>
@@ -149,12 +149,14 @@ export default function WalletCampaigns({ businesses, initialCafeId, studio = fa
         ["history", arabic ? "السجل" : "History", Clock3],
       ] as const).map(([id, label, Icon]) => <button key={id} type="button" aria-pressed={panel === id}
         onClick={() => setPanel(id)}
-        className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border px-2 py-2 text-sm font-semibold ${panel === id ? "border-orange-400 bg-orange-400 text-black" : "border-zinc-600 bg-zinc-900 text-zinc-100"}`}>
+        className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border px-2 py-2 text-sm font-semibold ${pharmacy ? (panel === id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground") : panel === id ? "border-orange-400 bg-orange-400 text-black" : "border-zinc-600 bg-zinc-900 text-zinc-100"}`}>
         <Icon size={16} className="shrink-0"/>{label}{panel === id && <Check size={14} className="shrink-0"/>}
       </button>)}
     </nav>}
     {data?.messagingUnavailable && <p role="status" className="mt-5 text-sm">{t("Wallet messaging is not configured in this environment.")}</p>}
-    {pharmacy && <WalletNotificationSettings key={cafeId} cafeId={cafeId} manageLocation={studio} editNearbyMessages={!studio} pointsMode={pointsMode} pharmacyMode />}
+    {pharmacy && <div hidden={split && panel !== "nearby" && panel !== "auto"}>
+      <WalletNotificationSettings section={split ? panel : undefined} key={cafeId} cafeId={cafeId} manageLocation={studio} editNearbyMessages={!studio} pointsMode={pointsMode} pharmacyMode />
+    </div>}
     {canSend && (!split || panel === "send") && !data?.messagingUnavailable && <>
     {!businesses.length && <p className="mt-8 text-sm">Create an active business to start a Wallet campaign.</p>}
     <div className={split ? "mt-4 grid grid-cols-3 gap-2" : "mt-7 grid grid-cols-1 gap-2 min-[380px]:grid-cols-3 sm:gap-4"}>{[

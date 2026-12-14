@@ -59,8 +59,39 @@ export default function DashboardHome({ missingMedications }: { missingMedicatio
 }
 
 function CafeDashboardHome({ missingMedications }: { missingMedications?: ReactNode }) {
-  const { t } = useBeLoyalLanguage();
+  const { t, arabic, dir } = useBeLoyalLanguage();
   const { cafe, theme } = useCafeTheme();
+
+  if (cafe.businessType === "PHARMACY") {
+    return <div dir={dir} className="min-w-0 space-y-4">
+      <header className="space-y-1">
+        <h1 className="wrap-anywhere text-3xl font-semibold tracking-tight">{cafe.name}</h1>
+        <p className="text-sm text-muted-foreground">
+          {getLoyaltyProgressTarget(cafe)} {arabic ? "أختام" : "stamps"} · {cafe.rewardName || (arabic ? "مكافأة العضو" : "Member reward")}
+        </p>
+      </header>
+      <nav className="grid grid-cols-2 gap-2 md:grid-cols-3">
+        <Link href="/dashboard/scanner/phone" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-2 text-sm font-semibold text-primary-foreground">
+          <ScanLine size={17}/>{arabic ? "مسح الكارت" : "Scan card"}
+        </Link>
+        <Link href="/dashboard/members" className="flex min-h-12 items-center justify-center gap-2 rounded-xl border bg-card px-2 text-sm font-semibold">
+          <Users size={17}/>{arabic ? "الأعضاء" : "Manage members"}
+        </Link>
+        <Link href="/dashboard/scanner" className="hidden min-h-12 items-center justify-center gap-2 rounded-xl border bg-card text-sm font-semibold md:flex">
+          <Monitor size={17}/>{arabic ? "قارئ الكاونتر" : "Counter scanner"}
+        </Link>
+      </nav>
+      {missingMedications}
+      <SimpleAnalytics />
+      <details className="group rounded-2xl border bg-card px-4">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between font-semibold">
+          {arabic ? "آراء العملاء" : "Customer feedback"}<ChevronDown size={18} className="group-open:rotate-180"/>
+        </summary>
+        <AdminFeedbackPanel />
+      </details>
+      <StoreJoinQRCodes />
+    </div>;
+  }
 
   const normalizedCafeName = cafe.name
     .normalize("NFD")
@@ -281,7 +312,7 @@ function CafeDashboardHome({ missingMedications }: { missingMedications?: ReactN
 
       {missingMedications}
 
-      {cafe.businessType !== "PHARMACY" && <BirthdaySummary />}
+      <BirthdaySummary />
 
       <SimpleAnalytics />
 
