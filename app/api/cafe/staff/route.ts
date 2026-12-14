@@ -30,6 +30,9 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const includeActivity = params.get("activity") === "1";
 
+  const points = authData.cafe?.loyaltyMode === "POINTS";
+  const cafeId = authData.cafeId;
+  const branch = params.get("branch")?.trim() || "ALL";
   const storeLocations = await prisma.cafeLocation.findMany({
     where: { cafeId: authData.cafeId },
     orderBy: { name: "asc" },
@@ -37,6 +40,14 @@ export async function GET(request: NextRequest) {
   });
   const locations = storeLocations.filter(location => !location.archivedAt).map(({ id, name }) => ({ id, name }));
 
+  const activityLocations = storeLocations.map(({ id, name, archivedAt }) => ({
+    id, name: archivedAt ? name + " (archived)" : name,
+  }));
+  if (branch !== "ALL" && !storeLocations.some(location => location.id === branch)) {
+    return json({ message: "Unknown branch." }, 400);
+  }
+  const scope = { cafeId, ...(branch !== "ALL" && { locationId: branch }) };
+  const stampScope = { cafeId, ...(points && { type: "BIRTHDAY_REDEEM" as const }) };
   const users = await prisma.user.findMany({
     where: {
       role: { in: ["CAFE_ADMIN", "CASHIER"] },
@@ -56,31 +67,42 @@ export async function GET(request: NextRequest) {
       createdAt: true,
       cashierLocationId: true,
       transactions: {
+        where: stampScope,
         orderBy: { createdAt: "desc" },
         take: 1,
         select: { createdAt: true },
       },
       _count: {
-        select: { transactions: true },
+        select: { transactions: { where: stampScope } },
       },
     },
   });
 
-  const staff = users.map((user) => ({
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    location: storeLocations.find(location => location.id === user.cashierLocationId) ?? null,
-    isEnabled: user.isEnabled,
-    createdAt: user.createdAt,
-    lastActivityAt: user.transactions[0]?.createdAt ?? null,
-    activityCount: user._count.transactions,
-    isCurrentUser: user.id === authData.user.id,
-  }));
+  // Points are stored separately from birthday redemptions. Count both before limiting the feed.
+  const totals = points ? await prisma.pointsTransaction.groupBy({
+    by: ["actorId"], where: { cafeId }, _max: { createdAt: true }, _count: { _all: true },
+  }) : [];
+  const byActor = new Map(totals.map(row => [row.actorId, row]));
+  const staff = users.map((user) => {
+    const stats = byActor.get(user.id);
+    const lastStamp = user.transactions[0]?.createdAt;
+    const lastPoints = stats?._max.createdAt;
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      location: storeLocations.find(location => location.id === user.cashierLocationId) ?? null,
+      isEnabled: user.isEnabled,
+      createdAt: user.createdAt,
+      lastActivityAt: lastPoints && (!lastStamp || lastPoints > lastStamp) ? lastPoints : lastStamp ?? null,
+      activityCount: user._count.transactions + (stats?._count._all ?? 0),
+      isCurrentUser: user.id === authData.user.id,
+    };
+  });
 
   if (!includeActivity) {
-    return json({ staff, locations, activity: [], activityLoaded: false });
+    return json({ staff, locations, activityLocations, activity: [], activityLoaded: false });
   }
 
   const allowedLimits = new Set([25, 50, 100, 250, 500, 1000]);
@@ -110,9 +132,37 @@ export async function GET(request: NextRequest) {
       ? action
       : undefined;
 
-  const activity = await prisma.stampTransaction.findMany({
+  const kind = action === "PURCHASE" || action === "REDEMPTION" || action === "REFUND" ? action : undefined;
+  const allActions = !action || action === "ALL";
+  if (!allActions && !(points ? kind || action === "BIRTHDAY_REDEEM" : validAction)) {
+    return json({ message: "Unknown action." }, 400);
+  }
+  const matchingActors = search ? users.filter(u =>
+    [u.name, u.email].some(value => value.toLowerCase().includes(search.toLowerCase()))
+  ).map(u => u.id) : [];
+  const pointRows = points && (allActions || kind) ? await prisma.pointsTransaction.findMany({
     where: {
-      cafeId: authData.cafeId,
+      ...scope, createdAt, kind,
+      ...(staffId && staffId !== "ALL" && { actorId: staffId }),
+      ...(search && { OR: [
+        { actorId: { in: matchingActors } },
+        { actorName: { contains: search, mode: "insensitive" } },
+        { rewardName: { contains: search, mode: "insensitive" } },
+        { customer: { name: { contains: search, mode: "insensitive" } } },
+        { customer: { memberNumber: { contains: search, mode: "insensitive" } } },
+      ] }),
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: limit,
+    select: {
+      id: true, createdAt: true, kind: true, actorId: true, actorName: true,
+      delta: true, balanceAfter: true, amount: true, rewardName: true, reason: true,
+      location: { select: { name: true } },
+      customer: { select: { id: true, name: true, memberNumber: true } },
+    },
+  }) : [];
+  const stamps = kind ? [] : await prisma.stampTransaction.findMany({
+    where: {
+      ...stampScope, ...scope,
       userId: staffId && staffId !== "ALL"
         ? staffId
         : { not: null },
@@ -192,9 +242,16 @@ export async function GET(request: NextRequest) {
     },
   });
 
+  const activity = [...stamps, ...pointRows.map(row => ({
+    id: row.id, createdAt: row.createdAt, type: row.kind,
+    customer: row.customer, location: row.location, user: { id: row.actorId, name: row.actorName },
+    purchaseAmount: row.amount, delta: row.delta, balanceAfter: row.balanceAfter,
+    description: row.rewardName ?? row.reason,
+  }))].sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, limit);
   return json({
     staff,
     locations,
+    activityLocations,
     activity,
     activityLoaded: true,
     activityLimit: limit,

@@ -40,7 +40,9 @@ type Staff = {
 
 type ActivityRow = {
   id: string;
-  type: "ADD" | "REDEEM" | "BIRTHDAY_REDEEM";
+  type: "ADD" | "REDEEM" | "BIRTHDAY_REDEEM" | "PURCHASE" | "REDEMPTION" | "REFUND";
+  delta?: string;
+  balanceAfter?: string;
   description: string | null;
   purchaseAmount?: number | null;
   location?: { name: string } | null;
@@ -61,6 +63,7 @@ type ActivityRow = {
 type ResponseData = {
   staff: Staff[];
   locations?: Location[];
+  activityLocations?: Location[];
   activity: ActivityRow[];
   activityLoaded?: boolean;
   activityLimit?: number;
@@ -97,6 +100,12 @@ export default function StaffManagementPanel({
 }: Props) {
   const { t } = useBeLoyalLanguage();
   const cafeTheme = useOptionalCafeTheme();
+  const owner = endpoint === "/api/cafe/staff";
+  const points = owner && cafeTheme?.cafe.loyaltyMode === "POINTS";
+  const unit = cafeTheme?.cafe.slug === "firey-nash" ? "Flames" : "points";
+  const [branch, setBranch] = useState("ALL");
+  const [activityError, setActivityError] = useState("");
+  const [revision, setRevision] = useState(0);
   const themed = Boolean(cafeTheme);
   const theme = cafeTheme?.theme;
 
@@ -137,12 +146,10 @@ export default function StaffManagementPanel({
     useState<string | null>(null);
   const [resetNotice, setResetNotice] = useState<{ id: string; message: string; error: boolean } | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      setError("");
-
       const response = await fetch(endpoint, {
-        cache: "no-store",
+        cache: "no-store", signal,
       });
 
       const body = (await response.json()) as
@@ -157,6 +164,8 @@ export default function StaffManagementPanel({
         );
       }
 
+      if (signal?.aborted) return;
+      setError("");
       const next = body as ResponseData;
 
       setData((current) => ({
@@ -167,30 +176,34 @@ export default function StaffManagementPanel({
             : next.activity,
       }));
     } catch (error) {
+      if (signal?.aborted) return;
       setError(
         error instanceof Error
           ? error.message
           : "Failed to load staff.",
       );
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [endpoint]);
 
   useEffect(() => {
-    load();
+    const controller = new AbortController();
+    queueMicrotask(() => { if (!controller.signal.aborted) void load(controller.signal); });
+    return () => controller.abort();
   }, [load]);
 
-  const loadActivity = useCallback(async () => {
+  const loadActivity = useCallback(async (signal: AbortSignal) => {
     try {
       setActivityLoading(true);
-      setError("");
+      setActivityError("");
 
       const url = new URL(endpoint, window.location.origin);
       url.searchParams.set("activity", "1");
       url.searchParams.set("limit", String(activityLimit));
       url.searchParams.set("dateRange", dateFilter);
 
+      if (owner && branch !== "ALL") url.searchParams.set("branch", branch);
       if (staffFilter !== "ALL") {
         url.searchParams.set("staffId", staffFilter);
       }
@@ -206,7 +219,7 @@ export default function StaffManagementPanel({
       }
 
       const response = await fetch(url.toString(), {
-        cache: "no-store",
+        cache: "no-store", signal,
       });
 
       const body = (await response.json()) as
@@ -221,6 +234,7 @@ export default function StaffManagementPanel({
         );
       }
 
+      if (signal.aborted) return;
       const next = body as ResponseData;
 
       setData((current) => ({
@@ -229,16 +243,17 @@ export default function StaffManagementPanel({
         activity: next.activity ?? [],
       }));
     } catch (error) {
-      setError(
+      if (signal.aborted) return;
+      setActivityError(
         error instanceof Error
           ? error.message
           : "Failed to load staff activity.",
       );
     } finally {
-      setActivityLoading(false);
+      if (!signal.aborted) setActivityLoading(false);
     }
   }, [
-    endpoint,
+    endpoint, owner, branch,
     activityLimit,
     dateFilter,
     staffFilter,
@@ -251,14 +266,16 @@ export default function StaffManagementPanel({
       return;
     }
 
+    const controller = new AbortController();
     const timeout = window.setTimeout(() => {
-      void loadActivity();
+      void loadActivity(controller.signal);
     }, search.trim() ? 300 : 0);
 
     return () => {
+      controller.abort();
       window.clearTimeout(timeout);
     };
-  }, [activityOpen, loadActivity, search]);
+  }, [activityOpen, loadActivity, search, revision]);
 
 
   async function createAccount() {
@@ -737,7 +754,7 @@ export default function StaffManagementPanel({
                       ? "Admin"
                       : "Cashier"}{" "}
                     {staff.location && <>· {staff.location.name} </>}
-                    · {staff.activityCount} actions ·{" "}
+                    · {staff.activityCount} actions{points ? " across all branches" : ""} ·{" "}
                     {formatDateTime(
                       staff.lastActivityAt,
                     )}
@@ -875,14 +892,14 @@ export default function StaffManagementPanel({
             <div>
               <p className="text-sm font-semibold">Staff activity</p>
               <p className="mt-0.5 text-xs" style={mutedStyle}>
-                Audit history only loads when you open it.
+                {owner ? "Filter transactions by branch, staff member, date or action." : "Audit history only loads when you open it."}
               </p>
             </div>
           </div>
 
           <button
             type="button"
-            onClick={() => setActivityOpen((current) => !current)}
+            onClick={() => { setActivityLoading(true); setActivityOpen((current) => !current); }}
             className={`h-10 border px-4 text-xs font-semibold transition ${themed ? "" : "rounded-xl border-black/[0.08] bg-white text-[#44444A]"}`}
             style={
               themed
@@ -901,7 +918,13 @@ export default function StaffManagementPanel({
 
         {activityOpen && (
           <div className="mt-4">
-            <div className="grid gap-2 md:grid-cols-5">
+            <div className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-3 [&_select]:min-h-11 [&_select]:w-full [&_select]:min-w-0"
+              onChangeCapture={() => setActivityLoading(true)}>
+              {owner && <select aria-label="Activity branch" value={branch} onChange={event => setBranch(event.target.value)}
+                className="rounded-xl border px-3 text-base font-semibold sm:text-sm" style={inputStyle}>
+                <option value="ALL">All branches</option>
+                {(data?.activityLocations ?? locations).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>}
               <div
                 className={`flex h-10 items-center border px-3 ${themed ? "" : "rounded-xl border-black/[0.08] bg-[#FAFAFB]"}`}
                 style={{
@@ -917,14 +940,14 @@ export default function StaffManagementPanel({
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search staff or customer"
+                  aria-label="Search activity" placeholder={points ? "Staff, member or reward" : "Search staff or customer"}
                   className="w-full bg-transparent text-base outline-none sm:text-xs"
                   style={{ color: themed ? theme!.textPrimary : undefined }}
                 />
               </div>
 
               <select
-                value={staffFilter}
+                aria-label="Staff member" value={staffFilter}
                 onChange={(event) => setStaffFilter(event.target.value)}
                 className={`h-10 border px-3 text-base sm:text-xs ${themed ? "" : "rounded-xl border-black/[0.08] bg-[#FAFAFB]"}`}
                 style={{ ...inputStyle, borderRadius: themed ? theme!.radiusMedium : undefined }}
@@ -936,31 +959,37 @@ export default function StaffManagementPanel({
               </select>
 
               <select
-                value={dateFilter}
+                aria-label="Date range" value={dateFilter}
                 onChange={(event) => setDateFilter(event.target.value)}
                 className={`h-10 border px-3 text-base sm:text-xs ${themed ? "" : "rounded-xl border-black/[0.08] bg-[#FAFAFB]"}`}
                 style={{ ...inputStyle, borderRadius: themed ? theme!.radiusMedium : undefined }}
               >
-                <option value="TODAY">Today</option>
+                <option value="TODAY">{owner ? "Last 24 hours" : "Today"}</option>
                 <option value="7D">Last 7 days</option>
                 <option value="30D">Last 30 days</option>
                 <option value="ALL">All time</option>
               </select>
 
               <select
-                value={actionFilter}
+                aria-label="Action" value={actionFilter}
                 onChange={(event) => setActionFilter(event.target.value)}
                 className={`h-10 border px-3 text-base sm:text-xs ${themed ? "" : "rounded-xl border-black/[0.08] bg-[#FAFAFB]"}`}
                 style={{ ...inputStyle, borderRadius: themed ? theme!.radiusMedium : undefined }}
               >
                 <option value="ALL">All actions</option>
-                <option value="ADD">Stamps / visits</option>
-                <option value="REDEEM">Reward redemptions</option>
+                {points ? <>
+                  <option value="PURCHASE">Purchases</option>
+                  <option value="REDEMPTION">Reward redemptions</option>
+                  <option value="REFUND">Refunds</option>
+                </> : <>
+                  <option value="ADD">Stamps / visits</option>
+                  <option value="REDEEM">Reward redemptions</option>
+                </>}
                 <option value="BIRTHDAY_REDEEM">Birthday redemptions</option>
               </select>
 
               <select
-                value={activityLimit}
+                aria-label="Result limit" value={activityLimit}
                 onChange={(event) => setActivityLimit(Number(event.target.value))}
                 className={`h-10 border px-3 text-base sm:text-xs ${themed ? "" : "rounded-xl border-black/[0.08] bg-[#FAFAFB]"}`}
                 style={{ ...inputStyle, borderRadius: themed ? theme!.radiusMedium : undefined }}
@@ -971,6 +1000,11 @@ export default function StaffManagementPanel({
               </select>
             </div>
 
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span aria-live="polite">{activityLoading ? "Loading…" : activityError ? "" : `Showing ${data?.activity.length ?? 0} ${data?.activity.length === 1 ? "action" : "actions"}`}</span>
+              <button type="button" disabled={activityLoading} className="min-h-11 px-2 font-semibold underline underline-offset-4"
+                onClick={() => { setActivityLoading(true); setRevision(n => n + 1); }}>Refresh activity</button>
+            </div>
             <div
               className={`mt-3 max-h-[520px] overflow-y-auto border ${themed ? "" : "rounded-2xl border-black/[0.07]"}`}
               style={{
@@ -986,7 +1020,7 @@ export default function StaffManagementPanel({
                     style={{ color: themed ? theme!.accent : undefined }}
                   />
                 </div>
-              ) : (data?.activity ?? []).length === 0 ? (
+              ) : activityError ? <p role="alert" className="p-4">{activityError}</p> : (data?.activity ?? []).length === 0 ? (
                 <div
                   className={`p-8 text-center text-sm ${themed ? "" : "text-[#88888F]"}`}
                   style={mutedStyle}
@@ -1000,10 +1034,11 @@ export default function StaffManagementPanel({
                     className={`flex flex-col gap-2 border-b px-4 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between ${themed ? "" : "border-black/[0.06]"}`}
                     style={{ borderColor: themed ? theme!.border : undefined }}
                   >
-                    <div>
+                    <div className="min-w-0 wrap-anywhere">
                       <p className="text-sm font-medium">
                         {row.user?.name || "Former staff member"}{" · "}
-                        {row.type === "ADD"
+                        {row.type === "PURCHASE" ? "Purchase" : row.type === "REFUND" ? "Refund"
+                          : row.type === "REDEMPTION" ? `Redeemed ${row.description || "reward"}` : row.type === "ADD"
                           ? "Added stamp / visit"
                           : row.type === "BIRTHDAY_REDEEM"
                             ? "Redeemed birthday reward"
@@ -1018,6 +1053,12 @@ export default function StaffManagementPanel({
                         {row.location && <> · {row.location.name}</>}
                         {row.type === "ADD" && (row.purchaseAmount != null || (cafeTheme?.cafe.slug === "mb-vape" || /loretto/i.test((cafeTheme?.cafe.slug ?? "") + (cafeTheme?.cafe.name ?? "")))) && <span className="ml-2 font-semibold">{row.purchaseAmount == null ? "Amount not recorded" : `${Number(row.purchaseAmount).toLocaleString("en-EG")} EGP`}</span>}
                       </p>
+                      {row.delta != null && <div className="mt-2 space-y-1 text-sm tabular-nums">
+                        <p className="font-semibold">{row.purchaseAmount != null && <>{Number(row.purchaseAmount).toLocaleString("en-EG")} EGP · </>}
+                          <bdi>{Number(row.delta) > 0 ? "+" : ""}{row.delta} {unit}</bdi></p>
+                        <p className="text-xs" style={mutedStyle}>Balance after: {row.balanceAfter} {unit}</p>
+                        {row.type === "REFUND" && row.description && <p className="text-xs">{row.description}</p>}
+                      </div>}
                     </div>
 
                     <div
