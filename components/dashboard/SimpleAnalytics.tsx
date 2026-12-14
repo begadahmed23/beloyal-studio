@@ -95,7 +95,7 @@ function formatRatingDate(value: string) {
 }
 
 export default function SimpleAnalytics() {
-  const { t } = useBeLoyalLanguage();
+  const { t, arabic } = useBeLoyalLanguage();
   const { cafe, theme } = useCafeTheme();
   const { loyaltyUnitSingular, loyaltyUnitPlural } = getBusinessTerminology(cafe.businessType);
 
@@ -328,7 +328,7 @@ export default function SimpleAnalytics() {
   const hasMoreComments =
     recentFeedback.length > 5;
 
-  return (
+  const report = (
     <div className="space-y-5 sm:space-y-6">
       {isSpendingTrackingEnabled(cafe) && <SpendingAnalytics />}
       <section
@@ -1182,4 +1182,23 @@ export default function SimpleAnalytics() {
       </section>
     </div>
   );
+
+  if (cafe.businessType !== "PHARMACY") return report;
+  return <section className="min-w-0 space-y-3">
+    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      {cards.map(({label, value, icon: Icon}) => <article key={label} className="min-w-0 rounded-2xl border border-border bg-card p-3 sm:p-4">
+        <div className="flex items-center justify-between gap-2">
+          <bdi className="wrap-anywhere text-2xl font-semibold tabular-nums">{value ?? 0}</bdi>
+          <Icon size={18} className="shrink-0 text-primary" aria-hidden />
+        </div>
+        <p className="mt-1 text-xs font-medium text-muted-foreground sm:text-sm">{label}</p>
+      </article>)}
+    </div>
+    <details className="group rounded-2xl border bg-card px-3">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-sm font-semibold">
+        {arabic ? "تفاصيل النشاط والتقييمات" : "Activity & ratings"}<ChevronDown size={16} className="group-open:rotate-180"/>
+      </summary>
+      <div className="pb-3">{report}</div>
+    </details>
+  </section>;
 }

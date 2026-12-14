@@ -30,7 +30,7 @@ function dispatchStatus(campaign: WalletCampaign, count: ReturnType<typeof total
 }
 export default function WalletCampaigns({ businesses, initialCafeId, studio = false, branded = false, businessCanSend = false, pointsMode = false, pharmacyMode = false }: { businesses: Business[]; initialCafeId: string; studio?: boolean; branded?: boolean; businessCanSend?: boolean; pointsMode?: boolean; pharmacyMode?: boolean }) {
   const { t, arabic } = useBeLoyalLanguage();
-  const [panel, setPanel] = useState("send");
+  const [panel, setPanel] = useState(pharmacyMode && branded && !studio ? "auto" : "send");
   const split = branded && (pointsMode || pharmacyMode) && !studio;
   const canSend = studio || businessCanSend;
   const [cafeId, setCafeId] = useState(initialCafeId);
@@ -131,26 +131,28 @@ export default function WalletCampaigns({ businesses, initialCafeId, studio = fa
   const reviewTheme = selectedBusiness?.theme;
   const resultCount = result && totals(result);
   const pharmacy = pharmacyMode || data?.cafe.businessType === "PHARMACY";
-  return <div  className={branded ? "min-w-0 rounded-3xl p-1 sm:p-3" : "rounded-[28px] bg-[#f6f6f7] p-4 text-[var(--wallet-text,#18181b)] sm:p-7 lg:p-9"}>
+  return <div  className={split ? "min-w-0" : branded ? "min-w-0 rounded-3xl p-1 sm:p-3" : "rounded-[28px] bg-[#f6f6f7] p-4 text-[var(--wallet-text,#18181b)] sm:p-7 lg:p-9"}>
     {studio && <a href="/studio" className="mb-6 inline-flex min-h-11 items-center gap-2 text-sm text-[var(--wallet-secondary,#52525b)] hover:opacity-90"><ArrowLeft size={16} /> BeLoyal Studio</a>}
-    <header className="flex flex-col justify-between gap-5 rounded-3xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] p-4 shadow-sm sm:flex-row sm:items-end sm:p-6">
+    {!split && <header className="flex flex-col justify-between gap-5 rounded-3xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] p-4 shadow-sm sm:flex-row sm:items-end sm:p-6">
       <div>
         <Heading className="text-2xl font-semibold tracking-tight sm:text-3xl">{pharmacy ? (arabic ? "رسائل الصيدلية" : "Pharmacy messages") : t("Wallet campaigns")}</Heading>
         <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--wallet-secondary,#52525b)]">{split && panel !== "send" ? (arabic ? "إدارة رسائل المحفظة والتذكيرات" : "Manage Wallet messages and branch reminders.") : canSend ? t("Choose who gets the message, write it, then review before sending.") : t("View message history and manage automatic Wallet updates.")}</p>
       </div>
       {studio && <div className="w-full sm:w-64"><label htmlFor="campaign-business" className="mb-2 block text-xs font-medium text-[var(--wallet-secondary,#52525b)]">Business</label>
         <select id="campaign-business" className={field} value={cafeId} disabled={!!busy} onChange={event => changeBusiness(event.target.value)}>{businesses.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>}
-    </header>
-    {split && <nav aria-label={arabic ? "الحملات" : "Campaign sections"} className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+    </header>}
+    {split && <nav aria-label={arabic ? "الحملات" : "Campaign sections"} className="grid grid-cols-2 gap-2 lg:grid-cols-4">
       {([
-        ["send", arabic ? "إرسال رسالة" : "Send message", Send],
-        ["auto", arabic ? "رسائل تلقائية" : "Automatic", Bell],
-        ["nearby", arabic ? "بالقرب من الفرع" : "Nearby", MapPin],
-        ["history", arabic ? "السجل" : "History", Clock3],
+        ["send", arabic ? "رسالة جديدة" : "New message", Send],
+        ["auto", pharmacy ? (arabic ? "تنبيهات الأدوية" : "Medication alerts") : (arabic ? "تحديث الرصيد" : "Balance alerts"), Bell],
+        ["nearby", arabic ? "قرب الفرع" : "Nearby reminders", MapPin],
+        ["history", arabic ? "سجل الإرسال" : "Sent messages", Clock3],
       ] as const).map(([id, label, Icon]) => <button key={id} type="button" aria-pressed={panel === id}
         onClick={() => setPanel(id)}
-        className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border px-2 py-2 text-sm font-semibold ${pharmacy ? (panel === id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground") : panel === id ? "border-orange-400 bg-orange-400 text-black" : "border-zinc-600 bg-zinc-900 text-zinc-100"}`}>
-        <Icon size={16} className="shrink-0"/>{label}{panel === id && <Check size={14} className="shrink-0"/>}
+        className={`flex min-h-14 min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-start text-sm font-semibold leading-tight ${panel === id
+          ? "border-[var(--wallet-accent)] bg-[var(--wallet-accent)] text-[var(--wallet-accent-text)]"
+          : "border-[var(--wallet-border)] bg-[var(--wallet-surface)] text-[var(--wallet-text)]"}`}>
+        <Icon size={17} className="shrink-0"/><span className="wrap-anywhere">{label}</span>
       </button>)}
     </nav>}
     {data?.messagingUnavailable && <p role="status" className="mt-5 text-sm">{t("Wallet messaging is not configured in this environment.")}</p>}
@@ -160,18 +162,18 @@ export default function WalletCampaigns({ businesses, initialCafeId, studio = fa
     {canSend && (!split || panel === "send") && !data?.messagingUnavailable && <>
     {!businesses.length && <p className="mt-8 text-sm">Create an active business to start a Wallet campaign.</p>}
     <div className={split ? "mt-4 grid grid-cols-3 gap-2" : "mt-7 grid grid-cols-1 gap-2 min-[380px]:grid-cols-3 sm:gap-4"}>{[
-      { label: "Total members", value: data?.totalMembers, icon: Users },
+      { label: t("Total members"), value: data?.totalMembers, icon: Users },
       { label: t("Wallet members"), value: data?.walletMembers, icon: Wallet },
       { label: t("Agreed to offers"), value: data?.counts?.all, icon: Check },
     ].map(stat => <div key={stat.label} className="min-w-0 wrap-anywhere rounded-2xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] p-2 sm:p-5"><stat.icon size={17} className="mb-3 text-[var(--wallet-muted,#71717a)]"/><p className="text-2xl font-semibold tracking-tight sm:text-3xl">{!data && !audienceError ? <Skeleton className="h-8 w-10" /> : stat.value ?? "—"}</p><p className="mt-1 text-[11px] text-[var(--wallet-muted,#71717a)] sm:text-xs">{stat.label}</p></div>)}</div>
     <section className="mt-7 rounded-3xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] p-4 shadow-sm sm:p-6">
-      <h2 className="font-semibold">{t("Who should get the message?")}</h2>
+      <h2 className="font-semibold">{split && "1. "}{t("Who should get the message?")}</h2>
       <p className="mt-1 text-xs leading-5 text-[var(--wallet-muted,#71717a)]">{t("You can message members who saved a Wallet card and agreed to receive offers.")}</p>
       <div className="mt-4 min-w-0 pb-1">
         <SlidingSelection
           value={segment}
           indicatorColor="var(--wallet-accent,#18181b)"
-          className="flex min-w-0 flex-wrap items-center gap-1 rounded-2xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-raised,#f4f4f5)] p-1"
+          className="grid min-w-0 grid-cols-1 gap-1 min-[380px]:grid-cols-2 lg:grid-cols-3 rounded-2xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-raised,#f4f4f5)] p-1"
           role="group"
           aria-label={t("Campaign audience filters")}
         >
@@ -191,7 +193,7 @@ export default function WalletCampaigns({ businesses, initialCafeId, studio = fa
                   setSearch("");
                   resetReview();
                 }}
-                className={`flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-normal rounded-xl px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-[-2px] motion-safe:transition-colors ${active ? "text-[var(--wallet-accent-text,#ffffff)]" : "text-[var(--wallet-secondary,#52525b)]"}`}
+                className={`flex min-h-11 min-w-0 items-center justify-between gap-2 whitespace-normal rounded-xl px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-[-2px] motion-safe:transition-colors ${active ? "text-[var(--wallet-accent-text,#ffffff)]" : "text-[var(--wallet-secondary,#52525b)]"}`}
               >
                 {t(label)}
                 <span className="min-w-4 text-center tabular-nums">{data?.counts?.[id] ?? "—"}</span>
@@ -227,8 +229,8 @@ export default function WalletCampaigns({ businesses, initialCafeId, studio = fa
       <p className="mt-3 text-[11px] leading-5 text-[var(--wallet-muted,#71717a)]">{pointsMode ? t("Activity uses recorded purchases.") : t("Activity uses visits recorded on the loyalty card.")}</p>
     </section>
     <section className="mt-5">
-      <div className="min-w-0 rounded-3xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] p-4 sm:p-6"><h2 className="font-semibold">{t("Write your message")}</h2>
-        <label htmlFor="wallet-message" className="mb-2 mt-5 block text-xs font-medium">{t("Message")}</label><textarea id="wallet-message" dir="auto" className={`${field} min-h-32 resize-y leading-6`} maxLength={180} disabled={!!busy} value={message} placeholder={t("Example: We miss you! Stop by this week for a treat.")} onChange={event => { setMessage(event.target.value); resetReview(); }}/>
+      <div className="min-w-0 rounded-3xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] p-4 sm:p-6"><h2 className="font-semibold">{split && "2. "}{t("Write your message")}</h2>
+        <label htmlFor="wallet-message" className="mb-2 mt-5 block text-xs font-medium">{t("Message")}</label><textarea id="wallet-message" dir="auto" className={`${field} min-h-32 resize-y leading-6`} maxLength={180} disabled={!!busy} value={message} placeholder={pharmacy ? (arabic ? "مثال: الصيدلية مفتوحة حتى منتصف الليل اليوم." : "Example: We’re open until midnight today.") : t("Example: We miss you! Stop by this week for a treat.")} onChange={event => { setMessage(event.target.value); resetReview(); }}/>
         <div className="mt-2 flex justify-between gap-4 text-xs text-[var(--wallet-muted,#71717a)]"><span>{t("Members can see this on their Wallet card. Their phone may show an alert.")}</span><span className="shrink-0">{message.length}/180</span></div>
         <div className="mt-4 flex flex-wrap gap-2">
           {pointsMode && [

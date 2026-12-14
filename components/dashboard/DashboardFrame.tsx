@@ -39,6 +39,9 @@ export default function DashboardFrame({ children, items, name, subtitle, mark }
   useLayoutEffect(() => {
     const pane = content.current;
     if (pane && window.getComputedStyle(pane).overflowY === "auto") pane.scrollTop = 0;
+    else if (pane && window.matchMedia("(max-width: 1023px)").matches && !window.location.hash) {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
   }, [pathname]);
 
   const current = items.find((item) => isDashboardCurrentPage(pathname, item.href));

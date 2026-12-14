@@ -6,7 +6,7 @@ import { getLoyaltyProgressTarget } from "@/lib/business/loyalty-target";
 
 import Link from "next/link";
 import {
-  ArrowRight, ChevronDown,
+  ArrowRight, ChevronDown, QrCode,
   Coffee,
   Store,
   Monitor,
@@ -65,7 +65,7 @@ function CafeDashboardHome({ missingMedications }: { missingMedications?: ReactN
   if (cafe.businessType === "PHARMACY") {
     return <div dir={dir} className="min-w-0 space-y-4">
       <header className="space-y-1">
-        <h1 className="wrap-anywhere text-3xl font-semibold tracking-tight">{cafe.name}</h1>
+        <h1 className="wrap-anywhere text-2xl font-semibold tracking-tight">{arabic ? "نظرة عامة" : "Overview"}</h1>
         <p className="text-sm text-muted-foreground">
           {getLoyaltyProgressTarget(cafe)} {arabic ? "أختام" : "stamps"} · {cafe.rewardName || (arabic ? "مكافأة العضو" : "Member reward")}
         </p>
@@ -81,15 +81,20 @@ function CafeDashboardHome({ missingMedications }: { missingMedications?: ReactN
           <Monitor size={17}/>{arabic ? "قارئ الكاونتر" : "Counter scanner"}
         </Link>
       </nav>
-      {missingMedications}
       <SimpleAnalytics />
+      {missingMedications}
+      <details className="group rounded-2xl border bg-card px-4">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center gap-2 font-semibold">
+          <QrCode size={17}/>{arabic ? "أكواد الفروع" : "Branch QR codes"}<ChevronDown size={18} className="ms-auto group-open:rotate-180"/>
+        </summary>
+        <div className="pb-4"><StoreJoinQRCodes /></div>
+      </details>
       <details className="group rounded-2xl border bg-card px-4">
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between font-semibold">
           {arabic ? "آراء العملاء" : "Customer feedback"}<ChevronDown size={18} className="group-open:rotate-180"/>
         </summary>
         <AdminFeedbackPanel />
       </details>
-      <StoreJoinQRCodes />
     </div>;
   }
 

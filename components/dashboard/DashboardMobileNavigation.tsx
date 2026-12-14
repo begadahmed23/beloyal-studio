@@ -1,5 +1,8 @@
 "use client";
 
+import { useState } from "react";
+import { Ellipsis } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -12,9 +15,15 @@ import { isDashboardCurrentPage } from "./cafe-navigation";
 
 export default function DashboardMobileNavigation({ items }: { items: readonly DashboardNavigationItem[] }) {
   const pathname = usePathname();
-  const { t } = useBeLoyalLanguage();
-  const { theme } = useCafeTheme();
-  const mobileItems = items.filter((item) => !item.desktopOnly);
+  const { t, arabic, dir } = useBeLoyalLanguage();
+  const { theme, cafe } = useCafeTheme();
+  const [open, setOpen] = useState(false);
+  const available = items.filter(item => !item.desktopOnly);
+  const compact = available.length > 5 && (cafe.businessType === "PHARMACY" || cafe.loyaltyMode === "POINTS");
+  const extra = compact ? available.filter(item => ["/dashboard/customers", "/dashboard/settings", "/dashboard/missing-medications"].includes(item.href)) : [];
+  const mobileItems = available.filter(item => !extra.includes(item));
+  const inMore = extra.some(item => isDashboardCurrentPage(pathname, item.href));
+  const more = arabic ? "المزيد" : "More";
 
   return (
     <nav
@@ -27,7 +36,7 @@ export default function DashboardMobileNavigation({ items }: { items: readonly D
         value={pathname}
         indicatorColor={theme.accentSoft}
         className="grid gap-0.5"
-        style={{ gridTemplateColumns: `repeat(${mobileItems.length}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${mobileItems.length + Number(compact)}, minmax(0, 1fr))` }}
       >
         {mobileItems.map(({ href, label, mobileLabel, icon: Icon }) => {
           const active = isDashboardCurrentPage(pathname, href);
@@ -43,11 +52,25 @@ export default function DashboardMobileNavigation({ items }: { items: readonly D
               style={{ color: active ? theme.accent : theme.textSecondary }}
             >
               <Icon size={19} aria-hidden="true" />
-              <span className="max-w-full truncate">{t(mobileLabel)}</span>
+              <span className="max-w-full wrap-anywhere text-center">{compact && href === "/dashboard" ? t("Overview") :
+                compact && href === "/dashboard/campaigns" ? (arabic ? "الرسائل" : "Messages") : t(mobileLabel)}</span>
             </Link>
           );
         })}
+        {compact && <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}
+          data-selection={inMore ? "active" : undefined} style={{color: inMore ? theme.accent : theme.textSecondary}}
+          className="flex min-h-12 flex-col items-center justify-center gap-1 text-[11px] font-semibold">
+          <Ellipsis size={19}/>{more}
+        </button>}
       </SlidingSelection>
+      {compact && <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent dir={dir} className="max-w-sm">
+          <DialogTitle>{more}</DialogTitle>
+          {extra.map(({href,label,icon:Icon}) => <Link key={href} href={href} prefetch={false}
+            className="flex min-h-12 items-center gap-3 rounded-xl border px-4 font-medium"
+            onClick={() => setOpen(false)}><Icon size={18}/>{t(label)}</Link>)}
+        </DialogContent>
+      </Dialog>}
     </nav>
   );
 }
