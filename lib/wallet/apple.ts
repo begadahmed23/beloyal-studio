@@ -213,7 +213,6 @@ export async function createAppleWalletPass(
   const balanceLabel = points ? (firey ? "FLAMES" : "POINTS") : ready ? "REWARD READY" : barber ? "VISITS" : "STAMPS";
   const almaStamps = alma && !points && !replacedAt;
   const medicationNotice = privatePharmacy?.monthlyMedications && privatePharmacy.notice && !privatePharmacy.priorNotice;
-  let availabilityAlert = "%@";
   if (almaStamps) {
     // Wallet highlights changes to a matching front field. Keep the count in
     // place, but use the original stable balance key in Pass Details for alerts.
@@ -222,13 +221,10 @@ export async function createAppleWalletPass(
       : stamps === 0 ? notificationSettings?.resetSuffix : notificationSettings?.stampSuffix)?.trim();
     const template = stamps === 0 && !ready ? "Your loyalty progress is now %@." : balanceChangeMessage;
     const alert = suffix ? `${template} ${suffix.replace(/%/g, "%%")}` : template;
-    // A single checkout can change both fields. Two alerts can collapse into
-    // Wallet's generic store-card banner. Keep the consent-gated notice intact.
+    // A new missing-item notice takes priority. Update progress silently so
+    // Wallet shows only the pharmacy's message and the missing names.
     pass.backFields.push({ key: "balance", label: balanceLabel, value: balance,
       ...(!medicationNotice ? { changeMessage: alert } : {}) });
-    // Keep the original notice value stable. A design refresh alone must not
-    // replay an existing medication notice on the lock screen.
-    if (medicationNotice) availabilityAlert = alert.replace("%@", balance) + "\n%@";
   } else {
     pass.headerFields.push({ key: "balance", label: balanceLabel, value: balance,
       ...(walid ? {} : { changeMessage: balanceChangeMessage }) });
@@ -260,7 +256,7 @@ export async function createAppleWalletPass(
   });
   if (privatePharmacy) pass.backFields.push({ key: "pharmacy-availability", label: "PHARMACY UPDATE",
     value: privatePharmacy.notice ?? (privatePharmacy.missingMedications?.length ? "Your pharmacy is checking medication availability." : "No current medication availability update."),
-    ...(medicationNotice ? { changeMessage: availabilityAlert } : {}) });
+    ...(medicationNotice ? { changeMessage: "%@" } : {}) });
   if (privatePharmacy?.missingMedications?.length) pass.backFields.push({
     key: "pharmacy-missing-items", label: "الأدوية غير المتوفرة / MISSING MEDICATIONS",
     value: privatePharmacy.missingMedications.join("\n"),
