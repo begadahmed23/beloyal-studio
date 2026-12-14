@@ -252,7 +252,7 @@ export default function PointsMemberDirectory({ database = false }: { database?:
       {checkout && <PointsScanCheckout memberId={checkout.id} onCancel={() => setCheckout(null)} onComplete={result => {
         setCheckout(null);
         setRevision(value => value + 1);
-        setSaved(`${result.name} · ${result.balance} ${unit}`);
+        setSaved(`${result.refunded ? copy("Refund recorded · ", "تم تسجيل الاسترداد · ") : ""}${result.name} · ${result.balance} ${unit}`);
       }} />}
     </section>
   );

@@ -39,7 +39,13 @@ function fixture() {
     customer: { findUnique: () => member, update: ({data}) => Object.assign(member, data) },
     pointsTransaction: {
       findUnique: ({where}) => entries.find(row => Object.entries(Object.values(where)[0]).every(([k,v]) => row[k] === v)),
-      findFirst: ({where}) => entries.findLast(row =>
+      aggregate: ({where}) => {
+        const rows = entries.filter(row => row.purchaseId === where.purchaseId && row.kind === "REFUND");
+        const sum = key => rows.reduce((total,row) => total.plus(row[key]), new Decimal(0));
+        return { _sum:{ amount:sum("amount"), delta:sum("delta") } };
+      },
+      findFirst: ({where}) => where.id ? entries.find(row => row.id === where.id && row.kind === where.kind &&
+        row.customerId === where.customerId && row.cafeId === where.cafeId) : entries.findLast(row =>
         row.cafeId === where.cafeId && row.customerId === where.customerId &&
         row.locationId === where.locationId && row.kind === where.kind &&
         Number(row.amount) === Number(where.amount) && row.createdAt > where.createdAt.gt),
@@ -90,10 +96,10 @@ test("warning only matches same amount, member and branch within two minutes", a
   assert.equal(entries.length, 5);
 });
 
-test("cashier cannot change branch or refund", async () => {
+test("cashier cannot change branch or refund a nonexistent purchase", async () => {
   const {run} = fixture();
   await assert.rejects(run({...purchase, locationId:"B"}), /cannot process/);
-  await assert.rejects(run({...base, kind:"REFUND", purchaseId:"p", amount:"100", reason:"return"}), /cannot process/);
+  await assert.rejects(run({...base, kind:"REFUND", purchaseId:"p", amount:"100", reason:"return"}), /Purchase not found/);
 });
 
 test("cashier needs a valid timed reward and can consume it only once", async () => {
@@ -107,4 +113,36 @@ test("cashier needs a valid timed reward and can consume it only once", async ()
   assert.equal((await run(redeem)).balance.toString(), "50");
   await assert.rejects(run(redeem), /already been redeemed/);
   assert.equal(entries.length, 2);
+});
+
+test("cashier refunds without reason, retries once, then refunds the remainder", async () => {
+  const {run, entries} = fixture();
+  await run(purchase);
+  const refund = {...base, kind:"REFUND", amount:"500", purchaseId:entries[0].id};
+  const first = {...refund, requestId:randomUUID()};
+  assert.equal((await run(first)).balance.toString(),"100");
+  assert.ok((await run(first)).replay);
+  assert.equal(entries[1].reason,null);
+  await assert.rejects(run({...refund, amount:"1000.01"}), /exceeds/);
+  assert.equal((await run({...refund, amount:"1000",reason:"  returned  "})).balance.toString(),"0");
+  assert.equal(entries[2].reason,"returned");
+  assert.equal(entries[2].actorId,actor.id);
+  await assert.rejects(run(refund),/exceeds/);
+});
+
+test("cashier refunds enforce the original branch, customer, time and available points",async () => {
+  const {run,entries}=fixture();
+  await run(purchase);
+  const refund={...base, kind:"REFUND", amount:"1500", purchaseId:entries[0].id, reason:""};
+  await assert.rejects(run({...refund, customerId:"other"}),/Purchase not found/);
+  await assert.rejects(run({...refund, locationId:"B"}),/cannot process/);
+  entries[0].locationId="B";
+  await assert.rejects(run(refund),/your branch/);
+  entries[0].locationId="A";
+  entries[0].createdAt=new Date(Date.now()-86400000);
+  await assert.rejects(run(refund),/24 hours/);
+  entries[0].createdAt=new Date();
+  await run(redeem);
+  await assert.rejects(run(refund),/insufficient points/);
+  assert.equal(entries.length,2);
 });

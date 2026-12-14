@@ -79,8 +79,8 @@ export default function PointsMemberProfile({ selected, onClose, onCheckout, onU
     const form = new FormData(event.currentTarget);
     const amount = normalizePointsInput(String(form.get("amount") ?? ""));
     const reason = String(form.get("reason") ?? "").trim();
-    if (!branch || !purchaseAmountSchema.safeParse(amount).success || !reason) {
-      setError(copy("Enter a valid refund amount, branch, and reason.", "ادخل مبلغ استرداد صحيح وحدد الفرع والسبب."));
+    if (!branch || !purchaseAmountSchema.safeParse(amount).success) {
+      setError(copy("Enter a valid refund amount and branch.", "ادخل مبلغ استرداد صحيح وحدد الفرع."));
       return;
     }
     setError("");
@@ -197,7 +197,7 @@ export default function PointsMemberProfile({ selected, onClose, onCheckout, onU
                       </select>
                     </label>}
                     <input className={field} name="amount" inputMode="decimal" required aria-label={copy("Refund amount", "قيمة الاسترداد")} placeholder={copy("Refund amount", "قيمة الاسترداد")} />
-                    <input className={field} name="reason" required maxLength={240} aria-label={copy("Reason", "السبب")} placeholder={copy("Reason", "السبب")} />
+                    <input className={field} name="reason" maxLength={240} aria-label={copy("Reason (optional)", "السبب (اختياري)")} placeholder={copy("Reason (optional)", "السبب (اختياري)")} />
                     <button className={action} disabled={busy}>{copy("Review refund", "راجع الاسترداد")}</button>
                   </form>
                 </details>)}

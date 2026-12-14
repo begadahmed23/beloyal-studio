@@ -423,7 +423,7 @@ playSuccessSound();
             {status === "success" && pointsResult && (
               <div role="status">
                 <CheckCircle2 size={54} className="mx-auto text-emerald-500" aria-hidden="true" />
-                <p className="mt-5 text-sm font-medium text-emerald-500">{pointsResult.redeemed ? t("Reward redeemed") : t("Purchase recorded")}</p>
+                <p className="mt-5 text-sm font-medium text-emerald-500">{pointsResult.refunded ? (arabic ? "تم تسجيل الاسترداد" : "Refund recorded") : pointsResult.redeemed ? t("Reward redeemed") : t("Purchase recorded")}</p>
                 <h3 className="mt-2 text-3xl font-semibold">{pointsResult.name}</h3>
                 <p className="mt-3 text-base opacity-65">{pointsResult.balance} {units}</p>
               </div>

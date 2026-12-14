@@ -16,7 +16,7 @@ type Props = {
   submitting?: boolean;
   error?: string;
   checkout?: { title: string; description: string; action: string; unit: string;
-    requiresAmount: boolean; allowed: boolean; rate?: string; onConfirm: (amount: string) => void; controls: ReactNode };
+    refund?: boolean; requiresAmount: boolean; allowed: boolean; rate?: string; onConfirm: (amount: string) => void; controls: ReactNode };
 };
 
 export default function PurchaseConfirmation({ onConfirm, onCancel, submitting = false, error, checkout, pharmacyMember }: Props) {
@@ -55,7 +55,7 @@ export default function PurchaseConfirmation({ onConfirm, onCancel, submitting =
           {pharmacy && <MedicationChecklist {...medication} member={pharmacy} busy={submitting} />}
           {checkout?.controls}
           {((!checkout && cafe.spendingTrackingEnabled) || checkout?.requiresAmount) && <>
-          <label htmlFor={fieldId} className="block text-sm font-medium">{t("Purchase amount (EGP)")}</label>
+          <label htmlFor={fieldId} className="block text-sm font-medium">{checkout?.refund ? (arabic ? "مبلغ الاسترداد (جنيه)" : "Refund amount (EGP)") : t("Purchase amount (EGP)")}</label>
           <input id={fieldId} inputMode="decimal" enterKeyHint="done" value={amount} onChange={event => setAmount(event.target.value)}
             disabled={submitting} aria-invalid={!valid} required={checkout?.requiresAmount} placeholder={checkout ? "250.00" : t("Optional, e.g. 250")}
             className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-3 text-base focus:outline-none focus:ring-2 focus:ring-ring" />

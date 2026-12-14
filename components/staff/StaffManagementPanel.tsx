@@ -98,7 +98,7 @@ export default function StaffManagementPanel({
   canCreateAdmins = false,
   title = "Staff & activity",
 }: Props) {
-  const { t } = useBeLoyalLanguage();
+  const { t, arabic } = useBeLoyalLanguage();
   const cafeTheme = useOptionalCafeTheme();
   const owner = endpoint === "/api/cafe/staff";
   const points = owner && cafeTheme?.cafe.loyaltyMode === "POINTS";
@@ -385,6 +385,28 @@ export default function StaffManagementPanel({
       );
     } catch (error) {
       setResetNotice({ id: staff.id, message: error instanceof Error ? error.message : "Failed to reset password.", error: true });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function deleteCashier(staff: Staff) {
+    if (busyId || !window.confirm(arabic
+      ? `حذف حساب ${staff.name} نهائيًا؟ سيتم تسجيل خروجه مع الاحتفاظ بسجل العمليات.`
+      : `Permanently delete ${staff.name} (${staff.email})? This signs them out and keeps past transactions. This cannot be undone.`)) return;
+    setBusyId(staff.id);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await fetch(`${endpoint}/${encodeURIComponent(staff.id)}`, { method: "DELETE" });
+      const body = await response.json();
+      if (!response.ok || !body.deleted) throw new Error(body.message || "Could not delete cashier.");
+      if (staffFilter === staff.id) setStaffFilter("ALL");
+      setSuccess(arabic ? "تم حذف حساب الكاشير." : "Cashier account deleted.");
+      await load();
+      setRevision(value => value + 1);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not delete cashier.");
     } finally {
       setBusyId(null);
     }
@@ -797,8 +819,8 @@ export default function StaffManagementPanel({
                       onClick={() =>
                         toggleAccount(staff)
                       }
-                      disabled={busyId === staff.id}
-                      className={`h-9 border px-3 text-xs font-semibold disabled:opacity-50 ${
+                      disabled={!!busyId}
+                      className={`min-h-11 border px-3 text-xs font-semibold disabled:opacity-50 ${
                         themed
                           ? ""
                           : "rounded-lg border-black/[0.10] bg-white text-[#44444A]"
@@ -825,6 +847,12 @@ export default function StaffManagementPanel({
                           : "Enable account"}
                     </button>
 
+                    {owner && staff.role === "CASHIER" && <button type="button" disabled={!!busyId}
+                      className="min-h-11 rounded-xl border px-3 text-sm font-semibold disabled:opacity-50"
+                      style={{ color: theme?.danger, borderColor: theme?.danger }}
+                      onClick={() => void deleteCashier(staff)}>
+                      {arabic ? "حذف الكاشير" : "Delete cashier"}
+                    </button>}
                     {canCreateAdmins && (
                       <button
                         type="button"

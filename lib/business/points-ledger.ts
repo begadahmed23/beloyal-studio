@@ -6,6 +6,7 @@ import { rewardClaimStatus } from "./reward-claim";
 import { earnedPoints, purchaseAmountSchema } from "./points";
 import { businessCashiers, StoreCapacityError, withStoreCapacity } from "./store-capacity";
 
+export const cashierRefundWindowMs = 24 * 60 * 60 * 1000;
 const id = z.string().min(1).max(100);
 const requestFields = {
   customerId: id,
@@ -17,7 +18,7 @@ export const pointsEntrySchema = z.discriminatedUnion("kind", [
     confirmPurchaseId: id.optional() }),
   z.object({ ...requestFields, kind: z.literal("REDEMPTION"), rewardId: id, claimCode: z.string().regex(loyaltyTokenPattern) }),
   z.object({ ...requestFields, kind: z.literal("REFUND"), purchaseId: id, amount: purchaseAmountSchema,
-    reason: z.string().trim().min(1).max(240) }),
+    reason: z.string().trim().max(240).optional() }),
 ]);
 type Entry = z.infer<typeof pointsEntrySchema>;
 type Actor = { id: string; role: "CAFE_ADMIN" | "CASHIER" };
@@ -44,7 +45,7 @@ export function recordPointsEntry(cafeId: string, actor: Actor, entry: Entry) {
       tx.customer.findUnique({ where: { cafeId_id: { cafeId, id: entry.customerId } }, select: { pointsBalance: true } }),
     ]);
     if (!cafe.isActive || cafe.loyaltyMode !== "POINTS") throw new StoreCapacityError("Points loyalty is unavailable.");
-    if (!user || (actor.role === "CASHIER" && (entry.kind === "REFUND" || user.cashierLocationId !== entry.locationId))) {
+    if (!user || (actor.role === "CASHIER" && (user.cashierLocationId !== entry.locationId))) {
       throw new StoreCapacityError("You cannot process this transaction.", 403);
     }
     if (!customer) throw new StoreCapacityError("Member not found.", 404);
@@ -105,9 +106,15 @@ export function recordPointsEntry(cafeId: string, actor: Actor, entry: Entry) {
     } else {
       const purchase = await tx.pointsTransaction.findFirst({
         where: { cafeId, id: entry.purchaseId, customerId: entry.customerId, kind: "PURCHASE" },
-        select: { amount: true, delta: true, pointsPerHundred: true },
+        select: { amount: true, delta: true, pointsPerHundred: true, locationId: true, createdAt: true },
       });
       if (!purchase?.amount || !purchase.pointsPerHundred) throw new StoreCapacityError("Purchase not found.", 404);
+      if (actor.role === "CASHIER") {
+        const age = Date.now() - purchase.createdAt.getTime();
+        if (purchase.locationId !== user.cashierLocationId || age < 0 || age >= cashierRefundWindowMs) {
+          throw new StoreCapacityError("Cashier refunds require a purchase at your branch within the last 24 hours.", 403);
+        }
+      }
       const { _sum } = await tx.pointsTransaction.aggregate({
         where: { cafeId, purchaseId: entry.purchaseId, kind: "REFUND" },
         _sum: { amount: true, delta: true },
@@ -119,7 +126,7 @@ export function recordPointsEntry(cafeId: string, actor: Actor, entry: Entry) {
       delta = cumulative.plus(_sum.delta ?? 0).negated();
       details.amount = entry.amount;
       details.purchaseId = entry.purchaseId;
-      details.reason = entry.reason;
+      details.reason = entry.reason || null;
     }
 
     const balance = customer.pointsBalance.plus(delta);

@@ -7,7 +7,7 @@ import { pointsCustomerCount, pointsCustomerPage, pointsCustomerScope, pointsMem
 import { prisma } from "@/lib/prisma";
 import { requireActiveCafe } from "@/lib/require-active-cafe";
 import { applyPublicRateLimit, publicApiRateLimiters } from "@/lib/public-api-security";
-import { RecentPurchaseError, activeRewardWhere, pointsEntrySchema, recordPointsEntry } from "@/lib/business/points-ledger";
+import { cashierRefundWindowMs, RecentPurchaseError, activeRewardWhere, pointsEntrySchema, recordPointsEntry } from "@/lib/business/points-ledger";
 import { loyaltyTokenPattern } from "@/lib/business/loyalty-scan";
 import { rewardClaimStatus } from "@/lib/business/reward-claim";
 import { earningRateSchema, rewardCostSchema } from "@/lib/business/points";
@@ -164,7 +164,21 @@ export async function GET(request: NextRequest) {
     ` : [],
     admin && !checkout && customerId && members.length ? getWalletStatus(customerId, cafe.slug) : undefined,
   ]);
-  return json({ rate: cafe.pointsPerHundred, locations, rewards,
+  const now = new Date();
+  const refundable = checkout && !claimCode && !admin && locations.length === 1
+    && members.length === 1 && (customerId || token)
+    ? await prisma.pointsTransaction.findMany({
+      where: { cafeId, locationId: locations[0].id, customerId: members[0].id, kind: "PURCHASE",
+        createdAt: { gt: new Date(now.getTime() - cashierRefundWindowMs), lte: now } },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, createdAt: true, amount: true,
+        refunds: { where: { kind: "REFUND" }, select: { amount: true } } },
+    }) : undefined;
+  const refundOptions = refundable?.flatMap(row => {
+    const remaining = row.refunds.reduce((sum, refund) => sum.minus(refund.amount ?? 0), new Prisma.Decimal(row.amount ?? 0));
+    return remaining.gt(0) ? [{ id: row.id, createdAt: row.createdAt, amount: row.amount, remaining: remaining.toFixed(2) }] : [];
+  });
+  return json({ rate: cafe.pointsPerHundred, locations, rewards, refundOptions,
     claim: claim ? { rewardId: claim.rewardId, expiresAt: claim.expiresAt, now: new Date() } : undefined,
     members: wallet ? members.map(member => ({ ...member, wallet })) : members,
     history, totals, analytics: analytics?.[0], ...(analytics && { breakdown: { daily, branches, popular } }) });
