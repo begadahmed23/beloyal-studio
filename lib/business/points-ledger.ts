@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { loyaltyTokenPattern } from "./loyalty-scan";
 import { rewardClaimStatus } from "./reward-claim";
-import { earnedPoints, purchaseAmountSchema, receiptSchema } from "./points";
+import { earnedPoints, purchaseAmountSchema } from "./points";
 import { businessCashiers, StoreCapacityError, withStoreCapacity } from "./store-capacity";
 
 const id = z.string().min(1).max(100);
@@ -14,13 +14,19 @@ const requestFields = {
 };
 export const pointsEntrySchema = z.discriminatedUnion("kind", [
   z.object({ ...requestFields, kind: z.literal("PURCHASE"), amount: purchaseAmountSchema,
-    receipt: receiptSchema }),
+    confirmPurchaseId: id.optional() }),
   z.object({ ...requestFields, kind: z.literal("REDEMPTION"), rewardId: id, claimCode: z.string().regex(loyaltyTokenPattern) }),
   z.object({ ...requestFields, kind: z.literal("REFUND"), purchaseId: id, amount: purchaseAmountSchema,
     reason: z.string().trim().min(1).max(240) }),
 ]);
 type Entry = z.infer<typeof pointsEntrySchema>;
 type Actor = { id: string; role: "CAFE_ADMIN" | "CASHIER" };
+
+export class RecentPurchaseError extends StoreCapacityError {
+  constructor(readonly purchaseId: string, readonly points: string) {
+    super("A matching purchase was recorded in the last two minutes. Is this a new order?", 409);
+  }
+}
 
 export function activeRewardWhere(now = new Date()): Prisma.PointsRewardWhereInput {
   return { enabled: true, archivedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] };
@@ -51,16 +57,21 @@ export function recordPointsEntry(cafeId: string, actor: Actor, entry: Entry) {
     }
     if (!location) throw new StoreCapacityError("Choose an active branch.", 400);
 
-    const details: Pick<Prisma.PointsTransactionUncheckedCreateInput, "amount" | "receipt" | "pointsPerHundred" | "rewardId" | "rewardName" | "rewardSnapshot" | "purchaseId" | "reason"> = {};
+    const details: Pick<Prisma.PointsTransactionUncheckedCreateInput, "amount" | "pointsPerHundred" | "rewardId" | "rewardName" | "rewardSnapshot" | "purchaseId" | "reason"> = {};
     let delta: Prisma.Decimal;
 
     if (entry.kind === "PURCHASE") {
-      if (await tx.pointsTransaction.findUnique({
-        where: { cafeId_locationId_receipt: { cafeId, locationId: entry.locationId, receipt: entry.receipt } },
-        select: { id: true },
-      })) throw new StoreCapacityError("This receipt is already recorded at this branch.");
+      // The business lock serializes checkouts. Only acknowledge the exact purchase shown.
+      const recent = await tx.pointsTransaction.findFirst({
+        where: { cafeId, customerId: entry.customerId, locationId: entry.locationId,
+          kind: "PURCHASE", amount: entry.amount, createdAt: { gt: new Date(Date.now() - 120_000) } },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        select: { id: true, delta: true },
+      });
+      if (recent && recent.id !== entry.confirmPurchaseId) {
+        throw new RecentPurchaseError(recent.id, recent.delta.toFixed());
+      }
       details.amount = entry.amount;
-      details.receipt = entry.receipt;
       details.pointsPerHundred = cafe.pointsPerHundred;
       delta = new Prisma.Decimal(earnedPoints(entry.amount, cafe.pointsPerHundred.toFixed()));
     } else if (entry.kind === "REDEMPTION") {

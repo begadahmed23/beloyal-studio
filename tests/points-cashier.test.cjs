@@ -21,7 +21,7 @@ function load(name, tx) {
 
 const actor = { id: "cashier", role: "CASHIER" };
 const base = { locationId: "A", customerId: "member" };
-const purchase = { ...base, kind: "PURCHASE", amount: "1500", receipt: " a-١٢٣ " };
+const purchase = { ...base, kind: "PURCHASE", amount: "1500" };
 const redeem = { ...base, kind: "REDEMPTION", rewardId: "meal", claimCode: "a".repeat(48) };
 function fixture() {
   const entries = [];
@@ -39,7 +39,15 @@ function fixture() {
     customer: { findUnique: () => member, update: ({data}) => Object.assign(member, data) },
     pointsTransaction: {
       findUnique: ({where}) => entries.find(row => Object.entries(Object.values(where)[0]).every(([k,v]) => row[k] === v)),
-      create: ({data}) => { entries.push(data); return data; },
+      findFirst: ({where}) => entries.findLast(row =>
+        row.cafeId === where.cafeId && row.customerId === where.customerId &&
+        row.locationId === where.locationId && row.kind === where.kind &&
+        Number(row.amount) === Number(where.amount) && row.createdAt > where.createdAt.gt),
+      create: ({data}) => {
+        const row = { ...data, id: randomUUID(), createdAt: new Date() };
+        entries.push(row);
+        return row;
+      },
     },
     pointsReward: { findFirst: () => ({ name: "Meal", cost: new Decimal(100) }) },
     pointsRewardClaim: {
@@ -56,15 +64,30 @@ function fixture() {
   return { run, entries, claim };
 }
 
-test("cashier requires a receipt, handles retries, and rejects duplicate bills across members", async () => {
+test("receipt-free purchases warn before a second credit and retry safely", async () => {
   const {run, entries} = fixture();
-  for (const receipt of [undefined, "", "   ", "#"]) await assert.rejects(run({...purchase, receipt}), {name:"ZodError"});
   const order = {...purchase, requestId:randomUUID()};
   assert.equal((await run(order)).balance.toString(), "150");
   assert.equal((await run(order)).replay, true);
-  await assert.rejects(run({...purchase, customerId:"other", receipt:"A-123"}), /already recorded/);
+  await assert.rejects(run({...purchase, amount:"1500.00"}), {purchaseId:entries[0].id, points:"150", status:409});
   assert.equal(entries.length, 1);
-  assert.equal((await run({...purchase, receipt:"A-124"})).balance.toString(), "300");
+  const second = {...purchase, requestId:randomUUID(), confirmPurchaseId:entries[0].id};
+  assert.equal((await run(second)).balance.toString(), "300");
+  assert.equal((await run(second)).replay, true);
+  await assert.rejects(run({...purchase, confirmPurchaseId:entries[0].id}), {purchaseId:entries[1].id});
+  assert.equal(entries.length, 2);
+});
+
+test("warning only matches same amount, member and branch within two minutes", async () => {
+  const {run, entries} = fixture();
+  await run(purchase);
+  await run({...purchase, amount:"1501"});
+  await run({...purchase, customerId:"other"});
+  entries[0].locationId = "B";
+  await run(purchase);
+  entries.at(-1).createdAt = new Date(Date.now() - 120000);
+  await run(purchase);
+  assert.equal(entries.length, 5);
 });
 
 test("cashier cannot change branch or refund", async () => {

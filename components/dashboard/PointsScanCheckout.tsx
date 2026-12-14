@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import PurchaseConfirmation from "./PurchaseConfirmation";
 import { useCafeTheme } from "@/components/theme/CafeThemeProvider";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
-import { fireyNashBrand, receiptSchema } from "@/lib/business/points";
+import { fireyNashBrand } from "@/lib/business/points";
 import { parseLoyaltyScan } from "@/lib/business/loyalty-scan";
 
 type CheckoutData = {
@@ -31,7 +31,7 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
   const [data, setData] = useState<CheckoutData | null>(null);
   const [branch, setBranch] = useState("");
   const [claimExpired, setClaimExpired] = useState(false);
-  const [receipt, setReceipt] = useState("");
+  const [recent, setRecent] = useState<{ id: string; amount: string; points: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const submitted = useRef<{ payload: string; id: string } | null>(null);
@@ -71,18 +71,17 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
   const rewardId = data?.claim?.rewardId;
   const selected = rewards.find(item => item.id === rewardId);
   const redeem = Boolean(claimCode);
-  const validReceipt = receiptSchema.safeParse(receipt).success;
   const affordable = selected && !!member && Number(selected.cost) <= Number(member.pointsBalance);
 
   async function submit(amount: string) {
-    if (working.current || claimExpired || !member || !locationId || (redeem ? !affordable : !validReceipt)) return;
+    if (working.current || claimExpired || !member || !locationId || (redeem && !affordable)) return;
     working.current = true;
     setBusy(true);
     setError("");
     const details = {
       customerId: member.id, locationId,
       ...(redeem ? { kind: "REDEMPTION", rewardId, claimCode }
-        : { kind: "PURCHASE", amount, receipt }),
+        : { kind: "PURCHASE", amount, ...(recent && { confirmPurchaseId: recent.id }) }),
     };
     const payload = JSON.stringify(details);
     if (submitted.current?.payload !== payload) submitted.current = { payload, id: crypto.randomUUID() };
@@ -92,6 +91,10 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
         body: JSON.stringify({ ...details, requestId: submitted.current.id }),
       });
       const result = await response.json();
+      if (!redeem && response.status === 409 && result.recentPurchaseId) {
+        setRecent({ id: result.recentPurchaseId, amount, points: result.points });
+        return;
+      }
       if (!response.ok) throw new Error(result.message);
       onComplete({ name: member.name, balance: result.balance, redeemed: redeem });
     } catch (reason) {
@@ -114,23 +117,22 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
       checkout={{
         title: redeem ? copy("Redeem reward", "استبدال المكافأة") : copy("Record purchase", "تسجيل الشراء"),
         description: member ? `${member.name} · ${member.pointsBalance} ${unit}` : copy("Checking membership…", "جارٍ التحقق من العضوية…"),
-        action: redeem ? copy("Confirm redemption", "تأكيد الاستبدال") : copy("Confirm purchase", "تأكيد الشراء"),
-        unit, requiresAmount: !redeem, allowed: !claimExpired && !!member && !!locationId && (redeem ? !!affordable : validReceipt),
-        rate: data?.rate, onConfirm: amount => void submit(amount),
+        action: recent ? copy("Confirm new order", "تأكيد طلب جديد") : redeem ? copy("Confirm redemption", "تأكيد الاستبدال") : copy("Confirm purchase", "تأكيد الشراء"),
+        unit, requiresAmount: !redeem && !recent, allowed: !claimExpired && !!member && !!locationId && (!redeem || !!affordable),
+        rate: data?.rate, onConfirm: amount => void submit(recent?.amount ?? amount),
         controls: member && <div className="mb-4 space-y-3">
           {data && data.locations.length > 1 && <label className="block text-sm">{copy("Branch", "الفرع")}
-            <select className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-base" value={locationId} onChange={event => setBranch(event.target.value)} disabled={busy}>
+            <select className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-base" value={locationId} onChange={event => setBranch(event.target.value)} disabled={busy || !!recent}>
               {data.locations.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </label>}
           {claimCode && selected && <p className="wrap-anywhere rounded-xl border border-border px-3 py-2 font-semibold">{selected.name} · {selected.cost} {unit}</p>}
-          {!redeem && <label className="block text-sm">{copy("Unique receipt number (required)", "رقم إيصال فريد (مطلوب)")}
-            <input className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-base" value={receipt} onChange={event => setReceipt(event.target.value)} maxLength={80} required autoComplete="off" disabled={busy} />
-            <span className="mt-1 block text-xs">{receipt && !validReceipt
-              ? copy("Use letters, digits or . / # _ -", "استخدم حروف أو أرقام أو . / # _ -")
-              : copy("If numbers reset daily, include the receipt date. For rewards, scan the timed reward QR.",
-                "لو الأرقام بتتكرر يوميًا، اكتب تاريخ الإيصال مع الرقم. للاستبدال امسح كود المكافأة المؤقت.")}</span>
-          </label>}
+          {recent && <p role="alert" className="rounded-xl border border-amber-500/60 bg-amber-500/10 p-3 text-sm font-medium">
+            {copy(
+              `This customer already received ${recent.points} ${unit} for a ${recent.amount} EGP purchase here in the last two minutes. Is this a new order?`,
+              `العميل أخد ${recent.points} ${unit} على طلب بـ ${recent.amount} جنيه في نفس الفرع خلال آخر دقيقتين. ده طلب جديد؟`,
+            )}
+          </p>}
         </div>,
       }}
     />

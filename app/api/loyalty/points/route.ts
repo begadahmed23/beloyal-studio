@@ -7,7 +7,7 @@ import { pointsCustomerCount, pointsCustomerPage, pointsCustomerScope, pointsMem
 import { prisma } from "@/lib/prisma";
 import { requireActiveCafe } from "@/lib/require-active-cafe";
 import { applyPublicRateLimit, publicApiRateLimiters } from "@/lib/public-api-security";
-import { activeRewardWhere, pointsEntrySchema, recordPointsEntry } from "@/lib/business/points-ledger";
+import { RecentPurchaseError, activeRewardWhere, pointsEntrySchema, recordPointsEntry } from "@/lib/business/points-ledger";
 import { loyaltyTokenPattern } from "@/lib/business/loyalty-scan";
 import { rewardClaimStatus } from "@/lib/business/reward-claim";
 import { earningRateSchema, rewardCostSchema } from "@/lib/business/points";
@@ -255,6 +255,9 @@ export async function POST(request: NextRequest) {
     if (action.action === "rate") scheduleBusinessWalletUpdate(cafeId);
     return json({ ok: true });
   } catch (error) {
+    if (error instanceof RecentPurchaseError) {
+      return json({ message: error.message, recentPurchaseId: error.purchaseId, points: error.points }, 409);
+    }
     if (error instanceof StoreCapacityError) return json({ message: error.message }, error.status);
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return json({ message: "This transaction has already been recorded." }, 409);

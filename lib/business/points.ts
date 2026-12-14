@@ -11,10 +11,6 @@ export function normalizePointsInput(value: string) {
     .replace("٫", ".");
 }
 
-export const receiptSchema = z.string().max(80)
-  .transform(value => normalizePointsInput(value.normalize("NFKC")).replace(/\s+/gu, "").toUpperCase())
-  .pipe(z.string().max(80).regex(/^[\p{L}\p{N}._/#-]*[\p{L}\p{N}][\p{L}\p{N}._/#-]*$/u));
-
 function scaledInteger(value: string, scale: number) {
   const [whole, fraction = ""] = value.split(".");
   return BigInt(whole + fraction.padEnd(scale, "0"));
