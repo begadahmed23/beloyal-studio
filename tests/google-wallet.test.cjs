@@ -17,12 +17,13 @@ const compile = filename => ts.transpileModule(fs.readFileSync(filename, 'utf8')
 }).outputText;
 function loadPureModule(filename) {
  const exports = {};
- vm.runInNewContext(compile(filename), { exports, require, URLSearchParams });
+ vm.runInNewContext(compile(filename), { exports, require: id => id === './black-gold' ? loadPureModule('lib/business/black-gold.ts') : require(id), URLSearchParams });
  return exports;
 }
 const source = compile('lib/wallet/google.ts');
 const moduleObject = { exports: {} };
 vm.runInNewContext(source, { exports: moduleObject.exports, require: id => {
+  if (id === '@/lib/business/walid-saad') return loadPureModule('lib/business/walid-saad.ts');
   if (id === '@/lib/business/black-gold') return loadPureModule('lib/business/black-gold.ts');
   if (id === './notification-settings') return { getWalletNotificationSettings: async () => undefined };
   if (id === '@/lib/prisma') return { prisma: { customer: { findUnique: async () => savedMember } } };

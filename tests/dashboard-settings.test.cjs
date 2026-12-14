@@ -16,7 +16,7 @@ const themes = load("lib/cafe-theme.ts", id => id === "./pharmacy/branding" ? lo
 const validation = load("app/api/cafe/settings/validation.ts", (id) =>
   id === "@/lib/cafe-theme" ? themes : require(id),
 );
-const mbVape = load("lib/business/mb-vape.ts");
+const mbVape = load("lib/business/mb-vape.ts", id => id === "./black-gold" ? load("lib/business/black-gold.ts") : require(id));
 const { dashboardPaletteUpdate, getBaseDashboardPalette, getDashboardPalette } = load(
   "lib/business/dashboard-palette.ts",
   (id) => id === "./mb-vape" ? mbVape : id === "../cafe-theme" ? themes : require(id),

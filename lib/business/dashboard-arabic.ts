@@ -1,4 +1,5 @@
 export const dashboardArabic = new Map([
+  ["Record purchases. Scan the timed reward QR to redeem.", "سجّل المشتريات. للاستبدال امسح كود المكافأة المؤقت."],
   ["Rewards redeemed this month", "المكافآت المصروفة هذا الشهر"],
   ["Loyalty rewards redeemed", "مكافآت الولاء اللي اتصرفت"],
   ["Reward program", "برنامج المكافآت"],

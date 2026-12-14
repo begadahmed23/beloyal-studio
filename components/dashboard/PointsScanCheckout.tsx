@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import PurchaseConfirmation from "./PurchaseConfirmation";
 import { useCafeTheme } from "@/components/theme/CafeThemeProvider";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
-import { fireyNashBrand } from "@/lib/business/points";
+import { fireyNashBrand, receiptSchema } from "@/lib/business/points";
 import { parseLoyaltyScan } from "@/lib/business/loyalty-scan";
 
 type CheckoutData = {
@@ -30,7 +30,6 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
   const scan = value ? parseLoyaltyScan(value) : null;
   const [data, setData] = useState<CheckoutData | null>(null);
   const [branch, setBranch] = useState("");
-  const [choice, setChoice] = useState("");
   const [claimExpired, setClaimExpired] = useState(false);
   const [receipt, setReceipt] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,20 +68,21 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
   const locationId = branch || data?.locations[0]?.id || "";
   const rewards = data?.rewards.filter(item =>
     item.locations.some(itemLocation => itemLocation.locationId === locationId)) ?? [];
-  const rewardId = data?.claim?.rewardId ?? choice;
+  const rewardId = data?.claim?.rewardId;
   const selected = rewards.find(item => item.id === rewardId);
-  const redeem = Boolean(claimCode) || Boolean(choice);
+  const redeem = Boolean(claimCode);
+  const validReceipt = receiptSchema.safeParse(receipt).success;
   const affordable = selected && !!member && Number(selected.cost) <= Number(member.pointsBalance);
 
   async function submit(amount: string) {
-    if (working.current || claimExpired || !member || !locationId || (redeem && !affordable)) return;
+    if (working.current || claimExpired || !member || !locationId || (redeem ? !affordable : !validReceipt)) return;
     working.current = true;
     setBusy(true);
     setError("");
     const details = {
       customerId: member.id, locationId,
-      ...(redeem ? { kind: "REDEMPTION", rewardId, ...(claimCode && { claimCode }) }
-        : { kind: "PURCHASE", amount, ...(receipt.trim() && { receipt: receipt.trim() }) }),
+      ...(redeem ? { kind: "REDEMPTION", rewardId, claimCode }
+        : { kind: "PURCHASE", amount, receipt }),
     };
     const payload = JSON.stringify(details);
     if (submitted.current?.payload !== payload) submitted.current = { payload, id: crypto.randomUUID() };
@@ -115,7 +115,7 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
         title: redeem ? copy("Redeem reward", "استبدال المكافأة") : copy("Record purchase", "تسجيل الشراء"),
         description: member ? `${member.name} · ${member.pointsBalance} ${unit}` : copy("Checking membership…", "جارٍ التحقق من العضوية…"),
         action: redeem ? copy("Confirm redemption", "تأكيد الاستبدال") : copy("Confirm purchase", "تأكيد الشراء"),
-        unit, requiresAmount: !redeem, allowed: !claimExpired && !!member && !!locationId && (!redeem || !!affordable),
+        unit, requiresAmount: !redeem, allowed: !claimExpired && !!member && !!locationId && (redeem ? !!affordable : validReceipt),
         rate: data?.rate, onConfirm: amount => void submit(amount),
         controls: member && <div className="mb-4 space-y-3">
           {data && data.locations.length > 1 && <label className="block text-sm">{copy("Branch", "الفرع")}
@@ -124,15 +124,12 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
             </select>
           </label>}
           {claimCode && selected && <p className="wrap-anywhere rounded-xl border border-border px-3 py-2 font-semibold">{selected.name} · {selected.cost} {unit}</p>}
-          {!claimCode && (rewards.length > 0 || redeem) && <label className="block text-sm">{copy("Checkout action", "نوع العملية")}
-            <select className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-base" value={choice} onChange={event => setChoice(event.target.value)} disabled={busy}>
-              <option value="">{copy("Record a purchase", "تسجيل شراء")}</option>
-              {redeem && !selected && <option value={choice}>{copy("Requested reward", "المكافأة المطلوبة")}</option>}
-              {rewards.map(item => <option key={item.id} value={item.id}>{item.name} · {item.cost} {unit}</option>)}
-            </select>
-          </label>}
-          {!redeem && <label className="block text-sm">{copy("Receipt reference (optional)", "رقم الإيصال (اختياري)")}
-            <input className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-base" value={receipt} onChange={event => setReceipt(event.target.value)} maxLength={80} disabled={busy} />
+          {!redeem && <label className="block text-sm">{copy("Unique receipt number (required)", "رقم إيصال فريد (مطلوب)")}
+            <input className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-base" value={receipt} onChange={event => setReceipt(event.target.value)} maxLength={80} required autoComplete="off" disabled={busy} />
+            <span className="mt-1 block text-xs">{receipt && !validReceipt
+              ? copy("Use letters, digits or . / # _ -", "استخدم حروف أو أرقام أو . / # _ -")
+              : copy("If numbers reset daily, include the receipt date. For rewards, scan the timed reward QR.",
+                "لو الأرقام بتتكرر يوميًا، اكتب تاريخ الإيصال مع الرقم. للاستبدال امسح كود المكافأة المؤقت.")}</span>
           </label>}
         </div>,
       }}
