@@ -568,11 +568,17 @@ test('MB Vape pass uses the brand logo and device stamps without changing the sc
 test("Firey Nash signs a points pass with flame artwork and the existing checkout QR", async () => {
   const { default: sharp } = await import("sharp");
   const { createAppleWalletPass } = load("lib/wallet/apple.ts");
-  const zip = unzipSync(await createAppleWalletPass({ ...member, pointsBalance: "109.9", cafe: {
+  const zip = unzipSync(await createAppleWalletPass({ ...member, pointsTransactions: [{kind:"PURCHASE"}], marketingConsentAt: new Date(), pointsBalance: "109.9", cafe: {
     ...member.cafe, name: "Firey Nash", slug: "firey-nash", businessType: "RESTAURANT",
     loyaltyMode: "POINTS", pointsPerHundred: "10", backgroundColor: "#171717",
-  } }));
+  } }, null, { stampSuffix:"", rewardSuffix:"", pointsMessages:{PURCHASE:"100% delicious"}, nearbyEnabled:true,
+    nearbyLocations:[
+      {name:"سيدي جابر", latitude:31.2304878, longitude:29.9438382, message:"سيدي جابر"},
+      {name:"النقل والهندسة", latitude:31.2178516, longitude:29.9524809, message:"النقل والهندسة"},
+    ] }));
   const pass = JSON.parse(strFromU8(zip["pass.json"]));
+  assert.equal(pass.storeCard.headerFields[0].changeMessage, "Your flame balance is now %@. 100%% delicious");
+  assert.deepEqual(pass.locations.map(location => location.relevantText), ["سيدي جابر","النقل والهندسة"]);
   assert.equal(pass.storeCard.headerFields[0].label, "FLAMES");
   assert.equal(pass.storeCard.headerFields[0].value, "109.9");
   assert.equal(pass.logoText, undefined);

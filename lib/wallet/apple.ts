@@ -7,7 +7,7 @@ import { getRewardName } from "../business/terminology";
 import type { BusinessType, LoyaltyMode } from "@prisma/client";
 import { walletCampaignFieldValue, walletLocations } from "./notification-text";
 import type { WalletMessage } from "./messages";
-import { walletProgressChangeMessage, type WalletNotificationSettings } from "./notification-text";
+import { pointsChangeMessage, type PointsEvent, walletProgressChangeMessage, type WalletNotificationSettings } from "./notification-text";
 import { pharmacyWalletServiceUrl, businessWalletPassType, walletCredential as credential, walletKeyPassphrase, walletUpdatesEnabled, walletAuthToken } from "./config";
 export { appleWalletEnabled } from "./config";
 import { businessCardArtwork } from "../business/card-artwork";
@@ -31,6 +31,7 @@ export type WalletMember = {
   name: string;
   stamps: number;
   marketingConsentAt?: Date | null;
+  pointsTransactions?: { kind: PointsEvent }[];
   pointsBalance?: { toFixed(): string } | string;
   rewardEarnedAt: Date | null;
   updatedAt: Date;
@@ -205,7 +206,7 @@ export async function createAppleWalletPass(
     pass.backFields.push({ key: "shop-location", label: "FIND WALEED SAAD",
       value: "467 Abou Quer, Fleming, Alexandria\nhttps://maps.app.goo.gl/DLqwQhwqEPJCnfpd8" });
   }
-  const balanceChangeMessage = pharmacy ? (ready ? "Your pharmacy reward is ready. Loyalty stamps: %@." : "Your pharmacy visit has been recorded. Loyalty stamps: %@.") : points ? (firey ? "Your flame balance is now %@." : "Your points balance is now %@.") : notificationSettings
+  const balanceChangeMessage = pharmacy ? (ready ? "Your pharmacy reward is ready. Loyalty stamps: %@." : "Your pharmacy visit has been recorded. Loyalty stamps: %@.") : points ? pointsChangeMessage(firey, member.pointsTransactions?.[0]?.kind, notificationSettings) : notificationSettings
     ? walletProgressChangeMessage(ready, rewardName, notificationSettings, !ready && stamps === 0)
     : "Your loyalty progress is now %@.";
   pass.headerFields.push({ key: "balance", label: points ? (firey ? "FLAMES" : "POINTS") : ready ? "REWARD READY" : barber ? "VISITS" : "STAMPS", value: points ? pointsValue : `${(gourmeal || demoBrand) && ready ? target : stamps}/${target}`, ...(walid ? {} : { changeMessage: balanceChangeMessage }) });

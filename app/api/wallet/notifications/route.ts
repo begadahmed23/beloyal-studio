@@ -56,6 +56,7 @@ async function resolveMapsLink(link: string) {
  throw new Error("Could not find the exact business pin. Open Maps, select the pin and copy its full link.");
 }
 const schema = z.object({ cafeId: z.string().min(1).max(100), stampSuffix: suffix, rewardSuffix: suffix, resetSuffix: suffix.optional(), pharmacyMissingMessage: suffix.optional(), pharmacyStaffReminder: suffix.optional(), pharmacyGoogleMessage: suffix.optional(),
+  pointsMessages: z.object({ PURCHASE: nearbyText.optional(), REDEMPTION: nearbyText.optional(), REFUND: nearbyText.optional() }).strict().optional(),
   nearbyLocations: z.array(z.object({name:z.string().trim().min(1).max(80),mapsUrl:z.string().max(1200).optional(),latitude:z.number().finite().min(-90).max(90).nullable(),longitude:z.number().finite().min(-180).max(180).nullable(),message:nearbyMessage}).strict()).max(10).optional(),
   nearbyEnabled: z.boolean().optional(), nearbyMessage: nearbyMessage.optional(),
   nearbyLatitude: z.number().finite().min(-90).max(90).nullable().optional(),
@@ -89,7 +90,7 @@ async function handle(request: NextRequest) {
   const body = result?.body;
   const cafeId = body?.cafeId ?? request.nextUrl.searchParams.get("cafeId");
   if (typeof cafeId !== "string" || (!auth.isSuperAdmin && cafeId !== auth.cafeId)) return json({ message: "Business access denied." }, 403);
-  const cafe = await prisma.cafe.findFirst({ where: { id: cafeId, isActive: true },  });
+  const cafe = await prisma.cafe.findFirst({ where: { id: cafeId, isActive: true } });
   if (!cafe) return json({ message: "Active business not found." }, 404);
   if (request.method === "PATCH") {
     const parsed = nearbyMessageSchema.safeParse(body);
@@ -120,6 +121,7 @@ async function handle(request: NextRequest) {
   if (request.method === "POST") {
     const parsed = schema.safeParse(body);
     if (!parsed.success) return json({ message: "Use up to 100 characters for each optional message. Only notification messages and nearby settings can be edited here." }, 400);
+    if (parsed.data.pointsMessages && cafe.loyaltyMode !== "POINTS") return json({ message: "Points loyalty required." }, 403);
     if (cafe.businessType !== "PHARMACY" && Object.keys(parsed.data).some(key => key.startsWith("pharmacy"))) return json({ message: "Pharmacy messages are pharmacy-only." }, 403);
     if (!auth.isSuperAdmin && Object.keys(parsed.data).some(key => key.startsWith("nearby"))) return json({ message: "Location is managed by BeLoyal Studio." }, 403);
     const current = await getWalletNotificationSettings(cafeId) ?? DEFAULT_WALLET_NOTIFICATIONS;
@@ -142,7 +144,8 @@ async function handle(request: NextRequest) {
       scheduleBusinessWalletUpdate(cafeId);
     }
   }
-  return json({ pharmacyGoogleNoticesEnabled: cafe.businessType === "PHARMACY" && process.env.PHARMACY_GOOGLE_GENERIC_NOTICES === "true" && googleWalletEnabled(), settings: { ...(cafe.businessType === "PHARMACY" ? DEFAULT_PHARMACY_MESSAGES : {}), ...(await getWalletNotificationSettings(cafeId) ?? DEFAULT_WALLET_NOTIFICATIONS) }, rewardName: getRewardName(cafe), target: getLoyaltyProgressTarget(cafe) });
+  return json({ points: cafe.loyaltyMode === "POINTS", firey: cafe.slug === "firey-nash",
+    pharmacyGoogleNoticesEnabled: cafe.businessType === "PHARMACY" && process.env.PHARMACY_GOOGLE_GENERIC_NOTICES === "true" && googleWalletEnabled(), settings: { ...(cafe.businessType === "PHARMACY" ? DEFAULT_PHARMACY_MESSAGES : {}), ...(await getWalletNotificationSettings(cafeId) ?? DEFAULT_WALLET_NOTIFICATIONS) }, rewardName: getRewardName(cafe), target: getLoyaltyProgressTarget(cafe) });
 }
 async function respond(request: NextRequest) {
   try { return await handle(request); }

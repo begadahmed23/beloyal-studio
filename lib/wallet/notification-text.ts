@@ -17,7 +17,10 @@ export function walletCampaignFieldValue(message?: WalletMessage | null) {
 }
 
 export type WalletLocation = { name: string; mapsUrl?: string; latitude: number; longitude: number; message: string };
-export type WalletNotificationSettings = { pharmacyMissingMessage?: string; pharmacyStaffReminder?: string; pharmacyGoogleMessage?: string; stampSuffix: string; rewardSuffix: string; resetSuffix?: string; nearbyEnabled?: boolean; nearbyMessage?: string; nearbyLatitude?: number | null; nearbyLongitude?: number | null; nearbyMaxDistance?: number; nearbyLocations?: WalletLocation[] };
+export type PointsEvent = "PURCHASE" | "REDEMPTION" | "REFUND";
+export type WalletNotificationSettings = {
+  pointsMessages?: Partial<Record<PointsEvent, string>>;
+ pharmacyMissingMessage?: string; pharmacyStaffReminder?: string; pharmacyGoogleMessage?: string; stampSuffix: string; rewardSuffix: string; resetSuffix?: string; nearbyEnabled?: boolean; nearbyMessage?: string; nearbyLatitude?: number | null; nearbyLongitude?: number | null; nearbyMaxDistance?: number; nearbyLocations?: WalletLocation[] };
 export const DEFAULT_PHARMACY_MESSAGES = {
   pharmacyMissingMessage: "Some of your medications are currently unavailable. Please contact the pharmacy.",
   pharmacyStaffReminder: "A pharmacy task needs your attention. Open the staff dashboard.",
@@ -63,4 +66,10 @@ export function walletLocations(settings?: WalletNotificationSettings): WalletLo
   return configuredWalletLocations(settings)
     .filter(l => Number.isFinite(l.latitude) && Number.isFinite(l.longitude) && Math.abs(l.latitude) <= 90 && Math.abs(l.longitude) <= 180)
     .slice(0, 10);
+}
+
+export function pointsChangeMessage(firey: boolean, kind?: PointsEvent, settings?: WalletNotificationSettings) {
+  const base = firey ? "Your flame balance is now %@." : "Your points balance is now %@.";
+  const line = kind && settings?.pointsMessages?.[kind]?.trim();
+  return line ? base + " " + literal(line) : base;
 }
