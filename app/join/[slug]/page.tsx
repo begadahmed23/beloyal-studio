@@ -1,3 +1,4 @@
+import { PHARMACY_COLORS } from "@/lib/pharmacy/branding";
 import { LOURAN_NAME, LOURAN_CREST_PATH, LOURAN_SURFACE } from "@/lib/business/black-gold";
 import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
 import { getRewardName } from "@/lib/business/terminology";
@@ -65,6 +66,7 @@ export default async function JoinPage({
 
   const blackGold = cafe.theme === "BLACK_GOLD";
   const louran = blackGold && cafe.slug === "mr-louran";
+  const alma = cafe.businessType === "PHARMACY" && cafe.slug === "alma-pharmacy";
   const gourmeal = isGourmeal(cafe);
   const palette = gourmeal ? getDashboardPalette(cafe) : getBaseDashboardPalette(cafe);
   const businessTheme = getJoinTheme({ ...cafe, ...palette });
@@ -115,7 +117,20 @@ export default async function JoinPage({
           background: louran ? LOURAN_SURFACE : businessTheme.shellBackground,
           color: businessTheme.textPrimary,
         }}>
-          {louran ? (
+          {alma ? (
+            <header className="border-b-[3px] px-4 pb-6 pt-4 text-center sm:pb-7 sm:pt-5"
+              style={{
+                backgroundColor: cafe.primaryColor || PHARMACY_COLORS[0],
+                borderColor: cafe.secondaryColor || PHARMACY_COLORS[1],
+                color: cafe.backgroundColor || PHARMACY_COLORS[2],
+              }}>
+              <h1 dir="ltr" aria-label={cafe.name}>
+                <span className="block font-serif text-[clamp(3.75rem,18vw,5rem)] leading-none tracking-[-0.045em]">Alma</span>
+                <span className="mt-2 block ps-[0.32em] text-xs font-semibold uppercase leading-none tracking-[0.32em]">Pharmacy</span>
+              </h1>
+              {branch && <p className="mt-3 text-sm" dir="auto">{branch.name}</p>}
+            </header>
+          ) : louran ? (
             <header className="relative flex items-center gap-5 px-5 py-6 sm:gap-7 sm:px-8 sm:py-8" style={{ background: LOURAN_SURFACE }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={LOURAN_CREST_PATH} alt="" width={96} height={96} className="size-[4.5rem] shrink-0 object-contain sm:size-24" />
@@ -138,7 +153,7 @@ export default async function JoinPage({
               </header>
             ) : <CardBrandHeader business={cafe} logoUrl={cafe.logoUrl} inheritColors />
           )}
-          <div className={`px-4 pb-6 pt-5 min-[380px]:px-5 sm:px-6 ${gourmeal ? "" : "border-t"}`}
+          <div className={`px-4 pb-6 pt-5 min-[380px]:px-5 sm:px-6 ${gourmeal || alma ? "" : "border-t"}`}
             style={{ borderColor: businessTheme.border }}>
             <JoinForm
               cafeSlug={cafe.slug}
