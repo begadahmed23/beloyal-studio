@@ -404,7 +404,7 @@ export default function JoinForm({
               htmlFor="customer-birthday"
               className="mb-2 block text-sm font-medium"
               style={{ color: theme.textSecondary }}
-            >{t("Birthday")}</label>
+            >{medicationConsentRequired ? (arabic ? "تاريخ الميلاد" : "Date of birth") : t("Birthday")}</label>
 
             <input
               id="customer-birthday"
@@ -426,7 +426,11 @@ export default function JoinForm({
               className="mt-2 text-xs"
               style={{ color: theme.textMuted }}
             >
-              {arabic ? <>تاريخ ميلادك بيساعد <bdi>{cafeName}</bdi> يقدّم لك مكافأة عيد الميلاد.</> : <>Your birthday helps {cafeName} provide birthday rewards.</>}
+              {medicationConsentRequired
+                ? (arabic
+                  ? "نستخدم تاريخ ميلادك للتحقق من عمرك قبل موافقتك على تسجيل الأدوية."
+                  : "We use your date of birth to check your age before you consent to medication tracking.")
+                : arabic ? <>تاريخ ميلادك بيساعد <bdi>{cafeName}</bdi> يقدّم لك مكافأة عيد الميلاد.</> : <>Your birthday helps {cafeName} provide birthday rewards.</>}
             </p>
           </div>
         )}
