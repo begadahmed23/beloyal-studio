@@ -126,7 +126,8 @@ export function recordPointsEntry(cafeId: string, actor: Actor, entry: Entry) {
       delta = cumulative.plus(_sum.delta ?? 0).negated();
       details.amount = entry.amount;
       details.purchaseId = entry.purchaseId;
-      details.reason = entry.reason || null;
+      // Refund notes are optional at checkout, but the ledger requires a non-null reason.
+      details.reason = entry.reason || "No reason provided";
     }
 
     const balance = customer.pointsBalance.plus(delta);
