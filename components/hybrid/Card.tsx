@@ -15,6 +15,7 @@ export function ClubCard({
   name,
   token,
   referral,
+  wallets,
   platform = "Web",
   now,
   zone,
@@ -26,6 +27,7 @@ export function ClubCard({
   name: string;
   token: string;
   referral?: string;
+  wallets?: React.ReactNode;
   platform?: string;
   now: number;
   zone?: string;
@@ -282,6 +284,7 @@ export function ClubCard({
           />
         </div>
       </article>
+      {wallets}
       {referral && (
         <div className="clubinfo">
           <b>
