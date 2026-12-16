@@ -1,3 +1,4 @@
+import { Stamp, Gem } from "lucide-react";
 import type { Rules } from "@/lib/hybrid/rules";
 import "./club.css";
 
@@ -14,6 +15,25 @@ export function Welcome({
   branch?: string;
   arabic: boolean;
 }) {
+  if(standard.logo==="/brands/oja/logo.jpg") return (
+    <header className="oja-intro">
+      <div className="oja-mark" role="img" aria-label={name} style={{backgroundImage:"url("+standard.logo+")"}}/>
+      {branch && <p className="oja-location">{branch}</p>}
+      <h1>{arabic?"كارت واحد، مستويين":"One card, two tiers"}</h1>
+      <div className="oja-tiers">
+        <div style={{background:standard.ink,color:standard.paper}}>
+          <Stamp size={20} strokeWidth={1.6}/>
+          <h2><bdi>{standard.title.replace(/^OJA\s+/i,"")}</bdi></h2>
+          <p>{arabic?"ختم مع كل حصة فردية مدفوعة":"Earn a stamp per paid single session"}</p>
+        </div>
+        <div style={{background:gold.paper,color:gold.ink}}>
+          <Gem size={21} strokeWidth={1.6}/>
+          <h2><bdi>{gold.title.replace(/^OJA\s+/i,"")}</bdi></h2>
+          <p>{arabic?"اجمعي نقاط مع كل باقة":"Earn points with every package"}</p>
+        </div>
+      </div>
+    </header>
+  );
   return (
     <header className="club-welcome">
       {standard.logo && (

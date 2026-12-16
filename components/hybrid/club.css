@@ -608,3 +608,38 @@
   }
 }
 @keyframes member-enter {from {opacity:0;transform:translateY(-7px)} to {opacity:1;transform:translateY(0)}}
+
+/* OJA enrollment */
+.oja-enroll {position:relative;isolation:isolate}
+.oja-enroll > div:first-child {position:absolute;inset-inline-end:0;top:0;z-index:1}
+.oja-enroll > div:first-child button {border:none;font-size:14px}
+.oja-intro {text-align:center;padding-top:4px}
+.oja-mark {width:108px;aspect-ratio:1.9;margin:auto;background:center/contain no-repeat;mix-blend-mode:multiply}
+.oja-location {font-size:12px;margin:5px 0;overflow-wrap:anywhere}
+.oja-intro h1 {font:normal clamp(27px,7.8vw,36px)/1.2 Georgia,serif;letter-spacing:-.04em;margin:14px 0 16px}
+.oja-tiers {display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:start}
+.oja-tiers>div {position:relative;isolation:isolate;overflow:hidden;border-radius:17px;padding:15px;overflow-wrap:anywhere}
+.oja-tiers>div:after {content:"";position:absolute;z-index:-1;inset-inline-end:-76px;top:-88px;width:160px;height:160px;border-radius:50%;background:repeating-radial-gradient(circle,currentColor 0 1px,transparent 1.5px 5px);opacity:.14}
+.oja-tiers h2 {font:normal clamp(18px,5vw,23px)/1.1 Georgia,serif;margin:11px 0 5px;letter-spacing:-.025em}
+.oja-tiers p {font:normal 13px/1.4 system-ui}
+.oja-enroll:dir(rtl) h1 {letter-spacing:normal;font:600 26px/1.45 system-ui}
+.oja-enroll:dir(rtl) .oja-tiers p {font-size:14px}
+.oja-enroll .oja-intro + div {border:0;border-bottom:1px solid currentColor;border-radius:0;padding:0;margin-top:10px}
+.oja-enroll .oja-intro + div button {background:transparent!important;color:inherit!important;border-radius:0;padding:4px;font-size:14px}
+.oja-enroll .oja-intro + div button[aria-pressed=true] {box-shadow:inset 0 -3px currentColor}
+.oja-enroll .oja-intro + div button[aria-pressed=false] {font-weight:400}
+.oja-enroll form>div {margin-bottom:15px}
+.oja-enroll form input:not([type=checkbox]):not(.club-referral input) {height:46px;border-radius:12px}
+.oja-enroll form input:focus-visible,.club-referral>div:focus-within {outline:2px solid #486a59;outline-offset:2px}
+.oja-enroll form label {margin-bottom:5px}
+.oja-enroll form p.text-xs {margin-top:5px;line-height:1.4}
+.oja-enroll form button[type=submit] {border-radius:999px}
+.club-referral {color:inherit;font-size:14px}
+.club-referral label {font-weight:500;display:block;margin-bottom:6px}
+.club-referral>div {display:flex;align-items:center;gap:2px;background:white;border:1px solid #95ada0;border-radius:12px;padding:2px 4px;color:#214839}
+.club-referral>div input,.hy .club-referral>div input:not([type=checkbox]) {min-width:0;flex:1;width:100%;height:42px;padding:0 9px;border:none;outline:none;font-size:16px;background:none;color:inherit}
+.club-referral>div button,.hy .club-referral>div button {display:inline-flex;align-items:center;justify-content:center;min-height:40px;gap:5px;background:#e9f1eb;color:#244c40;border:none;border-radius:9px;cursor:pointer;padding:0 11px;margin:0;font-size:14px;font-weight:600}
+.club-referral>div button[aria-label] {background:none;padding:0 6px}
+.club-referral>div button:hover {background:#d5e5dc}
+.club-referral>div:has([aria-invalid=true]) {border-color:#aa3a30}
+.club-referral p:not(:empty) {color:#97342a;font-size:13px;margin-top:6px}

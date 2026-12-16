@@ -405,3 +405,14 @@ test("Zero stamps shows first-package reward only before a purchase", () => {
   a.match(card.detail, /Stamp 5/);
   a.match(card.skippedFirst, /Stamp 3.*first package/);
 });
+
+test("Pasted referrals must match in full, with phone lookup reserved for staff",()=>{
+  const {referralTarget}=moduleAt("referral");
+  a.equal(referralTarget("  bl-abcd1234\n"),"BL-ABCD1234");
+  for(const raw of ["BL-ABCD1234 extra", "BL-ABCD1234"+" ".repeat(200), "abcd1234\u200b", "<b>ABCD1234</b>"]){
+    a.equal(referralTarget(raw),"");
+    a.equal(referralTarget(raw,true),"");
+  }
+  a.equal(referralTarget("+20 100 000 0000"),"");
+  a.equal(referralTarget("+20 100 000 0000",true),"01000000000");
+});

@@ -1,5 +1,6 @@
 "use client";
 import { referralTarget } from "@/lib/hybrid/referral";
+import { ReferralField } from "@/components/hybrid/ReferralField";
 import { Welcome } from "@/components/hybrid/Welcome";
 import type { Rules } from "@/lib/hybrid/rules";
 import { PHARMACY_PROCESSING_CONSENT_TEXT, PHARMACY_WALLET_CONSENT_TEXT, PHARMACY_CONSENT_VERSION } from "@/lib/pharmacy/consent";
@@ -121,6 +122,10 @@ export default function JoinForm({
     if (submitting.current || cardReady) return;
     setError("");
 
+    if(hybrid && mode==="join" && friendCode && !referralTarget(friendCode)){
+      setError(arabic?"راجعي كود الدعوة أو امسحيه.":"Check the referral code or leave it blank.");
+      return;
+    }
     const cleanPhone = phoneDigits(phone);
     const cleanInstagram = !pharmacy && mode === "join" ? instagram.trim().replace(/^@+/, "").toLowerCase() : "";
 
@@ -251,7 +256,7 @@ export default function JoinForm({
   };
 
   return (
-    <div lang={lang} dir={dir}>
+    <div className={club?.standard.logo==="/brands/oja/logo.jpg"?"oja-enroll":undefined} lang={lang} dir={dir}>
       <div className="mb-3 flex justify-end"><LanguageToggle /></div>
       {club && <Welcome name={cafeName} {...club} arabic={arabic}/>}
       <div
@@ -455,10 +460,7 @@ export default function JoinForm({
 
         {mode === "join" && (
           <>
-          {hybrid && <label className="block text-sm font-medium">
-            {arabic?"كود دعوة صديق (اختياري)":"Friend’s referral code (optional)"}
-            <input autoComplete="off" placeholder="A1B2C3D4" className={inputClassName+" mt-2"} style={inputStyle} value={friendCode??""} onChange={e=>setFriendCode(e.target.value.toUpperCase().trim())} maxLength={11} pattern="(BL-?)?[A-F0-9]{8}" title="8 letters and numbers from your friend’s card" />
-          </label>}
+          {hybrid && <ReferralField value={friendCode??""} onChange={setFriendCode} arabic={arabic} disabled={formBusy}/>}
           <div className="space-y-2 text-sm leading-5" style={{ color: theme.textSecondary }}>
             <label className="flex min-h-11 items-start gap-3 py-1.5">
               <input type="checkbox" required checked={privacyAccepted} onChange={event => setPrivacyAccepted(event.target.checked)}
@@ -522,7 +524,7 @@ export default function JoinForm({
               : t("Open my loyalty card")}</span>
         </button>
 
-        {mode === "join" ? (
+        {mode === "join" ? club?.standard.logo==="/brands/oja/logo.jpg" ? null : (
             <div
               className="rounded-2xl border px-4 py-4"
               style={{

@@ -2,6 +2,7 @@ import { phoneDigits } from "../business/phone-digits";
 
 // Signup accepts a shareable code. Only authenticated staff can use a phone number.
 export function referralTarget(raw: string, staff = false) {
+  if (raw.length > 100) return "";
   const value = raw.trim().toUpperCase();
   const code = value.replace(/^BL-?/, "");
   if (/^[0-9A-F]{8}$/.test(code)) return "BL-" + code;

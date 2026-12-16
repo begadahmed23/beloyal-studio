@@ -28,6 +28,7 @@ import {
 } from "@/lib/hybrid/engine";
 import type { Rules, Command } from "@/lib/hybrid/rules";
 import { date, validity } from "@/lib/hybrid/display";
+import { ReferralField } from "./ReferralField";
 import { referralTarget } from "@/lib/hybrid/referral";
 import { pointSource, bonusTitles, condition } from "@/lib/hybrid/bonus";
 import { Editor } from "./Editor";
@@ -1598,12 +1599,7 @@ function Checkout({
           ))}
         {!m.ref && !m.visits.length && !m.packs.length && (
           <>
-            <input
-              placeholder="Referrer phone or 8-character code"
-              maxLength={24}
-              value={code}
-              onChange={(e) => refer(e.target.value)}
-            />
+            <ReferralField staff value={code} onChange={refer} disabled={busy}/>
             <button
               disabled={busy || !referral}
               onClick={() =>
