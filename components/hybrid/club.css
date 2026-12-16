@@ -805,3 +805,21 @@ html:has(.oja-modal[open]) {overflow:hidden}
 .hy .bonus-rule[open] summary:after {content:"−"}
 .hy .programme-save.dirty {position:sticky;bottom:8px}
 .hy .programme-save {z-index:2;display:flex;justify-content:space-between;align-items:center;gap:6px;border:1px solid #d6ded5;border-radius:18px;padding:10px 12px;background:#fffdf4;box-shadow:0 6px 22px #143a3012;font-size:13px}
+
+.clubinfo .saved-stamp {display:flex;align-items:center;gap:12px;width:100%;text-align:start;background:#fff9e6;color:#174333;margin:9px 0;border-color:#e2ca90;padding:14px}
+.clubinfo .saved-stamp svg {flex:none;margin:0}
+.saved-stamp > span {flex:1}
+.saved-stamp span span {display:block;font-size:12px;font-weight:400;margin-top:4px}
+dialog.stamp-celebration {border:none;padding:0;width:min(92vw,390px);max-height:90dvh;margin:auto;border-radius:26px;background:#fffdf4;color:#193e32;text-align:center;overflow:auto;box-shadow:0 20px 85px #08261c55}
+.stamp-celebration::backdrop {background:#08291ec2;backdrop-filter:blur(5px)}
+.stamp-banner {padding:24px 12px 19px;background:linear-gradient(120deg,#10362e,#275748);color:#ffe29d;font-weight:600;border-bottom:2px solid #dfbc72}
+.stamp-banner span {display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:12px}
+.stamp-banner span svg {margin:0}
+.stamp-body {padding:22px 24px 14px}
+.stamp-body h3 {font:normal 27px/1.18 Georgia,serif;margin:6px 0 12px}
+.stamp-body p {font-size:14px;line-height:1.55;color:#466357;margin:8px 0}
+.stamp-body button {display:block;width:100%;border-radius:30px;margin:18px 0 0;background:#1c493b;color:white;min-height:46px;border:none}
+.stamp-body .stamp-later {background:transparent;color:#204537;margin:4px 0}
+.stamp-code {background:#f6eacb;padding:12px;border-radius:15px;font-size:13px;margin-top:14px}
+.stamp-code b {display:block;font:600 24px monospace;letter-spacing:3px}
+@media(prefers-reduced-motion:no-preference){.stamp-celebration[open]{animation:perk-rise .25s ease-out}}

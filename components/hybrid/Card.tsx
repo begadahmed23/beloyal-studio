@@ -1,4 +1,5 @@
 "use client";
+import { StampGifts } from "./StampGift";
 import { MemberRewards } from "./MemberRewards";
 import { ribbon, ribbonGold, champagnePaper, champagneSilk } from "@/lib/hybrid/ribbon";
 import { pointSource, condition } from "@/lib/hybrid/bonus";
@@ -288,11 +289,8 @@ export function ClubCard({
           </b>
           <MemberRewards key={m.history.length + "-" + balance(m, now)} token={token}
             shop={r.shop} points={balance(m, now)} hasPackage={!!m.packs.length} />
-          {available(m, now).map((g) => (
-            <p key={g.key}>
-              {g.name} · until {date(g.end, zone)}
-            </p>
-          ))}
+          <StampGifts gifts={available(m, now).filter(g => g.stamp)}
+            latestKey={[...m.gifts].reverse().find(g => g.stamp)?.key} zone={zone} code={code} />
           {m.packs.map((p) => (
             <p key={p.key}>
               {status(p, now)} · {p.sessions - p.used}/{p.sessions} sessions ·{" "}

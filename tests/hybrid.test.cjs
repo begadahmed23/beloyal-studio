@@ -529,3 +529,24 @@ test("Hybrid campaigns use visits, unspent rewards and active package expiry", (
   m.gifts[0].used="claimed";
   a.equal(read().ready,false);
 });
+
+test("Stamp three saves a discount until first package checkout or cycle expiry", () => {
+  const member = () => {
+    const s = setup();
+    for (let i = 0; i < 3; i++) s.add("single", {price:300});
+    return s;
+  };
+  const s = member();
+  const [gift] = available(s.read(), t);
+  a.equal(gift.stamp, 3);
+  a.equal(gift.value, 10);
+  a.throws(() => s.add("redeem", {gifts:[gift.key]}));
+  a.equal(available(s.add("single", {price:300}, t+day), t+day)[0].key, gift.key);
+  const paid = s.add("purchase", {index:0,gifts:[gift.key]}, t+2*day);
+  a.equal(paid.packs[0].paid, 1620);
+  a.equal(available(paid,t+2*day).length,0);
+  const skipped = member().add("purchase", {index:0});
+  a.equal(skipped.packs[0].paid, 1800);
+  a.equal(available(skipped,t).length,0);
+  a.equal(available(member().read(gift.end),gift.end).length,0);
+});

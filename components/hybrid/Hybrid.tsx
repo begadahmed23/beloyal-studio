@@ -1,4 +1,5 @@
 "use client";
+import { GiftPopup } from "./StampGift";
 import { rewardScan, rewardTask as usage } from "@/lib/hybrid/reward-scan";
 import { useRef, useEffect, useState, useCallback } from "react";
 import {
@@ -263,6 +264,7 @@ export default function Hybrid({
   transport?: typeof fetch;
 }) {
   const [data, set] = useState<Data>(),
+    [unlocked, setUnlocked] = useState(""),
     [token, scan] = useState(""),
     [sort, order] = useState("joined"),
     [query, search] = useState(""),
@@ -351,6 +353,8 @@ export default function Hybrid({
           const current = fresh.members.find((x) => x.id === selected)?.m;
           const entry = current?.history.find((h) => h.key === body.key);
           if (entry && current) {
+            const gift = available(current, Date.now()).find(g => g.key === entry.key + ":stamp");
+            setUnlocked(gift?.key ?? "");
             const feedback = [
               entry.kind === "refer"
                 ? "Referral linked"
@@ -824,6 +828,8 @@ export default function Hybrid({
               </label>
               <Checkout
                 key={u.id + d.version}
+                unlocked={unlocked}
+                dismissGift={() => setUnlocked("")}
                 u={u}
                 d={d}
                 t={t}
@@ -851,12 +857,15 @@ function centerForm(node: HTMLFormElement | null) {
   node?.scrollIntoView({ block: "center" });
 }
 function Checkout({
+  unlocked, dismissGift,
   u,
   d,
   t,
   busy,
   post,
 }: {
+  unlocked: string;
+  dismissGift: () => void;
   u: Person;
   d: Data;
   t: number;
@@ -886,6 +895,8 @@ function Checkout({
     (v) => v.pack && v.date.startsWith(local(t, d.zone).slice(0, 7)),
   ).length;
   const valid = available(m, t);
+  const justEarned = valid.find(g => g.key === unlocked);
+  const firstOffer = valid.find(g => g.type === "first");
   const selectedRewards = [
     ...valid.filter((g) => gifts.includes(g.key)),
     ...shop.map((i) => r.shop[i]),
@@ -987,6 +998,13 @@ function Checkout({
             summary.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
         });
       }}>
+      {justEarned && !chosen && !pending && <GiftPopup gift={justEarned} memberName={u.name}
+        zone={d.zone} close={dismissGift} apply={()=>{
+          dismissGift();
+          const next = usage(justEarned.type);
+          if (next === "redeem") send({kind:"redeem", gifts:[justEarned.key]}, "Give "+justEarned.name+" and mark as used");
+          else openAction(next, justEarned.key);
+        }}/>}
       {pending && (
         <dialog
           className="confirm-club"
@@ -1005,6 +1023,10 @@ function Checkout({
           >
             <small>Confirm for {u.name}</small>
             <h3>{pending.title}</h3>
+            {pending.op.kind === "purchase" && firstOffer && !pending.op.gifts?.includes(firstOffer.key) && (
+              <p role="alert"><b>{firstOffer.name} hasn’t been applied.</b> Confirming this purchase ends the offer.
+                {chosen ? " Clear this scan and scan the membership QR to use it instead." : " Cancel and select it under Stamp rewards to apply it."}</p>
+            )}
             {pending.op.repeat && (
               <p>Another visit today. Count this as a separate session?</p>
             )}
