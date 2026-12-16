@@ -204,7 +204,7 @@ export async function createAppleWalletPass(
     pass.setLocations(...locations.map(({latitude, longitude, message}) => ({latitude, longitude, relevantText: message})));
   }
   if(hybrid){
-    pass.secondaryFields.push({key:"name",label:"MEMBER",value:member.name},{key:"expiry",label:"EXPIRES",value:hybrid.expiry})
+    pass.secondaryFields.push({key:"name",label:"MEMBER",value:member.name},{key:"expiry",label:(hybrid.expiryLabel??"Expires").toUpperCase(),value:hybrid.expiry})
     pass.backFields.push({key:"club",label:"CLUB UPDATE",value:hybrid.message||hybrid.title,changeMessage:"%@"},{key:"online",label:"Rewards and history",value:cardUrl},{key:"news",label:"NEWS",value:walletCampaignFieldValue(message),changeMessage:"%@"})
     pass.setBarcodes({format:"PKBarcodeFormatQR",message:"BL:"+member.publicToken,messageEncoding:"iso-8859-1",altText:member.memberNumber})
     return pass.getAsBuffer()

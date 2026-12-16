@@ -199,3 +199,28 @@
     font-size: 25px;
   }
 }
+
+.hy .exception-log {
+  font-size: 13px;
+  line-height: 1.6;
+  background: #f4f5ef;
+  border-left: 3px solid #95ada0;
+  padding: 14px;
+  border-radius: 10px;
+  margin: 10px 0;
+}
+.hy .exception-log small {
+  color: #735527;
+}
+.hy .exception-log strong {
+  display: block;
+  font-size: 16px;
+  margin: 5px 0;
+}
+.hy .exception-log span {
+  display: block;
+  border-top: 1px solid #d0dbd2;
+  margin-top: 9px;
+  padding-top: 9px;
+  font-weight: 500;
+}

@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import { parseLoyaltyScan } from "@/lib/business/loyalty-scan";
 import {
   available,
+  occupiesSlot,
+  isException,
   balance,
   day,
   local,
@@ -12,7 +14,7 @@ import {
   type Entry,
 } from "@/lib/hybrid/engine";
 import type { Rules, Command } from "@/lib/hybrid/rules";
-import { date } from "@/lib/hybrid/display";
+import { date, validity } from "@/lib/hybrid/display";
 import { Editor } from "./Editor";
 import "./club.css";
 const Scanner = dynamic(
@@ -44,7 +46,11 @@ function Overview({ data: d, t }: { data: Data; t: number }) {
     Standard: all.length - gold,
     Gold: gold,
     "Active packages": packs.filter((p) => status(p, t) === "Active").length,
-    Queued: packs.filter((p) => !p.start).length,
+    Queued: packs.filter((p) => status(p, t) === "Queued").length,
+    "Awaiting activation": packs.filter(
+      (p) => status(p, t) === "Awaiting activation",
+    ).length,
+    Frozen: packs.filter((p) => status(p, t) === "Frozen").length,
     "Expiring soon": packs.filter(
       (p) => status(p, t) === "Active" && p.end < t + d.rules.leadDays * day,
     ).length,
@@ -310,8 +316,16 @@ export default function Hybrid({
                 x.m.packs.map((p, i) => (
                   <div key={p.key} className="box">
                     {x.name} · {status(p, t)} · {p.sessions - p.used}/
-                    {p.sessions} left · {date(p.end, d.zone)} ·{" "}
+                    {p.sessions} left · {validity(p, d.zone)} ·{" "}
                     {i ? "Renewal" : "First purchase"} · EGP {p.paid}
+                    <button
+                      onClick={() => {
+                        go("Members");
+                        pick(x.id);
+                      }}
+                    >
+                      Manage member
+                    </button>
                   </div>
                 )),
               )}
@@ -383,10 +397,16 @@ export default function Hybrid({
             [...d.audit].reverse().map((e) => (
               <div className="box" key={e.key}>
                 {new Date(e.at).toLocaleString("en-GB", { timeZone: d.zone })} ·{" "}
-                {e.actor} ·{" "}
+                <span title={e.actor}>{e.actor.split(" · ")[0]}</span> ·{" "}
                 {d.locations.find((l) => l.id === e.branch)?.name || e.branch} ·{" "}
                 {d.members.find((x) => x.id === e.who)?.name} · {e.op.kind}{" "}
                 {e.op.tier} {e.op.reason} ·{" "}
+                <Adjustment
+                  h={d.members
+                    .find((x) => x.id === e.who)
+                    ?.m.history.find((h) => h.key === e.key)}
+                  zone={d.zone}
+                />
                 {
                   d.members
                     .find((x) => x.id === e.who)
@@ -405,12 +425,14 @@ export default function Hybrid({
                   <div key={x.id} className="box">
                     {x.name} ·{" "}
                     {[
-                      m.packs.some((p) => p.used < p.sessions && soon(p.end)) &&
-                        "Package renewal",
+                      m.packs.some(
+                        (p) => status(p, t) === "Active" && soon(p.end),
+                      ) && "Package renewal",
                       m.lots.some((l) => l.left && soon(l.end)) &&
                         "Points expiry",
                       soon(m.end) && "Stamp expiry",
-                      (m.visits.at(-1)?.at ?? t) < t - r.inactiveDays * day &&
+                      !m.packs.some((p) => p.frozenAt !== undefined) &&
+                        (m.visits.at(-1)?.at ?? t) < t - r.inactiveDays * day &&
                         "Inactive",
                     ]
                       .filter(Boolean)
@@ -475,7 +497,7 @@ function Checkout({
 }) {
   const { m } = u,
     r = d.rules,
-    active = m.packs.find((p) => status(p, t) === "Active"),
+    active = m.packs.find((p) => occupiesSlot(p, t)),
     queued = m.packs.find((p) => !p.start),
     pack = active ?? queued;
   const [gifts, select] = useState<string[]>([]),
@@ -484,6 +506,8 @@ function Checkout({
     [discount, cut] = useState(""),
     [index, change] = useState(r.packages.findIndex((p) => p.enabled)),
     [reason, explain] = useState(""),
+    [why, setWhy] = useState(""),
+    [extra, setExtra] = useState(""),
     [code, refer] = useState("");
   function send(op: Partial<Command>, title: string) {
     const repeat =
@@ -531,12 +555,20 @@ function Checkout({
         gifts,
         shop,
       },
-      kind +
+      (kind === "purchase"
+        ? r.packages[index].sessions +
+          " sessions · " +
+          r.packages[index].days +
+          " days" +
+          ((active ? r.queueOnVisit : r.firstOnVisit)
+            ? " from first session"
+            : "")
+        : kind) +
         " · EGP " +
         total +
         " · " +
         shop.reduce((n, i) => n + r.shop[i].cost, 0) +
-        " points · " +
+        " points spent · " +
         list.map((g) => g.name).join(", "),
     );
   }
@@ -560,21 +592,127 @@ function Checkout({
           p && (
             <p key={p.key}>
               {status(p, t)} · {p.sessions - p.used} of {p.sessions} left ·{" "}
-              {p.end ? date(p.end, d.zone) : "Pending activation"}
+              {validity(p, d.zone)}
             </p>
           ),
       )}
+      {d.admin &&
+        active &&
+        (r.packageExceptions || active.frozenAt !== undefined) && (
+          <details>
+            <summary>Owner exceptions · {active.sessions} sessions</summary>
+            <p>
+              {active.frozenAt !== undefined
+                ? "Paused since " +
+                  new Date(active.frozenAt).toLocaleString("en-GB", {
+                    timeZone: d.zone,
+                  }) +
+                  ". Resuming restores the full paused interval."
+                : "Freeze to pause the clock and block package attendance."}
+            </p>
+            <label>
+              Reason for exception
+              <input
+                maxLength={100}
+                value={why}
+                onChange={(e) => setWhy(e.target.value)}
+              />
+            </label>
+            <button
+              disabled={busy || !why.trim()}
+              onClick={() =>
+                send(
+                  {
+                    kind: active.frozenAt !== undefined ? "resume" : "freeze",
+                    target: active.key,
+                    reason: why.trim(),
+                  },
+                  active.frozenAt !== undefined
+                    ? "Resume this package"
+                    : "Freeze this package",
+                )
+              }
+            >
+              {active.frozenAt !== undefined
+                ? "Resume package"
+                : "Freeze package"}
+            </button>
+            {r.packageExceptions && (
+              <>
+                <label>
+                  Extra days
+                  <input
+                    type="number"
+                    min={1}
+                    max={1095}
+                    step={1}
+                    value={extra}
+                    onChange={(e) => setExtra(e.target.value)}
+                  />
+                </label>
+                <button
+                  disabled={
+                    busy ||
+                    !why.trim() ||
+                    !Number.isInteger(Number(extra)) ||
+                    Number(extra) < 1 ||
+                    Number(extra) > 1095
+                  }
+                  onClick={() =>
+                    send(
+                      {
+                        kind: "extend",
+                        days: Number(extra),
+                        target: active.key,
+                        reason: why.trim(),
+                      },
+                      "Extend by " + extra + " days",
+                    )
+                  }
+                >
+                  Extend package
+                </button>
+              </>
+            )}
+          </details>
+        )}
+      {d.admin && m.history.some((h) => isException(h.kind)) && (
+        <details>
+          <summary>Package adjustment history</summary>
+          {m.history
+            .filter((h) => isException(h.kind))
+            .reverse()
+            .map((h) => (
+              <section key={h.key} className="exception-log">
+                <small>
+                  {h.kind} · {m.packs.find((p) => p.key === h.pack)?.sessions}{" "}
+                  sessions
+                </small>
+                <strong>{h.reason}</strong>
+                <div title={h.actor}>
+                  {h.actor.split(" · ")[0]} ·{" "}
+                  {new Date(h.at).toLocaleString("en-GB", { timeZone: d.zone })}
+                </div>
+                <Adjustment h={h} zone={d.zone} />
+              </section>
+            ))}
+        </details>
+      )}
       <button
-        disabled={!pack || busy}
+        disabled={!pack || pack.frozenAt !== undefined || busy}
         className="active"
         onClick={() =>
           send(
             { kind: "attend", target: pack?.key },
-            "Record package attendance",
+            pack && !pack.start
+              ? "Start " +
+                  pack.days +
+                  " days of validity and record the first session"
+              : "Record Package Session",
           )
         }
       >
-        Record package attendance
+        Record Package Session
       </button>
       <button
         disabled={busy}
@@ -655,7 +793,7 @@ function Checkout({
             />
           </label>
           <button disabled={busy || !price} onClick={() => checkout("single")}>
-            Record paid single
+            Record Single Session
           </button>
         </div>
         <div>
@@ -669,7 +807,7 @@ function Checkout({
                 (p, i) =>
                   p.enabled && (
                     <option key={i} value={i}>
-                      {p.sessions} sessions · EGP {p.price}
+                      {p.sessions} sessions · {p.days} days · EGP {p.price}
                     </option>
                   ),
               )}
@@ -770,9 +908,10 @@ function Checkout({
         )}
         {[...m.history].reverse().map((h) => (
           <p key={h.key}>
-            {date(h.at, d.zone)} · {h.kind} · {h.actor} · {h.before} → {h.after}{" "}
-            · EGP {h.paid} · {h.reason}
+            {date(h.at, d.zone)} · {h.kind} · {h.actor.split(" · ")[0]} ·{" "}
+            {h.before} → {h.after} · EGP {h.paid} · {h.reason}
             {d.admin &&
+              !isException(h.kind) &&
               !["join", "reverse", "notice"].includes(h.kind) &&
               !h.kind.startsWith("Reversed") && (
                 <button
@@ -791,5 +930,24 @@ function Checkout({
         ))}
       </details>
     </div>
+  );
+}
+
+function Adjustment({
+  h,
+  zone,
+}: {
+  h?: Member["history"][number];
+  zone: string;
+}) {
+  if (!h?.originalEnd || !h.adjustedEnd) return null;
+  const stamp = (t: number) =>
+    new Date(t).toLocaleString("en-GB", { timeZone: zone });
+  return (
+    <span>
+      {h.kind === "freeze"
+        ? "Expiry paused · " + stamp(h.originalEnd)
+        : "Expiry " + stamp(h.originalEnd) + " → " + stamp(h.adjustedEnd)}
+    </span>
   );
 }

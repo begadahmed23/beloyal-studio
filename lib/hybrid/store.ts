@@ -2,7 +2,15 @@ import { isDeepStrictEqual } from "node:util";
 import { confirmCode } from "./confirmation";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { check, empty, replay, status, balance, type Entry } from "./engine";
+import {
+  check,
+  empty,
+  replay,
+  occupiesSlot,
+  isException,
+  balance,
+  type Entry,
+} from "./engine";
 import { command, rulesSchema, type Command } from "./rules";
 export const enabled = (slug: string) =>
   process.env.VERCEL_ENV !== "production" &&
@@ -39,6 +47,7 @@ export async function record(
   op: Command,
   version?: number,
   code?: string,
+  ownerId?: string,
 ) {
   await tx.$queryRaw`SELECT "cafeId" FROM "HybridConfig" WHERE "cafeId"=${cafeId} FOR UPDATE`;
   const cfg = await tx.hybridConfig.findUniqueOrThrow({
@@ -60,6 +69,15 @@ export async function record(
       cfg.cafe.isActive,
     "Review is disabled",
   );
+  if (isException(op.kind)) {
+    check(ownerId, "Owner required");
+    const owner = await tx.user.findFirst({
+      where: { id: ownerId, cafeId, role: "CAFE_ADMIN", isEnabled: true },
+      select: { name: true },
+    });
+    check(owner, "Owner required");
+    actor = owner.name + " · " + ownerId;
+  }
   const existing = await tx.hybridEvent.findUnique({
     where: { cafeId_key: { cafeId, key } },
   });
@@ -127,7 +145,11 @@ export async function record(
       if (h.key === op.target) continue;
       const n = m.history.find((a) => a.key === h.key);
       check(
-        n && n.paid === h.paid && n.pack === h.pack,
+        n &&
+          n.paid === h.paid &&
+          n.pack === h.pack &&
+          n.originalEnd === h.originalEnd &&
+          n.adjustedEnd === h.adjustedEnd,
         "Reverse dependent activity first",
       );
     }
@@ -180,7 +202,7 @@ export async function record(
       },
     });
     await tx.hybridActive.deleteMany({ where: { cafeId, customerId: id } });
-    for (const p of state.packs.filter((p) => status(p, at) === "Active"))
+    for (const p of state.packs.filter((p) => occupiesSlot(p, at)))
       await tx.hybridActive.create({
         data: {
           cafeId,

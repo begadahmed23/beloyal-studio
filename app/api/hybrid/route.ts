@@ -86,14 +86,19 @@ async function handle(req: NextRequest) {
     const events = members.length ? await stream(prisma, id) : [],
       states = replay(events, Date.now());
     return json({
-      rules,
+      rules: rulesSchema.parse(rules),
       version,
       locations,
       admin,
       zone: cafe.timezone,
       pilates: cafe.businessType === "PILATES",
       enabled: !!enabled(cafe.slug),
-      members: members.map((u) => ({ ...u, m: states.get(u.id) ?? empty() })),
+      members: members.map((u) => {
+        const m = states.get(u.id) ?? empty();
+        if (!owner)
+          m.history = m.history.map((h) => ({ ...h, reason: undefined }));
+        return { ...u, m };
+      }),
       audit: owner ? events.map(({ r, ...e }) => ({ ...e, rate: r.rate })) : [],
     });
   }
@@ -177,7 +182,10 @@ async function handle(req: NextRequest) {
       "Unauthorized action",
     );
     check(
-      owner || !["reverse", "adjust"].includes(b.op.kind),
+      owner ||
+        !["reverse", "adjust", "freeze", "resume", "extend"].includes(
+          b.op.kind,
+        ),
       "Owner required",
     );
     if (!owner)
@@ -199,6 +207,7 @@ async function handle(req: NextRequest) {
         b.op,
         b.version,
         b.code,
+        owner ? user.id : undefined,
       ),
     );
     ids.forEach(scheduleWalletUpdate);

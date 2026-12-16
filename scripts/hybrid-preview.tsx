@@ -21,7 +21,9 @@ function add(id: string, op: unknown) {
     op: command.parse(op),
     at: Date.now(),
     key: crypto.randomUUID(),
-    actor: "Demo reception",
+    actor: ["freeze", "resume", "extend"].includes(command.parse(op).kind)
+      ? "Demo owner"
+      : "Demo reception",
     branch: "studio",
     r: rules,
     zone,
@@ -63,7 +65,7 @@ const transport: typeof fetch = async (_, init) => {
       locations: [{ id: "studio", name: "Demo studio" }],
       enabled: true,
       rules,
-      admin: true,
+      admin: !q,
       pilates: true,
       version,
       zone,

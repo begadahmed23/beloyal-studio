@@ -1,7 +1,7 @@
 "use client";
 import QRCode from "react-qr-code";
 import { available, balance, status, type Member } from "@/lib/hybrid/engine";
-import { date, display } from "@/lib/hybrid/display";
+import { date, display, validity } from "@/lib/hybrid/display";
 import type { Rules } from "@/lib/hybrid/rules";
 import "./club.css";
 export function ClubCard({
@@ -105,7 +105,9 @@ export function ClubCard({
             </div>
           )}
           <p>{d.detail}</p>
-          <p>Expires · {d.expiry}</p>
+          <p>
+            {d.expiryLabel} · {d.expiry}
+          </p>
         </section>
         <div className="code">
           <QRCode size={136} value={"BL:" + token} />
@@ -124,7 +126,7 @@ export function ClubCard({
           {m.packs.map((p) => (
             <p key={p.key}>
               {status(p, now)} · {p.sessions - p.used}/{p.sessions} sessions ·{" "}
-              {date(p.end, zone)}
+              {validity(p, zone)}
             </p>
           ))}
           {code && (

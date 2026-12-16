@@ -22,13 +22,15 @@ export function check(
 ): asserts condition {
   if (!condition) throw new Conflict(message);
 }
-type Pack = Rules["packages"][number] & {
+export type Pack = Rules["packages"][number] & {
   key: string;
   at: number;
   used: number;
   start: number;
   end: number;
   onVisit: boolean;
+  queued?: boolean;
+  frozenAt?: number;
   paid: number;
   points: number;
   bonus: number;
@@ -86,6 +88,9 @@ export type Member = {
     actor: string;
     branch: string;
     reason?: string;
+    originalEnd?: number;
+    adjustedEnd?: number;
+    frozenMs?: number;
   }[];
 };
 export function empty(): Member {
@@ -111,14 +116,26 @@ export function balance(m: Member, t: number) {
 }
 export function status(p: Pack, t: number) {
   return !p.start
-    ? "Queued"
-    : p.used === p.sessions
-      ? "Completed"
-      : p.end <= t
-        ? "Expired"
-        : "Active";
+    ? p.queued
+      ? "Queued"
+      : "Awaiting activation"
+    : p.frozenAt !== undefined
+      ? "Frozen"
+      : p.used === p.sessions
+        ? "Completed"
+        : p.end <= t
+          ? "Expired"
+          : "Active";
+}
+export function occupiesSlot(p: Pack, t: number) {
+  const state = status(p, t);
+  return state === "Active" || state === "Frozen";
+}
+export function isException(kind: string) {
+  return ["freeze", "resume", "extend"].includes(kind);
 }
 function start(p: Pack, t: number) {
+  p.queued = false;
   p.start = t;
   p.end = t + p.days * day;
 }
@@ -128,8 +145,11 @@ export function advance(m: Member, t: number) {
     m.end = 0;
   }
   for (const [i, p] of m.packs.entries()) {
-    if (!p.start && !p.onVisit && i && status(m.packs[i - 1], t) === "Expired")
-      start(p, m.packs[i - 1].end);
+    if (!p.start && i) {
+      const prior = m.packs[i - 1];
+      p.queued = occupiesSlot(prior, t);
+      if (!p.onVisit && status(prior, t) === "Expired") start(p, prior.end);
+    }
   }
 }
 export function available(m: Member, t: number) {
@@ -155,6 +175,7 @@ export function replay(events: Entry[], now: number) {
           old &&
           old.who === e.who &&
           !["join", "reverse", "notice"].includes(old.op.kind) &&
+          !isException(old.op.kind) &&
           !reversed.has(k),
         "Cannot reverse this transaction",
       );
@@ -169,7 +190,7 @@ export function replay(events: Entry[], now: number) {
       kind = c.kind,
       date = local(t, zone),
       msg = r.messages;
-    const row = {
+    const row: Member["history"][number] = {
       key,
       at: t,
       kind,
@@ -188,7 +209,7 @@ export function replay(events: Entry[], now: number) {
       continue;
     }
     const prev = m.packs.at(-1),
-      current = m.packs.find((p) => status(p, t) === "Active"),
+      current = m.packs.find((p) => occupiesSlot(p, t)),
       queued = m.packs.find((p) => !p.start);
     const notices: string[] = [];
     function earn(person: Member, source: string, n: number) {
@@ -254,6 +275,50 @@ export function replay(events: Entry[], now: number) {
       notices.push(c.reason);
     }
     if (kind === "reverse") notices.push("Correction recorded");
+    if (isException(kind)) {
+      check(
+        r.packageExceptions || kind === "resume",
+        "Package exceptions are disabled",
+      );
+      check(
+        current && current.key === c.target && c.reason?.trim(),
+        "Choose the current package and give a reason",
+      );
+      row.pack = current.key;
+      row.originalEnd = current.end;
+      if (kind === "freeze") {
+        check(current.frozenAt === undefined, "Package is already frozen");
+        current.frozenAt = t;
+        notices.push(r.freezeMessage + " · Validity paused");
+      } else if (kind === "resume") {
+        check(
+          current.frozenAt !== undefined && t >= current.frozenAt,
+          "Package is not frozen",
+        );
+        row.frozenMs = t - current.frozenAt;
+        current.end += row.frozenMs;
+        delete current.frozenAt;
+        notices.push(
+          r.resumeMessage + " · Expires " + local(current.end, zone),
+        );
+      } else {
+        check(
+          c.days && c.days > 0 && Number.isInteger(c.days),
+          "Enter whole days to add",
+        );
+        current.end += c.days * day;
+        notices.push(
+          r.extendMessage +
+            " · +" +
+            c.days +
+            " days" +
+            (current.frozenAt === undefined
+              ? " · Expires " + local(current.end, zone)
+              : " · Still frozen"),
+        );
+      }
+      row.adjustedEnd = current.end;
+    }
     if (kind === "adjust") {
       check(c.amount && c.reason);
       if (c.amount < 0) spend(-c.amount);
@@ -333,7 +398,14 @@ export function replay(events: Entry[], now: number) {
           bonus("first", p.sessions);
           bonus("friendPackage", p.sessions);
         } else {
-          if (prev.end > t && (current || r.earlyCompleted))
+          // Preserve previously journalled policies only. Current settings never award completed packages.
+          const legacy = "earlyCompleted" in r && r.earlyCompleted === true;
+          if (
+            (current &&
+              current.used < current.sessions &&
+              current.end > (current.frozenAt ?? t)) ||
+            (legacy && prev.end > t)
+          )
             bonus("renew", p.sessions);
           if (p.sessions > prev.sessions)
             bonus("upgrade", p.sessions - prev.sessions);
@@ -345,12 +417,15 @@ export function replay(events: Entry[], now: number) {
           used: 0,
           start: 0,
           end: 0,
+          queued: !!current,
           onVisit: current ? r.queueOnVisit : r.firstOnVisit,
           paid: row.paid,
           points,
           bonus: row.bonus,
         };
         if (!current && !pack.onVisit) start(pack, t);
+        if (!pack.start)
+          notices.push(current ? "Queued" : "Awaiting activation");
         m.packs.push(pack);
         row.pack = key;
       }
@@ -401,7 +476,18 @@ export function replay(events: Entry[], now: number) {
     if (kind === "attend") {
       const p = current || queued;
       check(p && c.target === p.key, "Refresh package before attendance");
-      if (!p.start) start(p, t);
+      check(
+        p.frozenAt === undefined,
+        "Package frozen. Ask the owner to resume it.",
+      );
+      if (!p.start) {
+        check(!p.queued, "Finish the current package first");
+        start(p, t);
+        if (r.activationMessage)
+          notices.push(
+            r.activationMessage + " · Expires " + local(p.end, zone),
+          );
+      }
       check(p.used < p.sessions && p.end > t);
       m.tier = "gold";
       p.used++;

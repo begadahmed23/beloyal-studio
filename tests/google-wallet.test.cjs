@@ -232,3 +232,8 @@ test('Hybrid PATCH keeps class, object and barcode across tiers',async()=>{
  assert.deepEqual(objects[0],objects[1])
  }finally{savedMember=old}
 })
+test('Hybrid Google status for paused validity does not advertise a stale expiration',()=>{
+ const fields=wallet.hybridGoogleFields({title:"Gold",label:"Points",value:"580",detail:"Frozen · 10 of 12 sessions left",expiryLabel:"Validity",expiry:"Paused · 13 days left",message:"Package frozen"})
+ assert.equal(fields.textModulesData[0].body,"Validity · Paused · 13 days left")
+ assert.equal(fields.textModulesData[1].body,"Package frozen")
+})

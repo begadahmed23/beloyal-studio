@@ -142,6 +142,12 @@ async function main() {
     else {
       const target = randomUUID();
       await send({ kind: "purchase", index: i === 1 ? 3 : 2 }, target);
+      const pending = (await readMember(cafe.id, u.id)).m.packs[0];
+      assert.equal(pending.end, 0);
+      assert.equal(
+        await prisma.hybridActive.count({ where: { customerId: u.id } }),
+        0,
+      );
       const v = (
         await prisma.hybridConfig.findUniqueOrThrow({
           where: { cafeId: cafe.id },
@@ -162,6 +168,86 @@ async function main() {
       assert.equal(results.filter((x) => x.status === "fulfilled").length, 1);
       assert.equal((await readMember(cafe.id, u.id)).m.visits.length, 2);
       if (i === 1) await send({ kind: "purchase", index: 4 });
+      if (i === 3) {
+        const owner = await prisma.user.findUniqueOrThrow({
+          where: { cafeId: cafe.id },
+        });
+        const cashier = await prisma.user.findUniqueOrThrow({
+          where: { email: "cashier@example.test" },
+        });
+        const exception = async (
+          kind: "freeze" | "resume" | "extend",
+          actorId: string,
+        ) => {
+          const version = (
+            await prisma.hybridConfig.findUniqueOrThrow({
+              where: { cafeId: cafe.id },
+            })
+          ).version;
+          return prisma.$transaction((tx) =>
+            record(
+              tx,
+              cafe.id,
+              u.id,
+              "demo",
+              branch,
+              randomUUID(),
+              command.parse({
+                kind,
+                target,
+                reason: "Synthetic review",
+                ...(kind === "extend" ? { days: 2 } : {}),
+              }),
+              version,
+              undefined,
+              actorId,
+            ),
+          );
+        };
+        for (const kind of ["freeze", "extend", "resume"] as const)
+          await assert.rejects(exception(kind, cashier.id), /Owner required/);
+        const before = (await readMember(cafe.id, u.id)).m.packs[0];
+        await exception("freeze", owner.id);
+        assert.equal(
+          await prisma.hybridActive.count({ where: { customerId: u.id } }),
+          1,
+        );
+        await assert.rejects(send({ ...op, repeat: true }), /frozen/);
+        await exception("extend", owner.id);
+        await exception("resume", owner.id);
+        const after = (await readMember(cafe.id, u.id)).m;
+        assert.equal(after.packs[0].used, before.used);
+        assert.equal(
+          after.packs[0].end,
+          before.end + 2 * 86400000 + after.history.at(-1)!.frozenMs!,
+        );
+        const audit = await prisma.hybridEvent.findMany({
+          where: {
+            customerId: u.id,
+            kind: { in: ["freeze", "extend", "resume"] },
+          },
+        });
+        assert.equal(audit.length, 3);
+        for (const e of audit) {
+          const { history } = (
+            e.payload as {
+              effects: {
+                history: {
+                  originalEnd: number;
+                  adjustedEnd: number;
+                  reason: string;
+                };
+              };
+            }
+          ).effects;
+          assert.ok(
+            history.originalEnd &&
+              history.adjustedEnd &&
+              history.reason &&
+              e.actor.includes(owner.id),
+          );
+        }
+      }
     }
   }
   console.log(JSON.stringify({ id: cafe.id, members }));

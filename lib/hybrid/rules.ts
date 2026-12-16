@@ -44,7 +44,11 @@ export const rulesSchema = z
     pointValue: z.number().positive().max(100),
     firstOnVisit: z.boolean(),
     queueOnVisit: z.boolean(),
-    earlyCompleted: z.boolean(),
+    packageExceptions: z.boolean().default(false),
+    freezeMessage: label.default("Package frozen"),
+    resumeMessage: label.default("Package resumed"),
+    extendMessage: label.default("Package extended"),
+    activationMessage: label.default("Package activated"),
     welcomeOnJoin: z.boolean(),
     packages: z
       .array(
@@ -125,14 +129,18 @@ export const oja: Rules = {
   months: 12,
   rate: 10,
   pointValue: 0.5,
-  firstOnVisit: false,
+  firstOnVisit: true,
   queueOnVisit: true,
-  earlyCompleted: false,
+  packageExceptions: true,
+  freezeMessage: "Package frozen",
+  resumeMessage: "Package resumed",
+  extendMessage: "Package extended",
+  activationMessage: "Package activated",
   welcomeOnJoin: false,
   packages: [4, 6, 8, 12, 16, 24].map((sessions, i) => ({
     sessions,
     price: [1800, 2600, 3400, 4800, 6000, 8400][i],
-    days: sessions < 12 ? 30 : 60,
+    days: sessions < 12 ? 30 : sessions === 12 ? 45 : 60,
     enabled: true,
   })),
   milestones: [
@@ -226,6 +234,8 @@ export const oja: Rules = {
 };
 export const starter: Rules = {
   ...oja,
+  packageExceptions: false,
+  firstOnVisit: false,
   standard: { ...oja.standard, title: "Standard", logo: "" },
   gold: { ...oja.gold, title: "Gold", logo: "" },
   packages: [],
@@ -251,6 +261,9 @@ export const command = z
       "join",
       "notice",
       "adjust",
+      "freeze",
+      "resume",
+      "extend",
     ]),
     tier: z.enum(["standard", "gold"]).optional(),
     index: z.number().int().min(0).max(99).optional(),
@@ -260,6 +273,7 @@ export const command = z
     shop: z.array(z.number().int().min(0).max(99)).max(25).default([]),
     target: id.optional(),
     reason: label.optional(),
+    days: int.max(1095).optional(),
     repeat: z.boolean().default(false),
     amount: z.number().int().min(-1000000).max(1000000).optional(),
   })

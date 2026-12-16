@@ -58,7 +58,9 @@ export async function POST(request: Request) {
       const due = u.marketingConsentAt
         ? reminders(m, r, now, cafe.timezone)
         : [];
-      const active = m.packs.find((p) => status(p, now) === "Active");
+      const active = m.packs.find((p) =>
+        ["Active", "Frozen"].includes(status(p, now)),
+      );
       if (
         m.stamps !== u.stamps ||
         balance(m, now) !== Number(u.pointsBalance) ||

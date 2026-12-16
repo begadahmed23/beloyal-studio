@@ -835,11 +835,13 @@ test("Alma updates the count silently when a missing-medication alert takes prio
 });
 test('Hybrid signs both tiers with same serial, QR, update service and custom message',async()=>{
  for(const gold of [false,true]){
- const h={title:gold?'OJA Gold Club':'OJA Standard Club',paper:gold?'#826636':'#FFFFEB',ink:gold?'#FFFFEB':'#486A59',logo:'/brands/oja/logo.jpg',gold,value:gold?'680':'4 / 10',label:gold?'Points':'Stamps',target:10,stamps:4,rewards:[{stamp:3}],detail:'Studio',message:'Visit recorded',expiry:'1 Jan'}
+ const h={title:gold?'OJA Gold Club':'OJA Standard Club',paper:gold?'#826636':'#FFFFEB',ink:gold?'#FFFFEB':'#486A59',logo:'/brands/oja/logo.jpg',gold,value:gold?'680':'4 / 10',label:gold?'Points':'Stamps',target:10,stamps:4,rewards:[{stamp:3}],detail:'Studio',message:'Visit recorded',expiryLabel:gold?'Validity':'Expires',expiry:gold?'Paused':'1 Jan'}
  const {createAppleWalletPass}=loader({'@/lib/hybrid/store':{walletData:async()=>h}})('lib/wallet/apple.ts')
  const files=unzipSync(await createAppleWalletPass({...member,cafe:{...member.cafe,slug:'oja-demo',businessType:'PILATES',loyaltyMode:'HYBRID'}}))
  const pass=JSON.parse(files['pass.json'])
  assert.equal(pass.serialNumber,member.id);assert.equal(pass.barcodes[0].message,'BL:'+member.publicToken)
+ assert.equal(pass.storeCard.secondaryFields[1].value,h.expiry)
+ assert.equal(pass.storeCard.secondaryFields[1].label,h.expiryLabel.toUpperCase())
  assert.equal(pass.storeCard.backFields[0].changeMessage,'%@');assert.equal(pass.storeCard.backFields[0].value,h.message)
  assert.ok(pass.webServiceURL)
  if(process.env.OJA_ART_DIR)fs.writeFileSync(path.join(process.env.OJA_ART_DIR,gold?'gold.png':'standard.png'),files['strip@3x.png'])

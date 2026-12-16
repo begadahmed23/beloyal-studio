@@ -13,7 +13,7 @@ function moduleAt(name) {
         target: ts.ScriptTarget.ES2022,
       },
     }).outputText,
-  )(out, require);
+  )(out, (id) => (id.startsWith("./") ? moduleAt(id.slice(2)) : module.require(id)));
   return out;
 }
 const { replay, available, balance, day, status } = moduleAt("engine"),
@@ -77,26 +77,27 @@ test("OJA discount, Gold, switch, active and queued, early upgrade, expiry, dupl
   a.equal(status(s.read(t + 31 * day).packs[0], t + 31 * day), "Expired");
   a.equal(
     s.add("attend", { target: "e6" }, t + 32 * day).packs[1].end,
-    t + 92 * day,
+    t + 77 * day,
   );
   a.equal(s.read(t + 100 * day).tier, "gold");
 });
 test("Cairo calendar, package attendance only, monthly carry across packages, reverse milestone", () => {
   const s = setup({ ...oja, queueOnVisit: false });
   s.add("purchase", { index: 2 });
+  s.add("attend", { target: "e0" });
   s.add("purchase", { index: 3 });
-  for (let i = 0; i < 8; i++) s.add("attend", { target: "e0" });
+  for (let i = 0; i < 7; i++) s.add("attend", { target: "e0" });
   a.equal(s.read().packs[1].start, t);
   a.equal(s.read().lots.at(-1).source, "monthly8");
   for (let i = 0; i < 4; i++)
-    s.add("attend", { target: "e1" }, Date.parse("2026-01-31T21:59Z"));
+    s.add("attend", { target: "e2" }, Date.parse("2026-01-31T21:59Z"));
   a.equal(s.read().lots.at(-1).source, "monthly12");
   s.add(
     "reverse",
     { reason: "wrong visit", target: "e13" },
     Date.parse("2026-01-31T21:59Z"),
   );
-  const m = s.add("attend", { target: "e1" }, Date.parse("2026-01-31T22:00Z"));
+  const m = s.add("attend", { target: "e2" }, Date.parse("2026-01-31T22:00Z"));
   a.equal(m.visits.at(-1).date, "2026-02-01");
   a.equal(m.lots.at(-1).source, "monthly8");
 });
@@ -116,6 +117,7 @@ test("Referral link, no signup bonus, circular rejection, first full price and q
 test("FIFO, original lifetime, spent-credit protection, reverse redemption then refund", () => {
   const s = setup();
   s.add("purchase", { index: 0 });
+  s.add("attend", { target: "e0" });
   s.add("purchase", { index: 2, shop: [0] }, t + day);
   a.deepEqual(
     s.read().lots.map((l) => l.left),
@@ -125,6 +127,7 @@ test("FIFO, original lifetime, spent-credit protection, reverse redemption then 
   a.throws(() => s.add("reverse", { target: "e0", reason: "refund" }, t + day));
   a.throws(() => s.add("redeem", { shop: [4] }, t + day));
   a.throws(() => s.add("redeem", { shop: [4] }, t + 370 * day));
+  s.add("reverse", { target: "e2", reason: "refund" }, t + day);
   s.add("reverse", { target: "e1", reason: "refund" }, t + day);
   a.equal(
     balance(
@@ -137,6 +140,7 @@ test("FIFO, original lifetime, spent-credit protection, reverse redemption then 
 test("Renewal activates on expiry without transferring any sessions", () => {
   const s = setup({ ...oja, queueOnVisit: false });
   s.add("purchase", { index: 0 });
+  s.add("attend", { target: "e0" });
   s.add("purchase", { index: 4 }, t + day);
   const m = s.read(t + 31 * day);
   a.equal(m.packs[1].start, t + 30 * day);
@@ -159,7 +163,7 @@ test("Manual switch preserves old gifts and balances, first discount cannot repe
   a.equal(s.add("redeem", { gifts: ["e4:stamp"] }).stamps, 5);
   a.throws(() => s.add("redeem", { gifts: ["e4:stamp"] }));
 });
-test("First-visit policy, welcome stamp and no early completion bonus unless configured", () => {
+test("First-visit policy, welcome stamp and no early completion bonus", () => {
   const s = setup({ ...oja, firstOnVisit: true, welcomeOnJoin: true });
   a.equal(s.add("join").stamps, 1);
   a.equal(s.add("purchase", { index: 0 }).packs[0].start, 0);
@@ -175,4 +179,116 @@ test("Reversing a spent bonus requires undoing dependent gifts", () => {
   a.throws(() => s.add("reverse", { target: "e0", reason: "error" }));
   s.add("reverse", { target: "e1", reason: "returned" });
   a.equal(balance(s.read(), t), 700);
+});
+const { display } = moduleAt("display"),
+  { reminders } = moduleAt("reminders");
+test("All OJA terms snapshot at sale, no clock or reminder until first attendance", () => {
+  a.deepEqual(
+    oja.packages.map((p) => p.days),
+    [30, 30, 30, 45, 60, 60],
+  );
+  for (const [index, p] of oja.packages.entries()) {
+    const s = setup();
+    const m = s.add("purchase", { index });
+    a.equal(status(m.packs[0], t), "Awaiting activation");
+    a.equal(m.packs[0].end, 0);
+    a.equal(display(m, oja, t).expiry, p.days + " days from first session");
+    a.equal(reminders(m, oja, t, "Africa/Cairo").length, 0);
+    a.equal(s.read(t + 200 * day).packs[0].used, 0);
+    const start = t + 200 * day;
+    const rows = [
+      ...s.rows,
+      {
+        ...s.rows[0],
+        key: "session",
+        at: start,
+        op: command.parse({ kind: "attend", target: "e0" }),
+        r: { ...oja, packages: [{ ...p, days: 99 }] },
+      },
+    ];
+    const n = replay(rows, start).get("a");
+    a.equal(n.packs[0].used, 1);
+    a.equal(n.packs[0].end, start + p.days * day);
+    a.equal(n.packs[0].start, start);
+    a.equal(n.stamps, 0);
+    a.match(n.message, /activated/);
+  }
+});
+test("Completing releases a queue without starting it. Completion removes the early bonus only", () => {
+  for (const early of [false, true]) {
+    const s = setup();
+    s.add("purchase", { index: 0 });
+    s.add("attend", { target: "e0" });
+    if (early)
+      a.equal(status(s.add("purchase", { index: 3 }).packs[1], t), "Queued");
+    for (let i = 0; i < 3; i++) s.add("attend", { target: "e0" });
+    if (!early) s.add("purchase", { index: 3 });
+    const n = s.read(t + 90 * day).packs[1];
+    a.equal(n.bonus, early ? 200 : 100);
+    a.equal(status(n, t + 90 * day), "Awaiting activation");
+    a.equal(n.start, 0);
+    const m = s.add("attend", { target: n.key }, t + 100 * day);
+    a.equal(m.packs[1].end, t + 145 * day);
+    a.equal(m.packs[1].used, 1);
+  }
+});
+test("Expiry boundary excludes early renewal and does not transfer unused sessions", () => {
+  const s = setup();
+  s.add("purchase", { index: 2 });
+  s.add("attend", { target: "e0" });
+  const m = s.add("purchase", { index: 3 }, t + 30 * day);
+  a.equal(m.packs[1].bonus, 100);
+  a.equal(m.packs[1].used, 0);
+  a.throws(() => s.add("attend", { target: "e0" }, t + 30 * day));
+});
+test("Paused packages hold their slot beyond expiry. Extensions and exact resume interval are audited", () => {
+  const s = setup(),
+    target = "e0",
+    reason = "Owner approved";
+  s.add("purchase", { index: 0 });
+  a.throws(() => s.add("freeze", { target, reason }));
+  s.add("attend", { target });
+  s.add("purchase", { index: 2 });
+  a.throws(() => s.add("freeze", { target }));
+  a.throws(() => s.add("extend", { target, reason, days: 0 }));
+  s.add("freeze", { target, reason }, t + 27 * day);
+  const later = t + 70 * day + 123456;
+  const frozen = s.read(later);
+  a.equal(status(frozen.packs[0], later), "Frozen");
+  a.equal(status(frozen.packs[1], later), "Queued");
+  a.match(display(frozen, oja, later).expiry, /Paused/);
+  a.equal(reminders(frozen, oja, later, "Africa/Cairo").length, 0);
+  for (const key of [target, "e2"])
+    a.throws(() => s.add("attend", { target: key }, later));
+  a.throws(() => s.add("freeze", { target, reason }, later));
+  const extended = s.add("extend", { target, reason, days: 2 }, later);
+  a.equal(extended.history.at(-1).originalEnd, t + 30 * day);
+  a.equal(extended.history.at(-1).adjustedEnd, t + 32 * day);
+  const resumed = s.add("resume", { target, reason }, later);
+  a.equal(resumed.packs[0].end, later + 5 * day);
+  a.equal(resumed.history.at(-1).frozenMs, 43 * day + 123456);
+  a.equal(resumed.history.at(-1).adjustedEnd, later + 5 * day);
+  a.equal(resumed.packs[1].start, 0);
+  a.throws(() => s.add("resume", { target, reason }, later));
+  a.equal(s.add("attend", { target }, later).packs[0].used, 2);
+  a.equal(
+    status(s.read(later + 5 * day).packs[1], later + 5 * day),
+    "Awaiting activation",
+  );
+});
+test("Exceptions off, expired targets, completed packages and repeated adjustments", () => {
+  for (const enabled of [false, true]) {
+    const s = setup({ ...oja, packageExceptions: enabled }),
+      args = { target: "e0", reason: "Owner decision" };
+    s.add("purchase", { index: 0 });
+    s.add("attend", args);
+    if (enabled) {
+      s.add("extend", { ...args, days: 1 });
+      s.add("extend", { ...args, days: 2 });
+      a.equal(s.read().packs[0].end, t + 33 * day);
+    } else a.throws(() => s.add("extend", { ...args, days: 1 }));
+    a.throws(() => s.add("freeze", args, t + 34 * day));
+    for (let i = 0; i < 3; i++) s.add("attend", args);
+    a.throws(() => s.add("extend", { ...args, days: 1 }));
+  }
 });

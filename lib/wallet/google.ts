@@ -185,8 +185,8 @@ export async function sendGoogleWalletMessage(id: string, campaignId: string, bu
   if (!response.ok) throw new GoogleWalletError("message", response.status);
   return true;
 }
-export function hybridGoogleFields(h:{title:string,label:string,value:string,detail:string,expiry:string,message:string}) {
- return {loyaltyPoints:{label:h.title+" · "+h.label,balance:{string:h.value}},textModulesData:[{id:"status",header:h.detail,body:"Expires · "+h.expiry},{id:"update",header:"Club update",body:h.message||h.title}]}
+export function hybridGoogleFields(h:{title:string,label:string,value:string,detail:string,expiryLabel?:string,expiry:string,message:string}) {
+ return {loyaltyPoints:{label:h.title+" · "+h.label,balance:{string:h.value}},textModulesData:[{id:"status",header:h.detail,body:(h.expiryLabel??"Expires")+" · "+h.expiry},{id:"update",header:"Club update",body:h.message||h.title}]}
 }
 async function currentObject(member:WalletMember,settings?:GoogleLocation){
  const object=googleWalletObject(member,settings)

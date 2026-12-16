@@ -9,9 +9,10 @@ const labels: Record<string, string> = {
   months: "Points lifetime (months)",
   target: "Stamp target",
   cycleDays: "Stamp validity (days)",
-  firstOnVisit: "Activate first package at attendance",
-  queueOnVisit: "Activate renewal at attendance",
-  earlyCompleted: "Early bonus after completion",
+  firstOnVisit: "Start a new package on first attendance",
+  queueOnVisit: "Start a queued package on first attendance",
+  packageExceptions: "Owner-only freeze and extension exceptions",
+  days: "Validity (days)",
   welcomeOnJoin: "Welcome stamp at signup",
   leadDays: "Reminder lead (days)",
   inactiveDays: "Inactive after (days)",
@@ -113,7 +114,7 @@ export function Editor({
             type="button"
             onClick={() =>
               confirm(
-                "Load the OJA palette, rewards and provisional policies into this draft?",
+                "Load the OJA palette, rewards and confirmed activation rules into this draft?",
               ) && set(oja)
             }
           >
@@ -122,9 +123,9 @@ export function Editor({
         )}
       </div>
       <p>
-        Review provisional rules before activation. Saving changes future
-        transactions. Active cycles and purchased packages keep their original
-        terms.
+        OJA uses 30, 45 and 60 days pending calendar confirmation. Changes
+        affect future transactions. Active cycles and purchased packages keep
+        their original terms.
       </p>
       <div className="gridx">{fields(r, (k, v) => set({ ...r, [k]: v }))}</div>
       {["Web", "Apple Wallet", "Google Wallet"].map((p) => (
@@ -161,17 +162,20 @@ export function Editor({
                   {
                     key: "preview",
                     sessions: 12,
-                    days: 60,
+                    days: r.packages.find((p) => p.sessions === 12)?.days ?? 45,
                     price: 4800,
                     paid: 4800,
                     bonus: 200,
                     points: 480,
                     start: now,
-                    end: now + 60 * day,
+                    end:
+                      now +
+                      (r.packages.find((p) => p.sessions === 12)?.days ?? 45) *
+                        day,
                     used: 4,
                     at: now,
                     enabled: true,
-                    onVisit: false,
+                    onVisit: true,
                   },
                 ]
               : [];
