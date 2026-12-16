@@ -1,4 +1,4 @@
-import { ribbon, champagnePaper } from "@/lib/hybrid/ribbon";
+import { ribbon, ribbonGold, champagnePaper } from "@/lib/hybrid/ribbon";
 import { renderWalidStrip } from "@/lib/wallet/walid-artwork";
 import { ALMA_CAFE_ID } from "../pharmacy/alma";
 import { LOURAN_HEADER_HEIGHT, LOURAN_HEADER_WIDTH, renderLouranCrest, renderLouranHeader, renderLouranStrip } from "./louran-artwork";
@@ -165,7 +165,7 @@ export async function createAppleWalletPass(
       // Wallet crops the strip horizontally on some devices. Keep all copy in the center 60%.
       const note = club.studioNote;
       const art = ribbon(true);
-      const layers = [{input:await textImage(line,666,49,"#163F34"),left:229,top:72}];
+      const layers = [{input:await textImage(line,666,49,ribbonGold),left:229,top:72}];
       if(note){
         const words=note.split(" ");
         let split=1;
@@ -174,7 +174,7 @@ export async function createAppleWalletPass(
              Math.abs(words.slice(0,split).join(" ").length-note.length/2)) split=i;
         }
         const copy=note.length>30 ? words.slice(0,split).join(" ")+"\n"+words.slice(split).join(" ") : note;
-        const text=await sharp({text:{text:`<span foreground="#214637">${escape(copy)}</span>`,
+        const text=await sharp({text:{text:`<span foreground="${ribbonGold}">${escape(copy)}</span>`,
           font:"DejaVu Sans 38",fontfile,rgba:true,align:"centre",spacing:7}})
           .resize(666,104,{fit:"inside",withoutEnlargement:true}).png().toBuffer({resolveWithObject:true});
         layers.push({input:text.data,left:Math.floor((1125-text.info.width)/2),top:Math.floor(253-text.info.height/2)});

@@ -1,6 +1,6 @@
 "use client";
 import { MemberRewards } from "./MemberRewards";
-import { ribbon, champagnePaper, champagneSilk } from "@/lib/hybrid/ribbon";
+import { ribbon, ribbonGold, champagnePaper, champagneSilk } from "@/lib/hybrid/ribbon";
 import { pointSource, condition } from "@/lib/hybrid/bonus";
 import { useState } from "react";
 import QRCode from "react-qr-code";
@@ -41,8 +41,8 @@ export function ClubCard({
       background:`center / cover url("data:image/svg+xml,${encodeURIComponent(ribbon(true))}")`,
       margin:platform==="Apple Wallet"?"18px -24px":"16px 0",borderRadius:platform==="Apple Wallet"?0:14,
     }}>
-      <span style={{position:"absolute",insetInline:"18%",top:"26%",transform:"translateY(-50%)",textAlign:"center",fontSize:"5.2cqw",color:"#163F34"}}>{d.detail}</span>
-      {d.studioNote && <span style={{position:"absolute",insetInline:"19%",top:"69%",transform:"translateY(-50%)",textAlign:"center",textWrap:"balance",fontSize:d.studioNote.length>60?"2.65cqw":"3.5cqw",color:"#214637",lineHeight:1.2,overflowWrap:"anywhere"}}>{d.studioNote}</span>}
+      <span style={{position:"absolute",insetInline:"18%",top:"26%",transform:"translateY(-50%)",textAlign:"center",fontSize:"5.2cqw",color:ribbonGold}}>{d.detail}</span>
+      {d.studioNote && <span style={{position:"absolute",insetInline:"19%",top:"69%",transform:"translateY(-50%)",textAlign:"center",textWrap:"balance",fontSize:d.studioNote.length>60?"2.65cqw":"3.5cqw",color:ribbonGold,lineHeight:1.2,overflowWrap:"anywhere"}}>{d.studioNote}</span>}
     </div>
   );
   if (platform === "Apple Wallet") {
