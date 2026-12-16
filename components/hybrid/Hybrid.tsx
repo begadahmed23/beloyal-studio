@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useCallback } from "react";
+import { useRef, useEffect, useState, useCallback } from "react";
 import {
   Users,
   CalendarCheck,
@@ -901,6 +901,27 @@ function Checkout({
   const referral = referralTarget(code, true);
   const gold = m.tier === "gold";
   const [view, setTask] = useState("");
+  const panel = useRef<HTMLDivElement>(null);
+  const previousView = useRef("");
+  useEffect(() => {
+    if (previousView.current === view) return;
+    previousView.current = view;
+    const title = panel.current?.querySelector<HTMLElement>("[data-panel-title]");
+    title?.focus({ preventScroll: true });
+    title?.scrollIntoView({ block: "start" });
+  }, [view]);
+  function openAction(next: string, gift?: string) {
+    select(gift ? [gift] : []);
+    buy([]);
+    cut("");
+    amount("");
+    adjust(null);
+    setManual("");
+    setNote("");
+    setDirection("add");
+    change(r.packages.findIndex(p => p.enabled));
+    setTask(next);
+  }
   const task = view === "store" ? "redeem" : view;
   const allowance = d.admin ? 1000000 : receptionRemaining(m, r, t, d.zone);
   function send(op: Partial<Command>, title: string) {
@@ -947,7 +968,16 @@ function Checkout({
     );
   }
   return (
-    <div className="box">
+    <div className="box member-checkout" ref={panel}
+      onClick={(event) => {
+        const summary = (event.target as Element).closest("summary");
+        if (!summary) return;
+        requestAnimationFrame(() => {
+          const group = summary.closest("details");
+          if (group?.open && (group.getBoundingClientRect().bottom > window.innerHeight - 20 || summary.getBoundingClientRect().top > window.innerHeight * 0.55))
+            summary.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+        });
+      }}>
       {pending && (
         <dialog
           className="confirm-club"
@@ -994,6 +1024,8 @@ function Checkout({
           </form>
         </dialog>
       )}
+      {!task && <>
+      <div className="member-identity" data-panel-title tabIndex={-1}>
       <small>
         {r[m.tier].title} · {u.memberNumber}
       </small>
@@ -1015,6 +1047,7 @@ function Checkout({
             " package visits this month"
           : m.stamps + " / " + (m.stamps ? m.target : r.target) + " stamps"}
       </p>
+      </div>
       {gold &&
         [active, queued].map(
           (p) =>
@@ -1131,7 +1164,7 @@ function Checkout({
           {
             key: "purchase",
             label: m.packs.length ? "Renew package" : "Sell package",
-            hint: queued ? "Already queued" : "Points automatic",
+            hint: queued ? (active ? "Next package queued" : "Start package first") : "Points automatic",
             icon: Layers,
           },
           {
@@ -1161,35 +1194,36 @@ function Checkout({
             <button
               key={key}
               aria-label={label}
-              aria-pressed={key === task}
-              disabled={busy}
-              onClick={() => {
-                select([]);
-                buy([]);
-                cut("");
-                amount("");
-                adjust(null);
-                setManual("");
-                setNote("");
-                setDirection("add");
-                setTask(task === key ? "" : key);
-              }}
+              disabled={busy || (key === "purchase" && !!queued)}
+              onClick={() => openAction(key)}
             >
+              <ChevronRight className="action-arrow" size={17} />
               <Icon size={20} />
               <b>{label}</b>
               <span>{hint}</span>
             </button>
           ))}
       </div>
+      </>}
       {!!task && (
-        <section key={task} className="checkout-action">
+        <section key={view} className="checkout-action">
+          <div className="action-heading" data-panel-title tabIndex={-1}>
+            <button disabled={busy} onClick={() => openAction("")}>
+              <ArrowLeft size={16}/> All actions
+            </button>
+            <small>{u.name} · {u.memberNumber} · {balance(m,t)} pts</small>
+            <h3>{task === "single" ? "Add stamp" : task === "purchase"
+              ? (m.packs.length ? "Renew package" : "Sell package")
+              : task === "award" ? "Give bonus" : view === "store" ? "Use saved points"
+              : gold ? "Points rewards" : "Give gift"}</h3>
+          </div>
           {task === "award" ? (
             <>
-              <h3>
+              <b>
                 {d.admin
                   ? "Give or correct points"
                   : "Give extra points · " + allowance + " left today"}
-              </h3>
+              </b>
               <p>
                 {d.admin
                   ? "Use this for a special award or correction."
@@ -1271,7 +1305,37 @@ function Checkout({
                   Standard.
                 </p>
               )}
-              {task === "redeem" && gold && <h3>Points rewards</h3>}
+
+              {task === "purchase" && (
+                  <label>
+                    Package
+                    <select
+                      value={index}
+                      onChange={(e) => change(Number(e.target.value))}
+                    >
+                      {r.packages.map(
+                        (p, i) =>
+                          p.enabled && (
+                            <option key={i} value={i}>
+                              {p.sessions} sessions · {p.days} days · EGP{" "}
+                              {p.price}
+                            </option>
+                          ),
+                      )}
+                    </select>
+                  </label>
+              )}
+              {task === "single" && (
+                  <label>
+                    Single price · EGP
+                    <input
+                      type="number"
+                      min="1"
+                      value={price}
+                      onChange={(e) => amount(e.target.value)}
+                    />
+                  </label>
+              )}
               {((!gold && task === "redeem") ||
                 valid.some(
                   (g) => task === "redeem" || task === usage(g.type),
@@ -1323,9 +1387,7 @@ function Checkout({
                         ) : task === "redeem" ? (
                           <button
                             onClick={() => {
-                              select([g.key]);
-                              buy([]);
-                              setTask(usage(g.type));
+                              openAction(usage(g.type), g.key);
                             }}
                           >
                             Apply to{" "}
@@ -1350,7 +1412,7 @@ function Checkout({
                             {usage(g.type) === "single"
                               ? "single session"
                               : "package purchase"}{" "}
-                            below
+
                           </label>
                         )}
                       </div>
@@ -1361,7 +1423,7 @@ function Checkout({
                 <>
                   {(gold || view === "store" || task === "purchase") &&
                     r.shop.some((s) => s.enabled && usage(s.type) === task) && (
-                      <details>
+                      <details open={task === "redeem"}>
                         <summary>Spend points · {shop.length} selected</summary>
                         {r.shop.map(
                           (s, i) =>
@@ -1431,15 +1493,7 @@ function Checkout({
               )}
               {task === "single" && (
                 <div>
-                  <label>
-                    Single price · EGP
-                    <input
-                      type="number"
-                      min="1"
-                      value={price}
-                      onChange={(e) => amount(e.target.value)}
-                    />
-                  </label>
+
                   {price && matches("single") && (
                     <p>Pay EGP {due(+price)} · 1 stamp</p>
                   )}
@@ -1460,23 +1514,7 @@ function Checkout({
               )}
               {task === "purchase" && (
                 <div>
-                  <label>
-                    Package
-                    <select
-                      value={index}
-                      onChange={(e) => change(Number(e.target.value))}
-                    >
-                      {r.packages.map(
-                        (p, i) =>
-                          p.enabled && (
-                            <option key={i} value={i}>
-                              {p.sessions} sessions · {p.days} days · EGP{" "}
-                              {p.price}
-                            </option>
-                          ),
-                      )}
-                    </select>
-                  </label>
+
                   {queued ? (
                     <p>
                       Next package already purchased. Record its first session
@@ -1527,6 +1565,8 @@ function Checkout({
           )}
         </section>
       )}
+      {!task && <div className="member-more">
+      <small>More options</small>
       <details>
         <summary>
           {!m.ref && !m.visits.length && !m.packs.length
@@ -1581,32 +1621,25 @@ function Checkout({
       <details>
         <summary>Other transactions</summary>
         <button
-          disabled={busy}
-          onClick={() => {
-            buy([]);
-            select([]);
-            cut("");
-            amount("");
-            setTask(gold ? "single" : "purchase");
-          }}
+          disabled={busy || (!gold && !!queued)}
+          onClick={() => openAction(gold ? "single" : "purchase")}
         >
           {gold
             ? "Paid single · switch to Standard"
-            : "Buy package · switch to Gold"}
+            : queued ? "Package already waiting to start" : "Buy package · switch to Gold"}
         </button>
         {!gold && balance(m, t) > 0 && (
           <button
             disabled={busy}
-            onClick={() => {
-              buy([]);
-              select([]);
-              setTask("store");
-            }}
+            onClick={() => openAction("store")}
           >
             Use saved points
           </button>
         )}
       </details>
+      <details>
+      <summary>Change membership</summary>
+      <p>Switch tiers without recording a sale or visit.</p>
       <button
         disabled={busy}
         onClick={() =>
@@ -1618,6 +1651,7 @@ function Checkout({
       >
         Switch to {gold ? r.standard.title : r.gold.title}
       </button>
+      </details>
       {gold && (
         <details>
           <summary>Points & bonuses</summary>
@@ -1742,6 +1776,7 @@ function Checkout({
           </p>
         ))}
       </details>
+      </div>}
     </div>
   );
 }

@@ -567,3 +567,44 @@
 .hy .reward-entry summary:after{content:"+";font-size:20px}
 .hy .reward-entry[open] summary:after{content:"−"}
 .hy .reward-entry .gridx{margin-top:14px}
+
+/* Reception member view */
+.hy .member-checkout { overflow-wrap:anywhere; }
+.hy .member-checkout [data-panel-title], .hy .member-checkout summary { scroll-margin-top:90px; }
+.hy .member-identity, .hy .action-heading {
+  background:#153f34; color:#fffdf1; padding:16px 18px; border-radius:15px;
+}
+.hy .member-checkout [data-panel-title]:focus { outline:none }
+.hy .member-checkout [data-panel-title] small { color:#e8d9af; display:block; line-height:1.5 }
+.hy .member-checkout [data-panel-title] h3 { margin:4px 0; font-size:22px; color:inherit }
+.hy .member-identity p {color:#ddece4; margin:4px 0; font-size:13px}
+.hy .member-identity p:last-child {color:white;font-size:15px;font-weight:600;border-top:1px solid #ffffff38;padding-top:10px;margin-top:12px}
+.hy .member-checkout .quick-actions {grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr))}
+.hy .member-checkout .quick-actions button {position:relative; align-content:start; min-height:100px}
+.hy .action-arrow {position:absolute;right:12px;top:15px}
+.hy .member-checkout .checkout-action {padding:0; border:0}
+.hy .action-heading {margin-bottom:16px}
+.hy .action-heading button {display:inline-flex;align-items:center;gap:6px;background:#ffffff15;color:white;border-color:#ffffff42;margin:0 0 12px;padding:8px 12px}
+.hy .action-heading button:hover {background:#ffffff30}
+.hy .member-checkout details {border:1px solid #d9e4de;border-radius:13px;padding:0 13px;background:#fff}
+.hy .member-checkout summary {display:flex;align-items:center;gap:8px;list-style:none;margin:0 -13px;padding:14px 13px;font-size:14px;line-height:1.4;color:#244c40}
+.hy .member-checkout summary::-webkit-details-marker {display:none}
+.hy .member-checkout summary::after {content:""; margin:0 5px 4px auto;width:8px;height:8px;flex:none;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.hy .member-checkout details[open] {border-color:#81a593; padding-bottom:10px; box-shadow:0 4px 10px #143a3009}
+.hy .member-checkout details[open]>summary {background:#e5f2ea;border-radius:12px 12px 0 0;border-bottom:1px solid #b7d3c4;margin-bottom:9px}
+.hy .member-checkout details[open]>summary::after {transform:rotate(225deg);margin-bottom:-3px}
+.hy .checkout-action label:has(input[type=checkbox]) {display:flex;align-items:center;padding:9px 6px;border:1px solid #dee8e2;border-radius:10px;cursor:pointer}
+.hy .checkout-action label:has(input:checked) {background:#ebf6ef;border-color:#478264}
+.hy .checkout-action label:has(input:disabled) {color:#687970;background:#f4f6f5;cursor:default}
+.hy .checkout-action input[type=checkbox] {flex:none;width:18px;height:18px}
+@media (prefers-reduced-motion:no-preference) {
+  .hy .member-checkout summary::after {transition:transform .2s ease}
+  .hy .checkout-action, .hy .member-identity {animation:member-enter .2s ease-out}
+  .hy .member-checkout details[open] > :not(summary) {animation:member-enter .22s ease-out}
+  @supports (interpolate-size:allow-keywords) {
+    .hy .member-checkout details {interpolate-size:allow-keywords}
+    .hy .member-checkout details::details-content {block-size:0;overflow:clip;transition:block-size .24s ease,content-visibility .24s allow-discrete}
+    .hy .member-checkout details[open]::details-content {block-size:auto}
+  }
+}
+@keyframes member-enter {from {opacity:0;transform:translateY(-7px)} to {opacity:1;transform:translateY(0)}}
