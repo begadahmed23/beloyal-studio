@@ -41,9 +41,10 @@ export function ClubCard({
       d.ink.toUpperCase() === "#213F35";
     const background = champagne ? "#EBD199" : d.paper,
       color = champagne ? "#12392F" : d.ink;
-    const ink = oja ? (d.gold ? "#F8D996" : "#FFFFEB") : color;
+    const ink = oja && d.gold ? "#F8D996" : color;
     const total = d.gold ? (d.pack?.sessions ?? 0) : d.target,
       filled = d.gold ? total - (d.pack?.used ?? 0) : m.stamps;
+    const grid = oja && !d.gold && total >= 7 && total <= 12;
     return (
       <div className="club">
         <article style={{ background, color }}>
@@ -76,7 +77,7 @@ export function ClubCard({
               </p>
             </div>
           </header>
-          <div style={{ textAlign: "center", paddingBlock: 28, ...(oja ? {margin:"18px -24px", padding:"18px 32px 25px", color:ink, backgroundImage:`url("data:image/svg+xml,${encodeURIComponent(ribbon(d.gold))}")`,backgroundSize:"100% 100%"} : {}) }}>
+          <div style={{ textAlign: "center", paddingBlock: 28, ...(grid ? {display:"flex",flexDirection:"column" as const} : {}), ...(oja && d.gold ? {margin:"18px -24px", padding:"18px 32px 25px", color:ink, backgroundImage:`url("data:image/svg+xml,${encodeURIComponent(ribbon(d.gold))}")`,backgroundSize:"100% 100%"} : {}) }}>
             <small style={{visibility:oja && d.gold ? "hidden":"visible"}}>
               {d.gold
                 ? "Package balance"
@@ -85,7 +86,10 @@ export function ClubCard({
                   : "Next reward"}
             </small>
             <p style={{ fontSize: oja ? 16 : 19, marginBlock: 12 }}>{d.detail}</p>
-            <div style={{ display: "flex", gap: 4 }}>
+            <div style={grid ? {
+              order:-1, display:"grid", gridTemplateColumns:`repeat(${Math.ceil(total/2)},1fr)`,
+              gap: "10px 0", justifyItems:"center", marginBottom:16
+            } : {display:"flex",gap:4}}>
               {total > 12 ? (
                 <progress
                   style={{ width: "100%", accentColor: ink }}
@@ -100,9 +104,10 @@ export function ClubCard({
                       flex: 1,
                       borderRadius: 8,
                       fontSize: 13,
-                      height: d.gold ? 6 : 22,
+                      height: d.gold ? 6 : grid ? 28 : 22,
+                      ...(grid ? {width:28,lineHeight:"28px",borderRadius:10,fontSize:17} : {}),
                       background: i < filled ? ink : ink + "33",
-                      color: i < filled ? (oja ? "#20473B":background) : ink,
+                      color: i < filled ? (oja && d.gold ? "#20473B":background) : ink,
                     }}
                   >
                     {!d.gold &&
