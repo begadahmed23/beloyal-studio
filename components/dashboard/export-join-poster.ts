@@ -14,7 +14,7 @@ export async function exportJoinPoster(
   tagline: string,
   progress: string,
   reward: string,
-  brand?: "mb-vape" | "gourmeal" | "firey-nash" | "black-gold",
+  brand?: "oja" | "mb-vape" | "gourmeal" | "firey-nash" | "black-gold",
 ): Promise<Blob> {
   const qr = poster.querySelector("svg");
   const modules = qr?.viewBox.baseVal.width;
@@ -42,7 +42,29 @@ export async function exportJoinPoster(
 
   const logo = poster.querySelector("img");
   if (logo) await logo.decode().catch(() => {});
-  if (brand === "firey-nash") {
+  if (brand === "oja") {
+    if (!logo?.naturalWidth) throw new Error("OJA wordmark unavailable.");
+    const ink = "#213F35";
+    context.fillStyle = "#FFFFEB";
+    context.fillRect(0, 0, POSTER_WIDTH, POSTER_HEIGHT);
+    const height = 176 * logo.naturalHeight / logo.naturalWidth;
+    context.drawImage(logo, 122, 91 - height / 2, 176, height);
+    context.fillStyle = ink;
+    context.font = "38px Georgia, serif";
+    context.fillText("Scan to join", 210, 190);
+    text(tagline, 225, 14, 500, "#486A59");
+    context.fillStyle = "#FFFFFF";
+    context.beginPath();
+    context.roundRect(70, 254, 280, 280, 24);
+    context.fill();
+    context.fillStyle = ink;
+    context.font = "23px Georgia, serif";
+    context.fillText("One card, two clubs", 210, 578);
+    text(progress + " " + reward, 609, 14, 500, ink);
+    context.fillStyle = "#EBD5A5";
+    context.fillRect(0, 651, 420, 69);
+    text("Powered by getbeloyal.app", 685, 12, 500, ink);
+  } else if (brand === "firey-nash") {
     if (!logo?.naturalWidth || !logo.naturalHeight) throw new Error("Firey Nash wordmark is unavailable.");
     drawFireyJoinPoster(context, logo, tagline);
   } else if (brand === "black-gold") {
@@ -131,8 +153,8 @@ export async function exportJoinPoster(
   context.save();
   context.setTransform(pixelsPerModule, 0, 0, pixelsPerModule,
     Math.floor((canvas.width - qrSize) / 2),
-    brand ? Math.floor((({ gourmeal: 378, "mb-vape": 363, "firey-nash": 351, "black-gold": 390 })[brand]) * scale - qrSize / 2) : 251 * scale);
-  context.fillStyle = brand === "gourmeal" ? GOURMEAL.green : "#111";
+    brand ? Math.floor((({ oja: 394, gourmeal: 378, "mb-vape": 363, "firey-nash": 351, "black-gold": 390 })[brand]) * scale - qrSize / 2) : 251 * scale);
+  context.fillStyle = brand === "oja" ? "#183A30" : brand === "gourmeal" ? GOURMEAL.green : "#111";
   context.fill(new Path2D(path));
   context.restore();
 

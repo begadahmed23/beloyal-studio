@@ -28,16 +28,18 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
   const gourmeal = isGourmeal(cafe);
   const firey = cafe.slug === fireyNashBrand.slug;
   const blackGold = savedThemeName === BLACK_GOLD_THEME;
-  const brand = blackGold ? "black-gold" : firey ? "firey-nash" : gourmeal ? "gourmeal" : mbVape ? "mb-vape" : undefined;
+  const hybrid = cafe.loyaltyMode === "HYBRID";
+  const oja = hybrid && cafe.logoUrl === "/brands/oja/logo.jpg";
+  const brand = oja ? "oja" : blackGold ? "black-gold" : firey ? "firey-nash" : gourmeal ? "gourmeal" : mbVape ? "mb-vape" : undefined;
   const logoUrl = cafe.logoUrl;
   const posterLogoUrl = logoUrl === `https://getbeloyal.app${LOURAN_LOGO_PATH}` ? LOURAN_CREST_PATH : logoUrl;
   const isBarbershop = cafe.businessType === "BARBERSHOP";
 
   const tagline = location?.name ?? (firey || gourmeal ? "Loyalty card" : isBarbershop ? "Sharp style. Loyal clients." : cafe.businessType === "CAFE" ? "Let coffee connect us" : "Member rewards");
   const points = cafe.loyaltyMode === "POINTS";
-  const progress = firey ? "" : points ? "Join the rewards program." : gourmeal ? `Collect ${getLoyaltyProgressTarget(cafe)} stamps.` : `Collect ${isBarbershop ? "visits" : "stamps"}.`;
+  const progress = hybrid ? "Stamps for singles." : firey ? "" : points ? "Join the rewards program." : gourmeal ? `Collect ${getLoyaltyProgressTarget(cafe)} stamps.` : `Collect ${isBarbershop ? "visits" : "stamps"}.`;
   const rewardName = cafe.rewardName?.trim() || "a reward";
-  const reward = points ? "" : gourmeal && rewardName.toLowerCase() === "free drink"
+  const reward = hybrid ? "Points for packages." : points ? "" : gourmeal && rewardName.toLowerCase() === "free drink"
     ? "Get a free drink."
     : mbVape ? `Earn ${/[.!?]$/.test(rewardName) ? rewardName : rewardName + "."}` : `Earn ${rewardName.toLowerCase()}.`;
   const filename = gourmeal
@@ -87,7 +89,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
   const currentPreview = brandedPreview?.key === posterKey ? brandedPreview : null;
   const brandedPosterUrl = currentPreview?.url;
   const saveUrl = brand ? brandedPosterUrl : downloadUrl;
-  const posterAlt = firey
+  const posterAlt = oja ? `${cafe.name} · ${tagline}. Scan to join. Stamps for singles and points for packages.` : firey
     ? `${cafe.name} loyalty signup poster. ${tagline}. ${fireyJoinPosterCopy.title}. ${fireyJoinPosterCopy.instruction}`
     : `${cafe.name} loyalty signup poster. ${progress} ${reward} ${JOIN_POSTER_CREDIT.title} ${JOIN_POSTER_CREDIT.domain}.`;
 
@@ -347,9 +349,9 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
             {brand ? (
               <>
                 <div ref={posterRef} className="sr-only" aria-hidden="true">
-                  {(mbVape || firey || (blackGold && logoUrl)) && (
+                  {(oja || mbVape || firey || (blackGold && logoUrl)) && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={firey ? fireyNashBrand.wordmark : blackGold ? posterLogoUrl ?? undefined : MB_VAPE_LOGO_URL} crossOrigin={blackGold ? "anonymous" : undefined} alt="" />
+                    <img src={oja ? logoUrl ?? undefined : firey ? fireyNashBrand.wordmark : blackGold ? posterLogoUrl ?? undefined : MB_VAPE_LOGO_URL} crossOrigin={blackGold ? "anonymous" : undefined} alt="" />
                   )}
                   <QRCode value={joinUrl} size={210} level="H" />
                 </div>

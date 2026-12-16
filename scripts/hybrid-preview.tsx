@@ -92,7 +92,7 @@ function Demo() {
           Synthetic members only. Changes stay in this tab until you reload. Use
           12345678 for demo redemptions.
         </p>
-        {["Cards", "Owner", "Reception", "Studio"].map((k) => (
+        {["Cards", "Join & QR", "Owner", "Reception", "Studio"].map((k) => (
           <button
             key={k}
             className={tab === k ? "active" : ""}
@@ -157,6 +157,34 @@ function Demo() {
             />
           ))}
         </div>
+      ) : tab === "Join & QR" ? (
+        <section>
+          <p className="hy">
+            Test screenshots only. This QR points to the local test studio.
+            Download the live poster from Join QR after release.
+          </p>
+          <div
+            style={{
+              display: "flex",
+              gap: 22,
+              flexWrap: "wrap",
+              alignItems: "start",
+              justifyContent: "center",
+            }}
+          >
+            {["Join", "QR-Review"].map((name) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                key={name}
+                alt={
+                  name === "Join" ? "Mobile enrollment" : "Branch signup poster"
+                }
+                src={"OJA-" + name + ".png"}
+                style={{ width: "100%", maxWidth: 390, borderRadius: 22 }}
+              />
+            ))}
+          </div>
+        </section>
       ) : (
         <Hybrid
           key={tab}

@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { isStrongPassword, passwordLength, passwordRequirements } from "@/lib/auth/password-policy";
 import { businessTypeLabels, getBusinessTerminology } from "@/lib/business/terminology";
+import { matchesOjaPreset } from "@/lib/hybrid/preset";
 import ThemeGallery from "@/components/theme/ThemeGallery";
 import { branchQuote, fireyNashBrand, isFireyNashName, restaurantCategories } from "@/lib/business/points";
 import { DEFAULT_DASHBOARD_THEME, isRestaurantPalette } from "@/lib/cafe-theme";
@@ -69,6 +70,7 @@ export default function CreateCafeDialog({
   const terminology =
     getBusinessTerminology(businessType);
   const businessLabel = businessTypeLabels[businessType];
+  const ojaPreset = matchesOjaPreset(businessType, loyaltyMode, cafeName);
   const pharmacy = businessType === "PHARMACY";
   const firey = businessType === "RESTAURANT" && isFireyNashName(cafeName);
 
@@ -510,7 +512,7 @@ export default function CreateCafeDialog({
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="text-sm">Loyalty mode
                 <select className={inputClassName} value={loyaltyMode} disabled={firey || pharmacy} onChange={event => setLoyaltyMode(event.target.value as typeof loyaltyMode)}>
-                  <option value="STAMPS">Stamps</option><option value="POINTS">Points</option>{!pharmacy && !firey && <option value="HYBRID">Hybrid · configure after creation</option>}
+                  <option value="STAMPS">Stamps</option><option value="POINTS">Points</option>{!pharmacy && !firey && <option value="HYBRID">Hybrid</option>}
                 </select>
               </label>
               {businessType === "RESTAURANT" && <label className="text-sm">Food category
@@ -594,10 +596,15 @@ export default function CreateCafeDialog({
               </div>
 
             </div>
-            <div className="mt-5">
+            {ojaPreset ? (
+              <div role="status" className="mt-5 rounded-2xl bg-[#FFFFEB] p-4 text-sm text-[#304C3F]">
+                <strong>OJA Pilates included</strong>
+                <p>Standard and Gold cards, 6 packages, stamps, rewards and bonuses will be set up automatically. Edit them anytime in Hybrid settings.</p>
+              </div>
+            ) : <div className="mt-5">
               <p className="mb-2 text-sm font-medium text-[#48484D]">Dashboard theme</p>
               {pharmacy ? <p className="text-sm text-[#686871]">Burgundy, cream and gold</p> : <ThemeGallery businessType={businessType} value={theme} onChange={setTheme} disabled={loading} />}
-            </div>
+            </div>}
 
             <div className="mt-5 flex items-start gap-3 rounded-xl border border-black/[0.06] bg-gradient-to-r from-[#F4F5F6] to-[#FAFAFB] px-4 py-3.5">
               <CheckCircle2

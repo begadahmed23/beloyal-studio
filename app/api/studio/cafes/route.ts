@@ -1,4 +1,5 @@
-import {starter} from "@/lib/hybrid/rules";
+import { matchesOjaPreset } from "@/lib/hybrid/preset";
+import { oja, starter } from "@/lib/hybrid/rules";
 import { z } from "zod";
 import { PHARMACY_COLORS } from "@/lib/pharmacy/branding";
 import { dashboardPaletteSelect, dashboardPaletteUpdate, getDashboardPalette } from "@/lib/business/dashboard-palette";
@@ -576,7 +577,7 @@ export async function POST(
       return NextResponse.json({ message: `Enter a whole number of stores, at least ${minimumStores}.` }, { status: 400 });
     }
 
-    const loyaltyMode = pharmacy ? "STAMPS" : firey ? "POINTS" : body.loyaltyMode ?? (businessType === "RESTAURANT" ? "POINTS" : "STAMPS");
+    const loyaltyMode = pharmacy ? "STAMPS" : firey ? "POINTS" : body.loyaltyMode ?? (businessType === "PILATES" ? "HYBRID" : businessType === "RESTAURANT" ? "POINTS" : "STAMPS");
     const rate = earningRateSchema.safeParse(body.pointsPerHundred ?? "10");
     const period = body.billingPeriod;
     if ((loyaltyMode !== "STAMPS" && loyaltyMode !== "POINTS" && loyaltyMode !== "HYBRID") || !rate.success ||
@@ -768,6 +769,7 @@ export async function POST(
     if (theme === "BLACK_GOLD" && businessType !== "BARBERSHOP") {
       return NextResponse.json({ error: "Black & Gold is a barbershop theme." }, { status: 400 });
     }
+    const preset = matchesOjaPreset(businessType, loyaltyMode, cafeName);
     const cardTheme = isRestaurantPalette(theme) || theme === "BLACK_GOLD" ? theme : getDefaultBusinessTheme(businessType);
     const useFireyPalette = firey && cardTheme === "RED_ORANGE_DARK";
     const [primaryColor, secondaryColor, backgroundColor] = useFireyPalette
@@ -787,7 +789,7 @@ export async function POST(
           businessType,
           ...(pharmacy && { spendingTrackingEnabled: false }),
           loyaltyMode,
-          ...(loyaltyMode==="HYBRID" && {hybrid:{create:{rules:starter}},locations:{create:{name:"Main studio"}}}),
+          ...(loyaltyMode==="HYBRID" && {hybrid:{create:{rules: preset ? oja : starter}},locations:{create:{name:"Main studio"}}}),
           restaurantCategory,
           pointsPerHundred: rate.data,
           proposedBillingPeriod: period,
@@ -822,6 +824,19 @@ export async function POST(
             rewardName ||
             defaultRewardName,
 
+          ...(preset && {
+            timezone: "Africa/Cairo",
+            logoUrl: oja.standard.logo,
+            primaryColor: oja.standard.ink,
+            secondaryColor: oja.standard.accent,
+            backgroundColor: oja.standard.paper,
+            dashboardPrimaryColor: oja.standard.ink,
+            dashboardSecondaryColor: oja.standard.accent,
+            dashboardBackgroundColor: oja.standard.paper,
+            rewardTarget: oja.target,
+            rewardName: oja.milestones.find(m => m.stamp === oja.target)?.name ?? defaultRewardName,
+            pointsPerHundred: oja.rate,
+          }),
           subscriptionStatus:
             "TRIAL",
 

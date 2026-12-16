@@ -111,13 +111,10 @@ export default async function JoinPage({
 
   if(cafe.loyaltyMode==="HYBRID"){
     const r=rulesSchema.parse((await prisma.hybridConfig.findUniqueOrThrow({where:{cafeId:cafe.id}})).rules)
-    const {paper,ink,logo,accent}=r.standard
-    const theme={...businessTheme,primary:ink,secondary:accent,accent:ink,foreground:ink,surface:paper,light:true,background:paper,shellBackground:paper,textMuted:ink,textPrimary:ink,textSecondary:ink,inputBackground:"#ffffff",inputBorder:accent,surfaceRaised:paper,buttonText:paper,accentForeground:paper}
-    return <main data-loyalty-join style={{...dashboardThemeVariables(theme),background:paper,color:ink,minHeight:"100dvh",padding:"32px 22px"}}><div style={{maxWidth:430,margin:"auto"}}>
-    {logo&&<div role="img" aria-label={cafe.name} style={{background:"center / contain no-repeat url("+logo+")",height:98}}/>}
-    <h1 className="text-center text-3xl font-serif my-5">Join {cafe.name}</h1>
-    {[r.standard,r.gold].map((d,i)=><div key={i} style={{padding:"14px 18px",borderRadius:16,marginBottom:12,background:i?d.paper:accent+"35",color:d.ink}}><b>{d.title}</b><p className="text-sm">{i?"Buy a package to earn points and track sessions.":"Start here. Collect one stamp per paid single session."}</p></div>)}
-    <JoinForm hybrid cafeSlug={slug} locationId={locationId} cafeName={cafe.name} businessType={cafe.businessType} theme={theme} rewardTarget={r.target} rewardName={r.milestones.at(-1)?.name??cafe.rewardName}/></div></main>
+    const {paper,ink,accent}=r.standard
+    const theme={...businessTheme,border:accent+"60",accentSoft:accent+"24",primary:ink,secondary:accent,accent:ink,foreground:ink,surface:paper,light:true,background:paper,shellBackground:paper,textMuted:ink,textPrimary:ink,textSecondary:ink,inputBackground:"#ffffff",inputBorder:accent,surfaceRaised:paper,buttonText:paper,accentForeground:paper}
+    return <main className="club-join" data-loyalty-join style={{...dashboardThemeVariables(theme),background:paper,color:ink,minHeight:"100dvh",padding:"16px 20px 40px"}}><div style={{maxWidth:430,margin:"auto"}}>
+    <JoinForm hybrid club={{standard:r.standard,gold:r.gold,branch:branch?.name}} cafeSlug={slug} locationId={locationId} cafeName={cafe.name} businessType={cafe.businessType} theme={theme} rewardTarget={r.target} rewardName={r.milestones.at(-1)?.name??cafe.rewardName}/></div></main>
   }
   return (
     <main data-loyalty-join className="min-h-dvh px-3 py-4 min-[380px]:px-4 sm:px-6 sm:py-10"

@@ -292,3 +292,18 @@ test("Exceptions off, expired targets, completed packages and repeated adjustmen
     a.throws(() => s.add("extend", { ...args, days: 1 }));
   }
 });
+
+test("OJA preset matches only new Hybrid Pilates accounts by exact business name", () => {
+  const { matchesOjaPreset } = moduleAt("preset");
+  for (const name of ["OJA", " oJa ", "OJA   Pilates"]) {
+    a.ok(matchesOjaPreset("PILATES", "HYBRID", name));
+  }
+  for (const name of ["OJA Fitness", "Moja", "OJA Pilates 2", ""]) {
+    a.equal(matchesOjaPreset("PILATES", "HYBRID", name), false);
+  }
+  for (const mode of ["STAMPS", "POINTS"]) {
+    a.equal(matchesOjaPreset("PILATES", mode, "OJA"), false);
+  }
+  a.equal(matchesOjaPreset("CAFE", "HYBRID", "OJA"), false);
+  a.equal(moduleAt("rules").starter.packages.length, 0);
+});

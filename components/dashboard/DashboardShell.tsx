@@ -48,7 +48,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
     mark = (
       // Business logos can be hosted by the business.
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={cafe.logoUrl} alt="" className={`size-10 shrink-0 rounded-xl ${isKeka ? "object-contain" : "border object-cover"}`} style={{ borderColor: theme.border }} />
+      <img src={cafe.logoUrl} alt="" className={`size-10 shrink-0 rounded-xl ${isKeka || cafe.loyaltyMode === "HYBRID" ? "object-contain" : "border object-cover"}`} style={{ borderColor: theme.border }} />
     );
   } else {
     mark = (

@@ -1,4 +1,6 @@
 "use client";
+import { Welcome } from "@/components/hybrid/Welcome";
+import type { Rules } from "@/lib/hybrid/rules";
 import { PHARMACY_PROCESSING_CONSENT_TEXT, PHARMACY_WALLET_CONSENT_TEXT, PHARMACY_CONSENT_VERSION } from "@/lib/pharmacy/consent";
 import { phoneDigits } from "@/lib/business/phone-digits";
 import LanguageToggle, { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
@@ -18,6 +20,7 @@ type JoinFormProps = {
   businessType: BusinessType;
   medicationConsentRequired?: boolean;
   hybrid?:boolean;
+  club?: Pick<Rules,"standard"|"gold"> & {branch?:string};
   pointsMode?: boolean;
   restaurantCategory?: RestaurantCategory;
   theme: JoinTheme;
@@ -40,7 +43,7 @@ export default function JoinForm({
   cafeName,
   businessType,
   medicationConsentRequired = false,
-  hybrid,pointsMode,
+  hybrid,club,pointsMode,
   restaurantCategory,
   theme,
   rewardTarget,
@@ -243,6 +246,7 @@ export default function JoinForm({
   return (
     <div lang={lang} dir={dir}>
       <div className="mb-3 flex justify-end"><LanguageToggle /></div>
+      {club && <Welcome name={cafeName} {...club} arabic={arabic}/>}
       <div
         className="grid grid-cols-2 rounded-2xl border p-1"
         style={{
@@ -285,7 +289,7 @@ export default function JoinForm({
         >{t("I have a card")}</button>
       </div>
 
-      <div className="mb-6 mt-5">
+      {club ? <p className="my-5 text-sm">{mode==="recover" && t("Enter the phone number you used to create your card.")}</p> : <div className="mb-6 mt-5">
         <h1
           className="text-lg font-semibold"
           style={{ color: theme.textPrimary }}
@@ -305,7 +309,7 @@ export default function JoinForm({
               : pointsMode ? `Create your ${cafeName} membership to view your balance and rewards.` : `Join ${cafeName} and start collecting ${isBarbershop ? "visits" : "stamps"}.`
             : t("Enter the phone number you used to create your card.")}
         </p>
-      </div>
+      </div>}
 
       {category && <p className="mb-3 text-center text-xs font-semibold" style={{ color: theme.textMuted }}>{arabic ? category.ar : category.en}</p>}
       <form onSubmit={handleSubmit} className="space-y-5">

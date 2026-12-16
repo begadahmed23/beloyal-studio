@@ -34,11 +34,19 @@ export function ClubCard({
   }
   return (
     <div className="club">
-      <article style={{ background: d.paper, color: d.ink }}>
+      <article
+        className={d.gold && platform === "Web" ? "gold-card" : undefined}
+        style={{ background: d.paper, color: d.ink }}
+      >
         <header>
           {d.logo ? (
             <div
               role="img"
+              className={
+                d.logo === "/brands/oja/logo.jpg" && d.paper === "#EBD5A5"
+                  ? "wordmark"
+                  : undefined
+              }
               aria-label="Club logo"
               style={{
                 background: "center / contain no-repeat url(" + d.logo + ")",
@@ -48,7 +56,7 @@ export function ClubCard({
               }}
             />
           ) : (
-            <span>{d.title}</span>
+            <span />
           )}
           <small>
             {platform === "Web" ? "Membership" : platform + " preview"}
@@ -104,13 +112,19 @@ export function ClubCard({
               )}
             </div>
           )}
-          <p>{d.detail}</p>
-          <p>
-            {d.expiryLabel} · {d.expiry}
-          </p>
+          <div className="terms">
+            <p>{d.detail}</p>
+            <p>
+              {d.expiryLabel} · {d.expiry}
+            </p>
+          </div>
         </section>
         <div className="code">
-          <QRCode size={136} value={"BL:" + token} />
+          <QRCode
+            fgColor={d.logo === "/brands/oja/logo.jpg" ? "#183A30" : "#000000"}
+            size={136}
+            value={"BL:" + token}
+          />
         </div>
       </article>
       {referral && (

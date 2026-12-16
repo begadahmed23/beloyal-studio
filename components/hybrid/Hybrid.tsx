@@ -1,5 +1,14 @@
 "use client";
 import { useEffect, useState, useCallback } from "react";
+import {
+  Users,
+  CalendarCheck,
+  Layers,
+  Wallet,
+  ChevronRight,
+  ScanLine,
+  ArrowLeft,
+} from "lucide-react";
 import dynamic from "next/dynamic";
 import { parseLoyaltyScan } from "@/lib/business/loyalty-scan";
 import {
@@ -17,6 +26,10 @@ import type { Rules, Command } from "@/lib/hybrid/rules";
 import { date, validity } from "@/lib/hybrid/display";
 import { Editor } from "./Editor";
 import "./club.css";
+const SignupPoster = dynamic(
+  () => import("@/components/dashboard/StoreJoinQRCodes"),
+  { ssr: false },
+);
 const Scanner = dynamic(
   () => import("@yudiel/react-qr-scanner").then((x) => x.Scanner),
   { ssr: false },
@@ -33,7 +46,15 @@ type Data = {
   zone: string;
   audit: Entry[];
 };
-function Overview({ data: d, t }: { data: Data; t: number }) {
+function Overview({
+  data: d,
+  t,
+  open,
+}: {
+  data: Data;
+  t: number;
+  open: (page: string, id?: string, todayOnly?: boolean) => void;
+}) {
   const all = d.members.map((u) => u.m),
     packs = all.flatMap((m) => m.packs),
     visits = all.flatMap((m) => m.visits),
@@ -83,15 +104,131 @@ function Overview({ data: d, t }: { data: Data; t: number }) {
     "Rewards issued": gifts.length,
     "Rewards used": gifts.filter((g) => g.used).length,
   };
+  const today = local(t, d.zone);
+  const recent = d.members
+    .flatMap((person) => person.m.visits.map((v) => ({ ...v, person })))
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 5);
+  const cards = [
+    {
+      label: "Members",
+      value: metrics.Members,
+      detail: metrics.Standard + " Standard · " + gold + " Gold",
+      icon: Users,
+      page: "Members",
+    },
+    {
+      label: "Visits today",
+      value: visits.filter((v) => v.date === today).length,
+      detail: visits.length + " all time",
+      icon: CalendarCheck,
+      page: "Attendance",
+    },
+    {
+      label: "Active packages",
+      value: metrics["Active packages"],
+      detail: metrics["Expiring soon"] + " expiring soon",
+      icon: Layers,
+      page: "Packages",
+    },
+    {
+      label: "Revenue · EGP",
+      value: metrics["Revenue · EGP"],
+      detail: "All time",
+      icon: Wallet,
+      page: "Activity",
+    },
+  ];
+  const groups: [string, (keyof typeof metrics)[]][] = [
+    [
+      "Membership",
+      [
+        "Converted to Gold",
+        "Renewing buyers",
+        "Repeat visits",
+        "Package visits",
+        "Singles",
+      ],
+    ],
+    ["Packages", ["Awaiting activation", "Queued", "Frozen", "Expiring soon"]],
+    [
+      "Loyalty",
+      [
+        "Points issued",
+        "Points spent",
+        "Rewards issued",
+        "Rewards used",
+        "Discounts · EGP",
+      ],
+    ],
+  ];
   return (
-    <div className="gridx metrics">
-      {Object.entries(metrics).map(([label, v]) => (
-        <div className="box" key={label}>
-          <small>{label}</small>
-          <b className="stat">{v.toLocaleString("en-US")}</b>
+    <>
+      <div className="highlights">
+        {cards.map(({ label, value, detail, icon: Icon, page }) => (
+          <button
+            key={label}
+            onClick={() => open(page, "", page === "Attendance")}
+          >
+            <span className="line">
+              <Icon size={18} />
+              <ChevronRight size={16} />
+            </span>
+            {label}
+            <b>{value.toLocaleString("en-US")}</b>
+            <span>{detail}</span>
+          </button>
+        ))}
+      </div>
+      <section className="box">
+        <div className="line">
+          <h3>Recent visits</h3>
+          <button className="quiet" onClick={() => open("Attendance")}>
+            View attendance
+          </button>
         </div>
-      ))}
-    </div>
+        {!recent.length && (
+          <p>Visits will appear here after the first check-in.</p>
+        )}
+        {recent.map((v) => (
+          <button
+            className="member-row"
+            key={v.key}
+            onClick={() => open("Members", v.person.id)}
+          >
+            <span>
+              <b>{v.person.name}</b>
+              <span>{v.pack ? "Package" : "Single"} session</span>
+            </span>
+            <span>
+              {v.date === today ? "Today" : date(v.at, d.zone)} ·{" "}
+              {new Date(v.at).toLocaleTimeString("en-GB", {
+                timeZone: d.zone,
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </span>
+            <ChevronRight size={16} />
+          </button>
+        ))}
+      </section>
+      <details className="box">
+        <summary>More insights</summary>
+        <div className="gridx">
+          {groups.map(([title, keys]) => (
+            <div key={title}>
+              <h3>{title}</h3>
+              {keys.map((k) => (
+                <p className="line" key={k}>
+                  {k}
+                  <b>{metrics[k].toLocaleString("en-US")}</b>
+                </p>
+              ))}
+            </div>
+          ))}
+        </div>
+      </details>
+    </>
   );
 }
 export default function Hybrid({
@@ -182,6 +319,16 @@ export default function Hybrid({
   const d = data,
     r = d?.rules,
     u = d?.members.find((x) => x.id === selected);
+  const matches =
+    tab === "Members" && !u
+      ? (d?.members.filter(
+          (x) =>
+            (!filter || x.m.tier === filter) &&
+            (x.name + " " + x.memberNumber)
+              .toLowerCase()
+              .includes(query.trim().toLowerCase()),
+        ) ?? [])
+      : [];
   const nav = scanner
     ? ["Reception"]
     : studio
@@ -192,38 +339,60 @@ export default function Hybrid({
           "Packages",
           "Attendance",
           "Rewards",
+          ...(!transport ? ["Join QR"] : []),
           "Campaigns",
           "Activity",
           "Settings",
         ];
   const today = d ? local(t, d.zone) : "";
+  function navigate(page: string, id = "", todayOnly = false) {
+    go(page);
+    pick(id);
+    tell("");
+    if (page === "Attendance") range(todayOnly ? "Day" : "Month");
+    window.scrollTo({ top: 0 });
+  }
   return (
     <div className="hy">
-      <small>BeLoyal / {scanner ? "Reception" : "Hybrid loyalty"}</small>
-      <h2>{tab}</h2>
+      <div className="line">
+        <div
+          className={!studio && !scanner && !u ? "overview-title" : undefined}
+        >
+          <small>BeLoyal / {scanner ? "Reception" : "Hybrid loyalty"}</small>
+          <h2>{u && !scanner ? "Member details" : tab}</h2>
+        </div>
+        {!studio && !scanner && !transport && (
+          <div className="line">
+            <a href="/dashboard/settings">Staff & stores</a>
+            <a className="scan" href="/dashboard/scanner">
+              <ScanLine size={16} /> Scan QR
+            </a>
+          </div>
+        )}
+      </div>
       {!studio && !scanner && (
-        <div>
+        <nav aria-label="Hybrid loyalty">
           {nav.map((n) => (
             <button
               type="button"
               key={n}
+              aria-current={tab === n ? "page" : undefined}
               className={n === tab ? "active" : ""}
-              onClick={() => {
-                go(n);
-                pick("");
-                tell("");
-              }}
+              onClick={() => navigate(n)}
             >
               {n}
             </button>
           ))}
-          {!transport && (
-            <>
-              <a href="/dashboard/scanner">Scan QR</a>
-              <a href="/dashboard/settings">Staff & stores</a>
-            </>
-          )}
-        </div>
+          <select
+            aria-label="Dashboard section"
+            value={tab}
+            onChange={(e) => navigate(e.target.value)}
+          >
+            {nav.map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </nav>
       )}
       {scanner && (
         <div className="box">
@@ -267,7 +436,8 @@ export default function Hybrid({
       {d && r && (
         <>
           {!d.enabled && <p>Review only · Transactions are locked.</p>}
-          {tab === "Overview" && <Overview data={d} t={t} />}
+          {tab === "Join QR" && <SignupPoster />}
+          {tab === "Overview" && <Overview data={d} t={t} open={navigate} />}
           {tab === "Settings" && d.admin && (
             <Editor
               demo={!!transport}
@@ -278,36 +448,48 @@ export default function Hybrid({
               endpoint={endpoint}
             />
           )}
-          {tab === "Members" && (
-            <>
-              <input
-                placeholder="Search name or member number"
-                value={query}
-                onChange={(e) => search(e.target.value)}
-              />
-              <select
-                aria-label="Membership"
-                onChange={(e) => filterBy(e.target.value)}
-                value={filter}
-              >
-                <option value="">Both tiers</option>
-                <option value="standard">{r.standard.title}</option>
-                <option value="gold">{r.gold.title}</option>
-              </select>
-              {d.members
-                .filter(
-                  (x) =>
-                    (!filter || x.m.tier === filter) &&
-                    (x.name + x.memberNumber)
-                      .toLowerCase()
-                      .includes(query.toLowerCase()),
-                )
-                .map((x) => (
-                  <button key={x.id} onClick={() => pick(x.id)}>
-                    {x.name} · {x.m.stamps} stamps · {balance(x.m, t)} pts
-                  </button>
-                ))}
-            </>
+          {tab === "Members" && !u && (
+            <div className="box">
+              <div className="filters">
+                <input
+                  placeholder="Search name or member number"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
+                <select
+                  aria-label="Membership"
+                  onChange={(e) => filterBy(e.target.value)}
+                  value={filter}
+                >
+                  <option value="">Both tiers</option>
+                  <option value="standard">{r.standard.title}</option>
+                  <option value="gold">{r.gold.title}</option>
+                </select>
+              </div>
+              {matches.map((x) => (
+                <button
+                  className="member-row"
+                  key={x.id}
+                  onClick={() => navigate("Members", x.id)}
+                >
+                  <span>
+                    <b>{x.name}</b>
+                    <span>{r[x.m.tier].title}</span>
+                  </span>
+                  <span>
+                    {x.m.stamps} stamps · {balance(x.m, t)} pts
+                  </span>
+                  <ChevronRight size={16} />
+                </button>
+              ))}
+              {!matches.length && (
+                <p>
+                  {d.members.length
+                    ? "No matching members. Try another name or tier."
+                    : "No members yet."}
+                </p>
+              )}
+            </div>
           )}
           {tab === "Packages" && (
             <>
@@ -320,8 +502,7 @@ export default function Hybrid({
                     {i ? "Renewal" : "First purchase"} · EGP {p.paid}
                     <button
                       onClick={() => {
-                        go("Members");
-                        pick(x.id);
+                        navigate("Members", x.id);
                       }}
                     >
                       Manage member
@@ -401,6 +582,12 @@ export default function Hybrid({
                 {d.locations.find((l) => l.id === e.branch)?.name || e.branch} ·{" "}
                 {d.members.find((x) => x.id === e.who)?.name} · {e.op.kind}{" "}
                 {e.op.tier} {e.op.reason} ·{" "}
+                {d.members
+                  .find((x) => x.id === e.who)
+                  ?.m.history.filter((h) => h.key === e.key && h.paid !== 0)
+                  .map((h) => (
+                    <b key={h.key}>EGP {h.paid.toLocaleString("en-US")} </b>
+                  ))}
                 <Adjustment
                   h={d.members
                     .find((x) => x.id === e.who)
@@ -447,7 +634,12 @@ export default function Hybrid({
           )}
           {u && (
             <>
-              <label>
+              {!scanner && (
+                <button className="quiet" onClick={() => navigate("Members")}>
+                  <ArrowLeft size={15} /> All members
+                </button>
+              )}
+              <label hidden={d.locations.length === 1}>
                 Branch
                 <select value={branch} onChange={(e) => choose(e.target.value)}>
                   {d.locations.map((l) => (
@@ -482,6 +674,9 @@ export default function Hybrid({
     </div>
   );
 }
+function centerForm(node: HTMLFormElement | null) {
+  node?.scrollIntoView({ block: "center" });
+}
 function Checkout({
   u,
   d,
@@ -506,8 +701,7 @@ function Checkout({
     [discount, cut] = useState(""),
     [index, change] = useState(r.packages.findIndex((p) => p.enabled)),
     [reason, explain] = useState(""),
-    [why, setWhy] = useState(""),
-    [extra, setExtra] = useState(""),
+    [action, adjust] = useState<"Freeze" | "Resume" | "Extend" | null>(null),
     [code, refer] = useState("");
   function send(op: Partial<Command>, title: string) {
     const repeat =
@@ -590,113 +784,81 @@ function Checkout({
       {[active, queued].map(
         (p) =>
           p && (
-            <p key={p.key}>
-              {status(p, t)} · {p.sessions - p.used} of {p.sessions} left ·{" "}
-              {validity(p, d.zone)}
-            </p>
+            <div key={p.key} className="package-row line">
+              <div>
+                <b>
+                  {status(p, t)} · {p.sessions - p.used} of {p.sessions} left
+                </b>
+                <div>{validity(p, d.zone)}</div>
+              </div>
+              {d.admin &&
+                p === active &&
+                (r.packageExceptions || p.frozenAt !== undefined) && (
+                  <div>
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        adjust(p.frozenAt !== undefined ? "Resume" : "Freeze")
+                      }
+                    >
+                      {p.frozenAt !== undefined ? "Resume" : "Freeze"}
+                    </button>
+                    {r.packageExceptions && (
+                      <button
+                        className="quiet"
+                        disabled={busy}
+                        onClick={() => adjust("Extend")}
+                      >
+                        Extend
+                      </button>
+                    )}
+                  </div>
+                )}
+            </div>
           ),
       )}
-      {d.admin &&
-        active &&
-        (r.packageExceptions || active.frozenAt !== undefined) && (
-          <details>
-            <summary>Owner exceptions · {active.sessions} sessions</summary>
-            <p>
-              {active.frozenAt !== undefined
-                ? "Paused since " +
-                  new Date(active.frozenAt).toLocaleString("en-GB", {
-                    timeZone: d.zone,
-                  }) +
-                  ". Resuming restores the full paused interval."
-                : "Freeze to pause the clock and block package attendance."}
-            </p>
+      {d.admin && active && action && (
+        <form
+          className="package-row"
+          ref={centerForm}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const fields = new FormData(e.currentTarget);
+            const reason = String(fields.get("reason")).trim();
+            if (!reason) return;
+            post({
+              kind:
+                action === "Freeze"
+                  ? "freeze"
+                  : action === "Resume"
+                    ? "resume"
+                    : "extend",
+              target: active.key,
+              reason,
+              ...(action === "Extend"
+                ? { days: Number(fields.get("days")) }
+                : {}),
+            });
+          }}
+          key={action}
+        >
+          {action === "Extend" && (
             <label>
-              Reason for exception
-              <input
-                maxLength={100}
-                value={why}
-                onChange={(e) => setWhy(e.target.value)}
-              />
+              Extra days
+              <input name="days" type="number" min={1} max={1095} required />
             </label>
-            <button
-              disabled={busy || !why.trim()}
-              onClick={() =>
-                send(
-                  {
-                    kind: active.frozenAt !== undefined ? "resume" : "freeze",
-                    target: active.key,
-                    reason: why.trim(),
-                  },
-                  active.frozenAt !== undefined
-                    ? "Resume this package"
-                    : "Freeze this package",
-                )
-              }
-            >
-              {active.frozenAt !== undefined
-                ? "Resume package"
-                : "Freeze package"}
-            </button>
-            {r.packageExceptions && (
-              <>
-                <label>
-                  Extra days
-                  <input
-                    type="number"
-                    min={1}
-                    max={1095}
-                    step={1}
-                    value={extra}
-                    onChange={(e) => setExtra(e.target.value)}
-                  />
-                </label>
-                <button
-                  disabled={
-                    busy ||
-                    !why.trim() ||
-                    !Number.isInteger(Number(extra)) ||
-                    Number(extra) < 1 ||
-                    Number(extra) > 1095
-                  }
-                  onClick={() =>
-                    send(
-                      {
-                        kind: "extend",
-                        days: Number(extra),
-                        target: active.key,
-                        reason: why.trim(),
-                      },
-                      "Extend by " + extra + " days",
-                    )
-                  }
-                >
-                  Extend package
-                </button>
-              </>
-            )}
-          </details>
-        )}
-      {d.admin && m.history.some((h) => isException(h.kind)) && (
-        <details>
-          <summary>Package adjustment history</summary>
-          {m.history
-            .filter((h) => isException(h.kind))
-            .reverse()
-            .map((h) => (
-              <section key={h.key} className="exception-log">
-                <small>
-                  {h.kind} · {m.packs.find((p) => p.key === h.pack)?.sessions}{" "}
-                  sessions
-                </small>
-                <strong>{h.reason}</strong>
-                <div title={h.actor}>
-                  {h.actor.split(" · ")[0]} ·{" "}
-                  {new Date(h.at).toLocaleString("en-GB", { timeZone: d.zone })}
-                </div>
-                <Adjustment h={h} zone={d.zone} />
-              </section>
-            ))}
-        </details>
+          )}
+          <label>
+            Reason for {action.toLowerCase()}
+            <input name="reason" required maxLength={100} pattern=".*\S.*" />
+          </label>
+          <button className="active" disabled={busy}>
+            {action} package
+          </button>
+          <button type="button" disabled={busy} onClick={() => adjust(null)}>
+            Cancel
+          </button>
+        </form>
       )}
       <button
         disabled={!pack || pack.frozenAt !== undefined || busy}
@@ -851,6 +1013,28 @@ function Checkout({
           </>
         )}
       </details>
+      {d.admin && m.history.some((h) => isException(h.kind)) && (
+        <details>
+          <summary>Package adjustment history</summary>
+          {m.history
+            .filter((h) => isException(h.kind))
+            .reverse()
+            .map((h) => (
+              <section key={h.key} className="exception-log">
+                <small>
+                  {h.kind} · {m.packs.find((p) => p.key === h.pack)?.sessions}{" "}
+                  sessions
+                </small>
+                <strong>{h.reason}</strong>
+                <div title={h.actor}>
+                  {h.actor.split(" · ")[0]} ·{" "}
+                  {new Date(h.at).toLocaleString("en-GB", { timeZone: d.zone })}
+                </div>
+                <Adjustment h={h} zone={d.zone} />
+              </section>
+            ))}
+        </details>
+      )}
       <details>
         <summary>History & corrections</summary>
         {d.audit
