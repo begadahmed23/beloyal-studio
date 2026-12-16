@@ -12,7 +12,7 @@ import type { BusinessType, RestaurantCategory } from "@prisma/client";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { JoinTheme } from "./join-theme";
-import { Check, LoaderCircle, UserRound, Phone, AtSign, CakeSlice, Gift, X, ArrowLeft, ArrowRight, Heart, Sparkles } from "lucide-react";
+import { Check, LoaderCircle, UserRound, Phone, AtSign, CakeSlice, Gift, CalendarDays, ChevronDown, X, ArrowLeft, ArrowRight, Heart, Sparkles } from "lucide-react";
 import { getLoyaltyProgressTarget } from "@/lib/business/loyalty-target";
 
 function isFutureBirthday(value: string) { return Date.parse(value) > Date.now(); }
@@ -302,7 +302,7 @@ export default function JoinForm({
           <h2 id="oja-question" tabIndex={-1}>{guided?questions[step]:t("Open your existing card")}</h2>
           {!guided && <p>{t("Enter the phone number you used to create your card.")}</p>}
           {guided && step===2 && <p>{arabic?"علشان نحتفل معاكي في عيد ميلادك.":"So we can celebrate your special day."}</p>}
-          {guided && step===3 && <p>{arabic?"لو صاحبتك بعتتلك كود، الصقيه هنا.":"If a friend invited you, paste her code here."}</p>}
+          {guided && step===3 && <p>{arabic?"اكتبي الكود أو الصقيه هنا.":"Type or paste the code below."}</p>}
         </div>}
         {mode === "join" && (!guided || step===0) && (
           <div className={oja ? "oja-line" : undefined}>
@@ -404,7 +404,25 @@ export default function JoinForm({
         )}
 
         {guided && step===1 && <p className="oja-contact">{arabic?"رقم الموبايل أو إنستجرام كفاية. بالموبايل تقدري تفتحي الكارت تاني.":"Phone or Instagram is enough. Use your phone to reopen your card later."}</p>}
-        {mode === "join" && (!guided || step===2) && (
+        {guided && step===2 && (
+          <label className="oja-birthday">
+            <CalendarDays size={21} aria-hidden/>
+            <span aria-hidden>{birthday
+              ? new Intl.DateTimeFormat(arabic?"ar-EG":"en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(birthday))
+              : arabic?"اختاري تاريخ ميلادك":"Choose your birthday"}</span>
+            <ChevronDown size={18} aria-hidden/>
+            <input id="customer-birthday" name="birthday" type="date" autoComplete="bday" required
+              aria-label={arabic?"اختاري تاريخ ميلادك":"Choose your birthday"}
+              value={birthday} onChange={event=>setBirthday(event.target.value)}
+              onClick={event=>{
+                const input=event.currentTarget;
+                if(input.showPicker){
+                  try { input.showPicker(); event.preventDefault(); } catch { /* Keep native tap handling. */ }
+                }
+              }}/>
+          </label>
+        )}
+        {mode === "join" && !guided && (
           <div className={oja ? "oja-line" : undefined}>
             {oja && <CakeSlice aria-hidden size={19} strokeWidth={1.7}/>}
             <label
