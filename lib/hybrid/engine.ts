@@ -37,6 +37,7 @@ export type Pack = Rules["packages"][number] & {
 };
 type Gift = Omit<Rules["milestones"][number], "stamp"> & {
   key: string;
+  stamp?: number;
   cycle: string;
   at: number;
   end: number;
@@ -156,6 +157,50 @@ export function available(m: Member, t: number) {
   return m.gifts.filter(
     (g) => !g.used && g.end > t && (g.type !== "first" || !m.packs.length),
   );
+}
+// Shared by the checkout estimate and the committed ledger. Referral points
+// belong to a different member and never enter this purchase total.
+export function packageEarnings(
+  m: Member,
+  r: Rules,
+  p: Rules["packages"][number],
+  t: number,
+) {
+  const prev = m.packs.at(-1),
+    current = m.packs.find((x) => occupiesSlot(x, t));
+  const base = Math.floor((p.price * r.rate) / 100);
+  const bonuses: Rules["bonuses"] = [];
+  const add = (kind: string, n: number) =>
+    bonuses.push(
+      ...r.bonuses.filter(
+        (b) => b.enabled && b.kind === kind && n >= b.threshold,
+      ),
+    );
+  if (!prev) add("first", p.sessions);
+  else {
+    const legacy = "earlyCompleted" in r && r.earlyCompleted === true;
+    if (
+      (current &&
+        current.used < current.sessions &&
+        current.end > (current.frozenAt ?? t)) ||
+      (legacy && prev.end > t)
+    )
+      add("renew", p.sessions);
+    if (p.sessions > prev.sessions) add("upgrade", p.sessions - prev.sessions);
+  }
+  return { base, bonuses, total: bonuses.reduce((n, b) => n + b.amount, base) };
+}
+export function receptionRemaining(
+  m: Member,
+  r: Rules,
+  t: number,
+  zone: string,
+) {
+  const today = local(t, zone);
+  const used = m.history
+    .filter((h) => h.kind === "award" && local(h.at, zone) === today)
+    .reduce((sum, h) => sum + h.bonus, 0);
+  return Math.max(0, (r.receptionDailyLimit ?? 0) - used);
 }
 export function replay(events: Entry[], now: number) {
   const people = new Map<string, Member>();
@@ -319,6 +364,16 @@ export function replay(events: Entry[], now: number) {
       }
       row.adjustedEnd = current.end;
     }
+    if (kind === "award") {
+      check(
+        c.reason &&
+          c.amount &&
+          c.amount > 0 &&
+          c.amount <= receptionRemaining(m, r, t, zone),
+        "Enter a reason and an amount within the daily reception limit",
+      );
+      earn(m, "reception", c.amount);
+    }
     if (kind === "adjust") {
       check(c.amount && c.reason);
       if (c.amount < 0) spend(-c.amount);
@@ -385,7 +440,7 @@ export function replay(events: Entry[], now: number) {
       if (kind === "redeem") notices.push(msg.redeem);
       if (kind === "purchase") {
         m.tier = "gold";
-        const points = Math.floor((p.price * r.rate) / 100);
+        const { base: points, bonuses } = packageEarnings(m, r, p, t);
         earn(m, "base", points);
         notices.push(
           (prev ? msg.renew : msg.purchase) +
@@ -394,22 +449,8 @@ export function replay(events: Entry[], now: number) {
             " sessions · +" +
             points,
         );
-        if (!prev) {
-          bonus("first", p.sessions);
-          bonus("friendPackage", p.sessions);
-        } else {
-          // Preserve previously journalled policies only. Current settings never award completed packages.
-          const legacy = "earlyCompleted" in r && r.earlyCompleted === true;
-          if (
-            (current &&
-              current.used < current.sessions &&
-              current.end > (current.frozenAt ?? t)) ||
-            (legacy && prev.end > t)
-          )
-            bonus("renew", p.sessions);
-          if (p.sessions > prev.sessions)
-            bonus("upgrade", p.sessions - prev.sessions);
-        }
+        for (const b of bonuses) earn(m, b.kind, b.amount);
+        if (!prev) bonus("friendPackage", p.sessions);
         const pack = {
           ...p,
           key,
@@ -464,6 +505,7 @@ export function replay(events: Entry[], now: number) {
           m.gifts.push({
             ...reward,
             key: key + ":stamp",
+            stamp: m.stamps,
             cycle: m.cycle,
             at: t,
             end: m.end,

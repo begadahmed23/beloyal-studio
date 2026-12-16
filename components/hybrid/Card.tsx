@@ -1,4 +1,5 @@
 "use client";
+import { pointSource, condition } from "@/lib/hybrid/bonus";
 import QRCode from "react-qr-code";
 import { available, balance, status, type Member } from "@/lib/hybrid/engine";
 import { date, display, validity } from "@/lib/hybrid/display";
@@ -14,6 +15,7 @@ export function ClubCard({
   now,
   zone,
   code,
+  demo = false,
 }: {
   m: Member;
   r: Rules;
@@ -24,6 +26,7 @@ export function ClubCard({
   now: number;
   zone?: string;
   code?: string;
+  demo?: boolean;
 }) {
   const d = display(m, r, now, zone);
   if (platform === "Google Wallet") {
@@ -165,7 +168,8 @@ export function ClubCard({
               .sort((a, b) => a.end - b.end)
               .map((l) => (
                 <p key={l.key}>
-                  {l.left} points · {date(l.end, zone)}
+                  {pointSource(l.source)} · {l.left} points ·{" "}
+                  {date(l.end, zone)}
                 </p>
               ))}
           </details>
@@ -187,16 +191,30 @@ export function ClubCard({
               </p>
             ))}
           </details>
-          <button
-            type="button"
-            onClick={() =>
-              navigator.clipboard
-                .writeText(location.origin + referral)
-                .then(() => alert("Referral link copied"))
-            }
-          >
-            Copy referral link
-          </button>
+          <h3>Invite a friend</h3>
+          <p>Share this referral code before their first visit.</p>
+          <b style={{ fontSize: 22, letterSpacing: 2 }}>
+            {referral.split("ref=").at(-1)?.replace(/^BL-/, "")}
+          </b>
+          {r.bonuses
+            .filter((b) => b.enabled && b.kind.startsWith("friend"))
+            .map((b) => (
+              <p key={b.kind}>
+                +{b.amount} points · {condition(b)}
+              </p>
+            ))}
+          {!demo && (
+            <button
+              type="button"
+              onClick={() =>
+                navigator.clipboard
+                  .writeText(location.origin + referral)
+                  .then(() => alert("Referral link copied"))
+              }
+            >
+              Copy referral link
+            </button>
+          )}
         </div>
       )}
     </div>

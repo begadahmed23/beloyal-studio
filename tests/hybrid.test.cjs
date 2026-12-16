@@ -13,7 +13,7 @@ function moduleAt(name) {
         target: ts.ScriptTarget.ES2022,
       },
     }).outputText,
-  )(out, (id) => (id.startsWith("./") ? moduleAt(id.slice(2)) : module.require(id)));
+  )(out, (id) => (id.startsWith("./") || id.startsWith("../business/") ? moduleAt(id.startsWith("./") ? id.slice(2) : id) : module.require(id)));
   return out;
 }
 const { replay, available, balance, day, status } = moduleAt("engine"),
@@ -323,4 +323,53 @@ test("Live card watches expire and cannot be reused across members or forged",()
   if(before===undefined)delete process.env.BETTER_AUTH_SECRET
   else process.env.BETTER_AUTH_SECRET=before
  }
+})
+
+test("Reception accepts local, international and Arabic phone digits. Public referrals use codes only",()=>{
+ const {referralTarget}=moduleAt("referral")
+ for(const value of [" 01ab23cd ","BL-01AB23CD","bl01ab23cd"])a.equal(referralTarget(value),"BL-01AB23CD")
+ for(const phone of ["01000000000","+20 100 000 0000","٠١٠٠٠٠٠٠٠٠٠"]){
+  a.equal(referralTarget(phone),"")
+  a.equal(referralTarget(phone,true),"01000000000")
+ }
+ for(const bad of ["1234","BL-0000000G","01234abcd123456"]) a.equal(referralTarget(bad,true),"")
+})
+test("Displayed points agree with discounted first, early upgrade and expired renewal receipts",()=>{
+ const {packageEarnings,empty}=moduleAt("engine")
+ const s=setup()
+ a.equal(packageEarnings(empty(),oja,oja.packages[2],t).total,440)
+ let m=s.add("purchase",{index:2,discount:340})
+ a.equal(balance(m,t),440)
+ m=s.add("attend",{target:"e0"})
+ const quote=packageEarnings(m,oja,oja.packages[3],t)
+ a.equal(quote.total,680)
+ a.equal(packageEarnings(m,oja,oja.packages[3],t+31*day).total,580)
+ m=s.add("purchase",{index:3})
+ a.equal(m.packs[1].bonus+m.packs[1].points,quote.total)
+})
+test("Stamp handover preserves progress, rejects a second use and separates discount checkout",()=>{
+ const s=setup()
+ for(let i=0;i<5;i++)s.add("single",{price:400})
+ const [discount,socks]=available(s.read(),t)
+ a.equal(socks.stamp,5)
+ a.throws(()=>s.add("redeem",{gifts:[discount.key]}))
+ a.equal(s.add("redeem",{gifts:[socks.key]}).stamps,5)
+ a.throws(()=>s.add("redeem",{gifts:[socks.key]}))
+ a.equal(s.add("purchase",{gifts:[discount.key],index:2}).packs[0].paid,3060)
+})
+
+test("Reception awards require a reason and share one daily cap per member across staff",()=>{
+ const {receptionRemaining}=moduleAt("engine")
+ const s=setup()
+ a.throws(()=>s.add("award",{amount:1}))
+ a.throws(()=>s.add("award",{amount:-1,reason:"Invalid"}))
+ const m=s.add("award",{amount:60,reason:"Studio promotion"})
+ a.equal(balance(m,t),60)
+ a.equal(receptionRemaining(m,oja,t,"Africa/Cairo"),40)
+ a.throws(()=>s.add("award",{amount:41,reason:"Too high"}))
+ s.add("award",{amount:40,reason:"Extra"})
+ a.equal(balance(s.add("purchase",{index:2}),t),540)
+ a.equal(receptionRemaining(s.read(),oja,t+day,"Africa/Cairo"),100)
+ a.throws(()=>setup({...oja,receptionDailyLimit:0}).add("award",{amount:1,reason:"Off"}))
+ a.equal(moduleAt("rules").starter.receptionDailyLimit,0)
 })

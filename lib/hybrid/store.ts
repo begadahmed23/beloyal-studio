@@ -1,3 +1,4 @@
+import { referralTarget } from "./referral";
 import { isDeepStrictEqual } from "node:util";
 import { confirmCode } from "./confirmation";
 import { Prisma } from "@prisma/client";
@@ -48,6 +49,7 @@ export async function record(
   version?: number,
   code?: string,
   ownerId?: string,
+  cashierId?: string,
 ) {
   await tx.$queryRaw`SELECT "cafeId" FROM "HybridConfig" WHERE "cafeId"=${cafeId} FOR UPDATE`;
   const cfg = await tx.hybridConfig.findUniqueOrThrow({
@@ -69,7 +71,23 @@ export async function record(
       cfg.cafe.isActive,
     "Review is disabled",
   );
-  if (isException(op.kind)) {
+  if (op.kind === "award") {
+    check(cashierId, "Reception account required");
+    const cashier = await tx.user.findFirst({
+      where: {
+        id: cashierId,
+        role: "CASHIER",
+        isEnabled: true,
+        cashierCafeId: cafeId,
+        cashierLocationId: branch,
+        cashierLocation: { cafeId, archivedAt: null },
+      },
+      select: { name: true },
+    });
+    check(cashier, "Assigned receptionist required");
+    actor = cashier.name + " · " + cashierId;
+  }
+  if (isException(op.kind) || op.kind === "adjust" || op.kind === "reverse") {
     check(ownerId, "Owner required");
     const owner = await tx.user.findFirst({
       where: { id: ownerId, cafeId, role: "CAFE_ADMIN", isEnabled: true },
@@ -94,8 +112,12 @@ export async function record(
   });
 
   if (op.kind === "refer" || (op.kind === "join" && op.target)) {
+    const target = referralTarget(op.target ?? "", op.kind === "refer");
+    check(target, "Invalid referral code");
     const ref = await tx.customer.findUnique({
-      where: { cafeId_memberNumber: { cafeId, memberNumber: op.target ?? "" } },
+      where: target.startsWith("BL-")
+        ? { cafeId_memberNumber: { cafeId, memberNumber: target } }
+        : { cafeId_phone: { cafeId, phone: target } },
     });
     check(
       ref &&

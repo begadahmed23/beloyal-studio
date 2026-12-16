@@ -208,6 +208,7 @@ async function handle(req: NextRequest) {
         b.version,
         b.code,
         owner ? user.id : undefined,
+        !owner ? user.id : undefined,
       ),
     );
     ids.forEach(scheduleWalletUpdate);

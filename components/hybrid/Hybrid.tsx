@@ -8,11 +8,16 @@ import {
   ChevronRight,
   ScanLine,
   ArrowLeft,
+  Gift,
+  Stamp,
+  BadgePlus,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { parseLoyaltyScan } from "@/lib/business/loyalty-scan";
 import {
   available,
+  packageEarnings,
+  receptionRemaining,
   occupiesSlot,
   isException,
   balance,
@@ -24,6 +29,8 @@ import {
 } from "@/lib/hybrid/engine";
 import type { Rules, Command } from "@/lib/hybrid/rules";
 import { date, validity } from "@/lib/hybrid/display";
+import { referralTarget } from "@/lib/hybrid/referral";
+import { pointSource, bonusTitles, condition } from "@/lib/hybrid/bonus";
 import { Editor } from "./Editor";
 import "./club.css";
 const SignupPoster = dynamic(
@@ -273,6 +280,7 @@ export default function Hybrid({
       time(Date.now());
       choose((b) => b || d.locations[0]?.id || "");
       if (token) pick(d.members[0]?.id);
+      return d as Data;
     },
     [endpoint, token, request],
   );
@@ -296,7 +304,39 @@ export default function Hybrid({
       });
       const result = await res.json();
       tell(res.ok ? "Saved successfully" : result.error || "Unable to save");
-      if (res.ok || res.status === 409) await load();
+      if (res.ok || res.status === 409) {
+        const fresh = await load();
+        if (res.ok && fresh && "key" in body) {
+          const current = fresh.members.find((x) => x.id === selected)?.m;
+          const entry = current?.history.find((h) => h.key === body.key);
+          if (entry && current) {
+            const feedback = [
+              entry.kind === "refer"
+                ? "Referral linked"
+                : entry.kind === "redeem"
+                  ? "Gift recorded"
+                  : "Saved",
+              ...current.gifts
+                .filter((g) => g.used === entry.key)
+                .map((g) => "Used " + g.name),
+              ...current.gifts
+                .filter((g) => g.key === entry.key + ":stamp")
+                .map((g) => "Unlocked " + g.name),
+              ...current.lots
+                .filter((l) => l.key.startsWith(entry.key + ":"))
+                .map((l) => pointSource(l.source) + " +" + l.total + " pts"),
+              ...(entry.kind === "single"
+                ? [
+                    current.stamps +
+                      (current.stamps === 1 ? " stamp" : " stamps"),
+                  ]
+                : []),
+            ];
+            tell(feedback.join(" · "));
+          }
+        }
+        window.scrollTo({ top: 0 });
+      }
     } catch {
       tell("Check history before retrying.");
     } finally {
@@ -493,7 +533,9 @@ export default function Hybrid({
           )}
           {tab === "Packages" && (
             <>
-              <button onClick={() => go("Settings")}>Edit catalogue</button>
+              <button onClick={() => navigate("Settings")}>
+                Edit catalogue
+              </button>
               {d.members.map((x) =>
                 x.m.packs.map((p, i) => (
                   <div key={p.key} className="box">
@@ -554,9 +596,26 @@ export default function Hybrid({
           )}
           {tab === "Rewards" && (
             <>
-              <button onClick={() => go("Settings")}>
+              <h3>Automatic bonuses</h3>
+              <p>
+                Package purchases earn {r.rate} points per EGP 100 before
+                discounts. All eligible bonuses are added together.
+              </p>
+              {r.bonuses
+                .filter((b) => b.enabled)
+                .map((b, i) => (
+                  <div className="box" key={i}>
+                    <div className="line">
+                      <b>{bonusTitles[b.kind]}</b>
+                      <b>+{b.amount} pts</b>
+                    </div>
+                    {condition(b)}
+                  </div>
+                ))}
+              <button onClick={() => navigate("Settings")}>
                 Edit rewards & bonuses
               </button>
+              <h3>Gifts issued & redeemed</h3>
               {[
                 ...new Set(
                   d.members.flatMap((x) => x.m.gifts.map((g) => g.name)),
@@ -566,10 +625,45 @@ export default function Hybrid({
                   x.m.gifts.filter((g) => g.name === n),
                 );
                 return (
-                  <p className="box" key={n}>
-                    {n} · {list.length} issued ·{" "}
-                    {list.filter((g) => g.used).length} redeemed
-                  </p>
+                  <details className="box" key={n}>
+                    <summary>
+                      {n} · {list.length} issued ·{" "}
+                      {list.filter((g) => g.used).length} redeemed
+                    </summary>
+                    {d.members.map((x) =>
+                      x.m.gifts
+                        .filter((g) => g.name === n)
+                        .map((g) => {
+                          const event = x.m.history.find(
+                            (h) => h.key === g.used,
+                          );
+                          return (
+                            <div className="package-row" key={g.key}>
+                              <b>
+                                {x.name} ·{" "}
+                                {g.stamp ? "Stamp " + g.stamp : g.cost + " pts"}
+                              </b>
+                              <p>
+                                Unlocked {date(g.at, d.zone)} ·{" "}
+                                {event
+                                  ? "Redeemed " + date(event.at, d.zone)
+                                  : available(x.m, t).includes(g)
+                                    ? "Available"
+                                    : "Expired or ineligible"}
+                              </p>
+                              {event && (
+                                <p>
+                                  {event.actor.split(" · ")[0]} ·{" "}
+                                  {d.locations.find(
+                                    (l) => l.id === event.branch,
+                                  )?.name ?? event.branch}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        }),
+                    )}
+                  </details>
                 );
               })}
             </>
@@ -581,7 +675,14 @@ export default function Hybrid({
                 <span title={e.actor}>{e.actor.split(" · ")[0]}</span> ·{" "}
                 {d.locations.find((l) => l.id === e.branch)?.name || e.branch} ·{" "}
                 {d.members.find((x) => x.id === e.who)?.name} · {e.op.kind}{" "}
-                {e.op.tier} {e.op.reason} ·{" "}
+                {e.op.tier}{" "}
+                {e.op.amount !== undefined && (
+                  <b>
+                    {e.op.amount > 0 ? "+" : ""}
+                    {e.op.amount} pts{" "}
+                  </b>
+                )}
+                {e.op.reason} ·{" "}
                 {d.members
                   .find((x) => x.id === e.who)
                   ?.m.history.filter((h) => h.key === e.key && h.paid !== 0)
@@ -702,7 +803,46 @@ function Checkout({
     [index, change] = useState(r.packages.findIndex((p) => p.enabled)),
     [reason, explain] = useState(""),
     [action, adjust] = useState<"Freeze" | "Resume" | "Extend" | null>(null),
-    [code, refer] = useState("");
+    [code, refer] = useState(""),
+    [manual, setManual] = useState(""),
+    [note, setNote] = useState(""),
+    [direction, setDirection] = useState("add");
+  const plan = r.packages[index],
+    earnings = plan && packageEarnings(m, r, plan, t);
+  const monthVisits = m.visits.filter(
+    (v) => v.pack && v.date.startsWith(local(t, d.zone).slice(0, 7)),
+  ).length;
+  const valid = available(m, t);
+  const selectedRewards = [
+    ...valid.filter((g) => gifts.includes(g.key)),
+    ...shop.map((i) => r.shop[i]),
+  ];
+  const spending = shop.reduce((n, i) => n + r.shop[i].cost, 0);
+  const usage = (type: string) =>
+    ["first", "package"].includes(type)
+      ? "purchase"
+      : type === "single"
+        ? "single"
+        : "redeem";
+  const matches = (kind: string) =>
+    selectedRewards.every((g) => usage(g.type) === kind) &&
+    spending <= balance(m, t);
+  const due = (base: number) =>
+    base -
+    Number(discount) -
+    selectedRewards.reduce(
+      (n, g) =>
+        n +
+        (g.type === "package"
+          ? g.value
+          : ["first", "single"].includes(g.type)
+            ? Math.round((base * g.value) / 100)
+            : 0),
+      0,
+    );
+  const referral = referralTarget(code, true);
+  const [task, setTask] = useState("");
+  const allowance = d.admin ? 1000000 : receptionRemaining(m, r, t, d.zone);
   function send(op: Partial<Command>, title: string) {
     const repeat =
       ["attend", "single"].includes(op.kind!) &&
@@ -723,29 +863,14 @@ function Checkout({
         : kind === "single"
           ? Number(price)
           : 0;
-    const list = [
-      ...m.gifts.filter((g) => gifts.includes(g.key)),
-      ...shop.map((i) => r.shop[i]),
-    ];
-    const total =
-      base -
-      Number(discount) -
-      list.reduce(
-        (n, g) =>
-          n +
-          (g.type === "package"
-            ? g.value
-            : ["first", "single"].includes(g.type)
-              ? Math.round((base * g.value) / 100)
-              : 0),
-        0,
-      );
+    const list = selectedRewards;
+    const total = kind === "redeem" ? 0 : due(base);
     send(
       {
         kind,
         price: kind === "single" ? base : undefined,
         index: kind === "purchase" ? index : undefined,
-        discount: Number(discount),
+        discount: kind === "redeem" ? 0 : Number(discount),
         gifts,
         shop,
       },
@@ -758,12 +883,10 @@ function Checkout({
             ? " from first session"
             : "")
         : kind) +
-        " · EGP " +
-        total +
-        " · " +
-        shop.reduce((n, i) => n + r.shop[i].cost, 0) +
-        " points spent · " +
-        list.map((g) => g.name).join(", "),
+        (kind !== "redeem" ? " · Pay EGP " + total : "") +
+        (kind === "purchase" ? " · Earn " + earnings.total + " pts" : "") +
+        (spending ? " · Spend " + spending + " pts" : "") +
+        (list.length ? " · " + list.map((g) => g.name).join(", ") : ""),
     );
   }
   return (
@@ -860,22 +983,459 @@ function Checkout({
           </button>
         </form>
       )}
-      <button
-        disabled={!pack || pack.frozenAt !== undefined || busy}
-        className="active"
-        onClick={() =>
-          send(
-            { kind: "attend", target: pack?.key },
-            pack && !pack.start
-              ? "Start " +
-                  pack.days +
-                  " days of validity and record the first session"
-              : "Record Package Session",
+      {pack && (
+        <>
+          {" "}
+          <button
+            disabled={!pack || pack.frozenAt !== undefined || busy}
+            className="active"
+            onClick={() =>
+              send(
+                { kind: "attend", target: pack?.key },
+                pack && !pack.start
+                  ? "Start " +
+                      pack.days +
+                      " days of validity and record the first session"
+                  : "Record Package Session",
+              )
+            }
+          >
+            Record Package Session
+          </button>
+        </>
+      )}
+      <div className="quick-actions">
+        {[
+          {
+            key: "single",
+            label: "Add stamp",
+            hint: "Paid single session",
+            icon: Stamp,
+          },
+          {
+            key: "purchase",
+            label: m.packs.length ? "Renew package" : "Sell package",
+            hint: queued ? "Already queued" : "Points automatic",
+            icon: Layers,
+          },
+          {
+            key: "award",
+            label: "Give bonus",
+            hint: d.admin
+              ? "Give or correct points"
+              : allowance + " left today",
+            icon: BadgePlus,
+          },
+          {
+            key: "redeem",
+            label: "Give gift",
+            hint: valid.length + " unlocked",
+            icon: Gift,
+          },
+        ]
+          .filter(
+            (a) => a.key !== "award" || d.admin || r.receptionDailyLimit > 0,
           )
-        }
-      >
-        Record Package Session
-      </button>
+          .map(({ key, label, hint, icon: Icon }) => (
+            <button
+              key={key}
+              aria-label={label}
+              aria-pressed={key === task}
+              disabled={busy}
+              onClick={() => {
+                select([]);
+                buy([]);
+                cut("");
+                amount("");
+                adjust(null);
+                setManual("");
+                setNote("");
+                setDirection("add");
+                setTask(task === key ? "" : key);
+              }}
+            >
+              <Icon size={20} />
+              <b>{label}</b>
+              <span>{hint}</span>
+            </button>
+          ))}
+      </div>
+      {!!task && (
+        <section key={task} className="checkout-action">
+          {task === "award" ? (
+            <>
+              <h3>
+                {d.admin
+                  ? "Give or correct points"
+                  : "Give extra points · " + allowance + " left today"}
+              </h3>
+              <p>
+                {d.admin
+                  ? "Use this for a special award or correction."
+                  : "Add only an extra bonus approved by the studio. Enter a reason for the owner."}{" "}
+                Package and attendance bonuses are automatic.
+              </p>
+              {d.admin && (
+                <label>
+                  Action
+                  <select
+                    value={direction}
+                    onChange={(e) => setDirection(e.target.value)}
+                  >
+                    <option value="add">Give points</option>
+                    <option value="remove">Remove points</option>
+                  </select>
+                </label>
+              )}
+              <div className="line">
+                {[25, 50, 100]
+                  .filter((n) => n <= allowance)
+                  .map((n) => (
+                    <button key={n} onClick={() => setManual(String(n))}>
+                      {direction === "add" ? "+" : "−"}
+                      {n} pts
+                    </button>
+                  ))}
+              </div>
+              <label>
+                Points
+                <input
+                  value={manual}
+                  type="number"
+                  min={1}
+                  max={allowance}
+                  onChange={(e) => setManual(e.target.value)}
+                />
+              </label>
+              <label>
+                Reason
+                <input
+                  value={note}
+                  maxLength={100}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </label>
+              <button
+                className="active"
+                disabled={
+                  busy ||
+                  !note.trim() ||
+                  !Number.isInteger(+manual) ||
+                  +manual < 1 ||
+                  +manual > allowance ||
+                  (direction === "remove" && +manual > balance(m, t))
+                }
+                onClick={() =>
+                  send(
+                    {
+                      kind: d.admin ? "adjust" : "award",
+                      amount: (direction === "add" ? 1 : -1) * Number(manual),
+                      reason: note.trim(),
+                    },
+                    (direction === "add" ? "Give " : "Remove ") +
+                      manual +
+                      " points · " +
+                      note,
+                  )
+                }
+              >
+                {direction === "add" ? "Give points" : "Remove points"}
+              </button>
+            </>
+          ) : (
+            <>
+              {task === "single" && (
+                <p>
+                  One paid single earns one stamp and switches the card to
+                  Standard.
+                </p>
+              )}
+              {task === "redeem" && <h3>Unlocked stamp gifts</h3>}
+              {task === "redeem" && (
+                <p>
+                  Gifts unlock automatically. Confirm with the code under “Show
+                  redemption code” on the member’s web card. Stamps stay on the
+                  card.
+                </p>
+              )}
+              {task === "redeem" && !valid.length && (
+                <p>No unused stamp gifts.</p>
+              )}
+              {valid
+                .filter((g) => task === "redeem" || task === usage(g.type))
+                .map((g) => (
+                  <div className="package-row" key={g.key}>
+                    <b>{g.name}</b>
+                    <p>
+                      Stamp {g.stamp} · Use by {date(g.end, d.zone)}
+                    </p>
+                    {usage(g.type) === "redeem" ? (
+                      <button
+                        className="active"
+                        disabled={busy}
+                        onClick={() =>
+                          send(
+                            { kind: "redeem", gifts: [g.key] },
+                            "Give " + g.name + " and mark as used",
+                          )
+                        }
+                      >
+                        Mark as given
+                      </button>
+                    ) : task === "redeem" ? (
+                      <button
+                        onClick={() => {
+                          select([g.key]);
+                          buy([]);
+                          setTask(usage(g.type));
+                        }}
+                      >
+                        Apply to{" "}
+                        {usage(g.type) === "single"
+                          ? "single session"
+                          : "package"}
+                      </button>
+                    ) : (
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={gifts.includes(g.key)}
+                          onChange={(e) =>
+                            select(
+                              e.target.checked
+                                ? [...gifts, g.key]
+                                : gifts.filter((k) => k !== g.key),
+                            )
+                          }
+                        />
+                        Apply to{" "}
+                        {usage(g.type) === "single"
+                          ? "single session"
+                          : "package purchase"}{" "}
+                        below
+                      </label>
+                    )}
+                  </div>
+                ))}
+
+              {
+                <>
+                  {r.shop.some((s) => s.enabled && usage(s.type) === task) && (
+                    <details>
+                      <summary>Spend points · {shop.length} selected</summary>
+                      {r.shop.map(
+                        (s, i) =>
+                          s.enabled &&
+                          usage(s.type) === task && (
+                            <label key={i}>
+                              <input
+                                type="checkbox"
+                                disabled={
+                                  !shop.includes(i) &&
+                                  s.cost + spending > balance(m, t)
+                                }
+                                checked={shop.includes(i)}
+                                onChange={(e) =>
+                                  buy(
+                                    e.target.checked
+                                      ? [...shop, i]
+                                      : shop.filter((k) => k !== i),
+                                  )
+                                }
+                              />
+                              {s.name} · {s.cost} pts ·{" "}
+                              {usage(s.type) === "purchase"
+                                ? "With a package"
+                                : usage(s.type) === "single"
+                                  ? "With a single"
+                                  : "Redeem now"}
+                            </label>
+                          ),
+                      )}
+                    </details>
+                  )}
+                  {selectedRewards.length > 0 && (
+                    <p className="package-row">
+                      {matches("purchase")
+                        ? "Confirm with package purchase"
+                        : matches("single")
+                          ? "Confirm with paid single"
+                          : matches("redeem")
+                            ? "Confirm with Redeem gift"
+                            : "Select rewards for one checkout at a time"}{" "}
+                      · {spending} points selected
+                    </p>
+                  )}
+                  {shop.length > 0 && matches("redeem") && (
+                    <button disabled={busy} onClick={() => checkout("redeem")}>
+                      Redeem gift
+                    </button>
+                  )}
+                </>
+              }
+              {task !== "redeem" && (
+                <details>
+                  <summary>Additional discount</summary>{" "}
+                  <label>
+                    Additional discount · EGP
+                    <input
+                      type="number"
+                      min="0"
+                      value={discount}
+                      onChange={(e) => cut(e.target.value)}
+                    />
+                  </label>
+                </details>
+              )}
+              {task === "single" && (
+                <div>
+                  <label>
+                    Single price · EGP
+                    <input
+                      type="number"
+                      min="1"
+                      value={price}
+                      onChange={(e) => amount(e.target.value)}
+                    />
+                  </label>
+                  {price && matches("single") && (
+                    <p>Pay EGP {due(+price)} · 1 stamp</p>
+                  )}
+                  <button
+                    className="active"
+                    disabled={
+                      busy ||
+                      !price ||
+                      !matches("single") ||
+                      due(+price) <= 0 ||
+                      +discount < 0
+                    }
+                    onClick={() => checkout("single")}
+                  >
+                    Confirm paid single · Add 1 stamp
+                  </button>
+                </div>
+              )}
+              {task === "purchase" && (
+                <div>
+                  <label>
+                    Package
+                    <select
+                      value={index}
+                      onChange={(e) => change(Number(e.target.value))}
+                    >
+                      {r.packages.map(
+                        (p, i) =>
+                          p.enabled && (
+                            <option key={i} value={i}>
+                              {p.sessions} sessions · {p.days} days · EGP{" "}
+                              {p.price}
+                            </option>
+                          ),
+                      )}
+                    </select>
+                  </label>
+                  {queued ? (
+                    <p>
+                      Next package already purchased. Record its first session
+                      when eligible.
+                    </p>
+                  ) : (
+                    plan &&
+                    matches("purchase") && (
+                      <div className="package-row">
+                        <div className="line">
+                          <b>Pay EGP {due(plan.price)}</b>
+                          <span>List EGP {plan.price}</span>
+                        </div>
+                        <p>Base points on full price · +{earnings.base}</p>
+                        {earnings.bonuses.map((b) => (
+                          <p key={b.kind}>
+                            {bonusTitles[b.kind]} · +{b.amount}
+                          </p>
+                        ))}
+                        <b>Earn {earnings.total} points</b>
+                        <p>
+                          {active
+                            ? "Queued behind current package."
+                            : m.packs.length
+                              ? "No early renewal bonus. No active sessions left."
+                              : "First purchase."}
+                        </p>
+                      </div>
+                    )
+                  )}
+                  <button
+                    className="active"
+                    disabled={
+                      busy ||
+                      !!queued ||
+                      index < 0 ||
+                      !matches("purchase") ||
+                      due(plan.price) < 0 ||
+                      +discount < 0
+                    }
+                    onClick={() => checkout("purchase")}
+                  >
+                    {m.packs.length ? "Renew" : "Purchase"} package
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
+      <details>
+        <summary>
+          {!m.ref && !m.visits.length && !m.packs.length
+            ? "Add referrer before checkout"
+            : "Referrals"}{" "}
+          · {u.memberNumber.replace(/^BL-/, "")}
+        </summary>
+        <p>
+          Share this member’s code with a new friend. To link someone who
+          invited {u.name}, enter their code or phone before the first visit or
+          purchase.
+        </p>
+        {r.bonuses
+          .filter((b) => b.enabled && b.kind.startsWith("friend"))
+          .map((b) => (
+            <p key={b.kind}>
+              +{b.amount} pts · {condition(b)}
+            </p>
+          ))}
+        <p>
+          Referred by{" "}
+          {d.members.find((x) => x.id === m.ref)?.name ||
+            (m.ref ? "Member" : "—")}
+        </p>
+        {d.members
+          .filter((x) => x.m.ref === u.id)
+          .map((x) => (
+            <p key={x.id}>{x.name}</p>
+          ))}
+        {!m.ref && !m.visits.length && !m.packs.length && (
+          <>
+            <input
+              placeholder="Referrer phone or 8-character code"
+              maxLength={24}
+              value={code}
+              onChange={(e) => refer(e.target.value)}
+            />
+            <button
+              disabled={busy || !referral}
+              onClick={() =>
+                send(
+                  { kind: "refer", target: referral },
+                  "Link referral to " + referral,
+                )
+              }
+            >
+              Link referral
+            </button>
+          </>
+        )}
+      </details>
       <button
         disabled={busy}
         onClick={() =>
@@ -887,131 +1447,41 @@ function Checkout({
       >
         Switch to {m.tier === "gold" ? r.standard.title : r.gold.title}
       </button>
-      <h3>Available rewards</h3>
-      {available(m, t).map((g) => (
-        <label key={g.key}>
-          <input
-            type="checkbox"
-            checked={gifts.includes(g.key)}
-            onChange={(e) =>
-              select(
-                e.target.checked
-                  ? [...gifts, g.key]
-                  : gifts.filter((k) => k !== g.key),
-              )
-            }
-          />
-          {g.name} · {date(g.end, d.zone)}
-        </label>
-      ))}
       <details>
-        <summary>Spend points · {shop.length} selected</summary>
-        {r.shop.map(
-          (s, i) =>
-            s.enabled && (
-              <label key={i}>
-                <input
-                  type="checkbox"
-                  disabled={s.cost > balance(m, t)}
-                  checked={shop.includes(i)}
-                  onChange={(e) =>
-                    buy(
-                      e.target.checked
-                        ? [...shop, i]
-                        : shop.filter((k) => k !== i),
-                    )
-                  }
-                />
-                {s.name} · {s.cost} pts
-              </label>
-            ),
-        )}
-      </details>
-      <button
-        disabled={busy || !(shop.length + gifts.length)}
-        onClick={() => checkout("redeem")}
-      >
-        Redeem gift
-      </button>
-      <p>Apply selected discounts with the matching purchase below.</p>
-      <label>
-        Additional discount · EGP
-        <input
-          type="number"
-          min="0"
-          value={discount}
-          onChange={(e) => cut(e.target.value)}
-        />
-      </label>
-      <div className="gridx">
-        <div>
-          <label>
-            Single price · EGP
-            <input
-              type="number"
-              min="1"
-              value={price}
-              onChange={(e) => amount(e.target.value)}
-            />
-          </label>
-          <button disabled={busy || !price} onClick={() => checkout("single")}>
-            Record Single Session
-          </button>
-        </div>
-        <div>
-          <label>
-            Package
-            <select
-              value={index}
-              onChange={(e) => change(Number(e.target.value))}
-            >
-              {r.packages.map(
-                (p, i) =>
-                  p.enabled && (
-                    <option key={i} value={i}>
-                      {p.sessions} sessions · {p.days} days · EGP {p.price}
-                    </option>
-                  ),
-              )}
-            </select>
-          </label>
-          <button
-            disabled={busy || !!queued || index < 0}
-            onClick={() => checkout("purchase")}
-          >
-            {m.packs.length ? "Renew" : "Purchase"} package
-          </button>
-        </div>
-      </div>
-      <details>
-        <summary>Referrals</summary>
+        <summary>Points & bonuses</summary>
         <p>
-          Referred by{" "}
-          {d.members.find((x) => x.id === m.ref)?.name ||
-            (m.ref ? "Member" : "—")}
+          <b>{balance(m, t)} points</b> · {r.months} months from each award
         </p>
-        {d.members
-          .filter((x) => x.m.ref === u.id)
-          .map((x) => (
-            <p key={x.id}>{x.name}</p>
+        {r.bonuses
+          .filter((b) => b.enabled && b.kind === "monthly")
+          .map((b) => (
+            <div className="line" key={b.threshold}>
+              <span>
+                {monthVisits} / {b.threshold} package visits this month
+              </span>
+              <b>
+                {monthVisits >= b.threshold ? "Reached" : "Next"} · +{b.amount}{" "}
+                pts
+              </b>
+            </div>
           ))}
-        {!m.ref && (
-          <>
-            <input
-              placeholder="Referrer number"
-              value={code}
-              onChange={(e) => refer(e.target.value)}
-            />
-            <button
-              disabled={busy}
-              onClick={() =>
-                send({ kind: "refer", target: code }, "Link referral")
-              }
-            >
-              Link referral
-            </button>
-          </>
-        )}
+        <details>
+          <summary>Points earned & expiry</summary>
+          {!m.lots.length && <p>No points earned yet.</p>}
+          {[...m.lots].reverse().map((l) => (
+            <div key={l.key} className="package-row">
+              <b>
+                {pointSource(l.source)} · +{l.total}
+              </b>
+              <p>
+                {date(l.at, d.zone)} ·{" "}
+                {l.end <= t
+                  ? "Expired"
+                  : l.left + " left until " + date(l.end, d.zone)}
+              </p>
+            </div>
+          ))}
+        </details>
       </details>
       {d.admin && m.history.some((h) => isException(h.kind)) && (
         <details>
@@ -1053,7 +1523,8 @@ function Checkout({
         ))}
         {m.lots.map((l) => (
           <p key={l.key}>
-            {l.source} · {l.left}/{l.total} pts · {date(l.end, d.zone)}
+            {pointSource(l.source)} · {l.left}/{l.total} pts ·{" "}
+            {date(l.end, d.zone)}
           </p>
         ))}
         {m.gifts.map((g) => (
@@ -1073,21 +1544,6 @@ function Checkout({
               value={reason}
               onChange={(e) => explain(e.target.value)}
             />
-            <button
-              disabled={busy || !reason}
-              onClick={() =>
-                send(
-                  {
-                    kind: "adjust",
-                    amount: Number(prompt("Signed adjustment in points")),
-                    reason,
-                  },
-                  "Adjust points",
-                )
-              }
-            >
-              Adjust points
-            </button>
           </>
         )}
         {[...m.history].reverse().map((h) => (

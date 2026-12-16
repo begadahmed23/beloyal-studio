@@ -44,6 +44,7 @@ export const rulesSchema = z
     pointValue: z.number().positive().max(100),
     firstOnVisit: z.boolean(),
     queueOnVisit: z.boolean(),
+    receptionDailyLimit: z.number().int().min(0).max(10000).default(0),
     packageExceptions: z.boolean().default(false),
     freezeMessage: label.default("Package frozen"),
     resumeMessage: label.default("Package resumed"),
@@ -131,6 +132,7 @@ export const oja: Rules = {
   pointValue: 0.5,
   firstOnVisit: true,
   queueOnVisit: true,
+  receptionDailyLimit: 100,
   packageExceptions: true,
   freezeMessage: "Package frozen",
   resumeMessage: "Package resumed",
@@ -234,6 +236,7 @@ export const oja: Rules = {
 };
 export const starter: Rules = {
   ...oja,
+  receptionDailyLimit: 0,
   packageExceptions: false,
   firstOnVisit: false,
   standard: { ...oja.standard, title: "Standard", logo: "" },
@@ -267,6 +270,7 @@ export const command = z
       "join",
       "notice",
       "adjust",
+      "award",
       "freeze",
       "resume",
       "extend",

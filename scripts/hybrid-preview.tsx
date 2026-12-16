@@ -5,10 +5,10 @@ import Hybrid from "../components/hybrid/Hybrid";
 import { ClubCard } from "../components/hybrid/Card";
 import { command, oja, rulesSchema } from "../lib/hybrid/rules";
 import { replay, type Entry, check } from "../lib/hybrid/engine";
-const ids = ["a", "b"];
+const ids = ["a", "b", "c"];
 const users = ids.map((id, i) => ({
   id,
-  name: ["Nour Hassan", "Laila Ali"][i],
+  name: ["Nour Hassan", "Laila Ali", "Maya Sami"][i],
   memberNumber: "BL-0000000" + i,
 }));
 const events: Entry[] = [];
@@ -36,9 +36,9 @@ function add(id: string, op: unknown) {
 for (const id of ids) add(id, { kind: "join" });
 for (let i = 0; i < 6; i++)
   add("a", { kind: "single", price: 450, repeat: true });
-const target = add("b", { kind: "purchase", index: 3 });
+const target = add("b", { kind: "purchase", index: 2 });
 for (let i = 0; i < 2; i++) add("b", { kind: "attend", target, repeat: true });
-add("b", { kind: "purchase", index: 4 });
+
 const transport: typeof fetch = async (_, init) => {
   try {
     if (init?.body) {
@@ -50,7 +50,17 @@ const transport: typeof fetch = async (_, init) => {
       } else {
         if (b.op.shop?.length || b.op.gifts?.length)
           check(b.code === "12345678", "Use 12345678 in the demo");
-        add(b.id, b.op);
+        if (b.op.kind === "refer") {
+          const ref = users.find(
+            (u, i) =>
+              u.memberNumber === b.op.target ||
+              b.op.target === "0100000000" + i,
+          );
+          check(ref && ref.id !== b.id, "Invalid referral code");
+          b.op.target = ref.id;
+        }
+        const key = add(b.id, b.op);
+        events.at(-1)!.key = b.key || key;
       }
       return Response.json({ ok: true });
     }
@@ -90,7 +100,9 @@ function Demo() {
         <h2>Club membership</h2>
         <p>
           Synthetic members only. Changes stay in this tab until you reload. Use
-          12345678 for demo redemptions.
+          12345678 for demo redemptions. In Reception try Nour for stamp gifts,
+          Laila for early renewal or Maya for a new referral. Link Maya to Nour
+          with 00000000 or 01000000000.
         </p>
         {["Cards", "Join & QR", "Owner", "Reception", "Studio"].map((k) => (
           <button
@@ -169,12 +181,19 @@ function Demo() {
                 </button>
               </div>
               <ClubCard
+                demo
                 name={x.name}
                 r={rules}
                 m={data.get(x.id)!}
                 now={t}
                 token={x.id.repeat(48)}
                 platform={platform}
+                {...(platform === "Web"
+                  ? {
+                      code: "12345678",
+                      referral: "/join/oja?ref=" + x.memberNumber,
+                    }
+                  : {})}
               />
             </div>
           ))}

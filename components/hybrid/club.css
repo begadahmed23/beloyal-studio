@@ -496,3 +496,58 @@
       opacity 0.18s ease;
   }
 }
+.hy .quick-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin: 16px 0;
+}
+.hy .quick-actions button {
+  text-align: left;
+  display: grid;
+  gap: 4px;
+  padding: 13px;
+  margin: 0;
+  border: none;
+  border-radius: 16px;
+  background: #dff3eb;
+  color: #224735;
+}
+.hy .quick-actions button:nth-child(2) {
+  background: #e5edfd;
+  color: #294673;
+}
+.hy .quick-actions button:nth-child(3) {
+  background: #f8ecd3;
+  color: #66491d;
+}
+.hy .quick-actions button:last-child {
+  background: #ede8fd;
+  color: #493972;
+}
+.hy .quick-actions button[aria-pressed="true"],
+.hy .quick-actions button:hover {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.hy .quick-actions span {
+  font-size: 12px;
+  font-weight: 450;
+}
+.hy .quick-actions b {
+  font-size: 15px;
+  letter-spacing: -0.35px;
+}
+.hy .checkout-action {
+  padding: 12px 0 18px;
+  border-top: 1px solid #e1e6e3;
+}
+.hy .checkout-action button.active {
+  width: 100%;
+  min-height: 48px;
+  margin: 8px 0;
+}
+@media (min-width: 900px) {
+  .hy .quick-actions {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

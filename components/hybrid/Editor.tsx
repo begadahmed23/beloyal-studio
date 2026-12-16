@@ -1,4 +1,5 @@
 "use client";
+import { bonusTitles, condition } from "@/lib/hybrid/bonus";
 import { useState } from "react";
 import { oja, type Rules } from "@/lib/hybrid/rules";
 import { empty, day } from "@/lib/hybrid/engine";
@@ -25,6 +26,7 @@ const labels: Record<string, string> = {
 function fields(obj: object, set: (key: string, value: unknown) => void) {
   return Object.entries(obj).map(([k, v]) => {
     const name = labels[k] || k[0].toUpperCase() + k.slice(1);
+    if (k === "receptionDailyLimit") return null;
     if (typeof v === "object") return null;
     if (typeof v === "boolean")
       return (
@@ -122,6 +124,145 @@ export function Editor({
           </button>
         )}
       </div>
+      <details className="box">
+        <summary>
+          Reception bonus limit · {r.receptionDailyLimit || "Off"}
+        </summary>
+        <p>
+          Extra points per member per day across all branches. Set to zero to
+          turn off. Automatic bonuses are separate. Only owners can deduct
+          points.
+        </p>
+        <label>
+          Daily points per member
+          <input
+            type="number"
+            min={0}
+            max={10000}
+            value={r.receptionDailyLimit}
+            onChange={(e) =>
+              set({ ...r, receptionDailyLimit: Number(e.target.value) })
+            }
+          />
+        </label>
+        <button className="active" type="button" onClick={() => save(r)}>
+          Save programme
+        </button>
+      </details>
+      <details className="box">
+        <summary>
+          Automatic bonuses · {r.bonuses.filter((b) => b.enabled).length} on
+        </summary>
+        <p>
+          Members earn {r.rate} points per EGP 100 of the original price.
+          Bonuses below stack. No manual entry is needed.
+        </p>
+        {r.bonuses.map((b, i) => {
+          const update = (patch: Partial<typeof b>) =>
+            set({
+              ...r,
+              bonuses: r.bonuses.map((x, j) =>
+                j === i ? { ...x, ...patch } : x,
+              ),
+            });
+          return (
+            <div key={i} className="package-row">
+              <div className="line">
+                <b>
+                  {bonusTitles[b.kind]}{" "}
+                  {b.kind === "monthly" && "· " + b.threshold + " sessions"}
+                </b>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={b.enabled}
+                    onChange={(e) => update({ enabled: e.target.checked })}
+                  />
+                  {b.enabled ? "On" : "Off"}
+                </label>
+              </div>
+              <p>{condition(b)}</p>
+              <div className="row">
+                <label>
+                  Bonus points
+                  <input
+                    type="number"
+                    min={1}
+                    value={b.amount || ""}
+                    onChange={(e) => update({ amount: Number(e.target.value) })}
+                  />
+                </label>
+                {b.kind !== "friendVisit" && (
+                  <label>
+                    {b.kind === "monthly"
+                      ? "Sessions this month"
+                      : b.kind === "upgrade"
+                        ? "Extra sessions required"
+                        : "Minimum package size"}
+                    <input
+                      type="number"
+                      min={1}
+                      value={b.threshold || ""}
+                      onChange={(e) =>
+                        update({ threshold: Number(e.target.value) })
+                      }
+                    />
+                  </label>
+                )}
+              </div>
+              <button
+                onClick={() =>
+                  set({ ...r, bonuses: r.bonuses.filter((_, j) => j !== i) })
+                }
+              >
+                Remove rule
+              </button>
+            </div>
+          );
+        })}
+        <label>
+          Add a bonus
+          <select
+            value=""
+            onChange={(e) => {
+              const kind = e.target.value as keyof typeof bonusTitles;
+              if (!kind) return;
+              const threshold =
+                kind === "monthly"
+                  ? 1 +
+                    Math.max(
+                      0,
+                      ...r.bonuses
+                        .filter((b) => b.kind === "monthly")
+                        .map((b) => b.threshold),
+                    )
+                  : 1;
+              set({
+                ...r,
+                bonuses: [
+                  ...r.bonuses,
+                  { kind, threshold, amount: 100, enabled: false },
+                ],
+              });
+            }}
+          >
+            <option value="">Choose a bonus</option>
+            {Object.entries(bonusTitles)
+              .filter(
+                ([key]) =>
+                  key === "monthly" || !r.bonuses.some((b) => b.kind === key),
+              )
+              .map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+          </select>
+        </label>
+        <button className="active" type="button" onClick={() => save(r)}>
+          Save programme
+        </button>
+      </details>
       <p>
         OJA uses 30, 45 and 60 days pending calendar confirmation. Changes
         affect future transactions. Active cycles and purchased packages keep
@@ -223,7 +364,7 @@ export function Editor({
           );
         })}
       </div>
-      {(["packages", "milestones", "shop", "bonuses"] as const).map((k) => (
+      {(["packages", "milestones", "shop"] as const).map((k) => (
         <details key={k}>
           <summary>
             {
@@ -231,7 +372,6 @@ export function Editor({
                 packages: "Package catalogue",
                 milestones: "Stamp milestones",
                 shop: "Points store",
-                bonuses: "Bonus eligibility",
               }[k]
             }{" "}
             · {r[k].length}

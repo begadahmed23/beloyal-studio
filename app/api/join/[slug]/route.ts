@@ -537,6 +537,9 @@ export async function POST(
         });
         return response;
       } catch (error) {
+        if (cafe.loyaltyMode==="HYBRID" && error instanceof Error && error.message==="Invalid referral code") {
+          return jsonResponse({error:"Check the referral code or leave it blank."},400);
+        }
         if (
           error instanceof
             Prisma.PrismaClientKnownRequestError &&
