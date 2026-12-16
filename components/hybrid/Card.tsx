@@ -62,54 +62,60 @@ export function ClubCard({
             {platform === "Web" ? "Membership" : platform + " preview"}
           </small>
         </header>
-        <h2>{d.title}</h2>
+        <h2 aria-live="polite" aria-atomic="true">
+          {d.title}
+        </h2>
         <p>{name}</p>
         <section style={{ borderColor: d.accent }}>
           <small>{d.label}</small>
           <strong>{d.value}</strong>
-          {platform !== "Google Wallet" && !d.gold && (
-            <div className="poses">
-              {Array.from(
-                { length: Math.min(30, Math.max(0, d.target)) },
-                (_, i) => {
-                  const reward = d.rewards.some((g) => g.stamp === i + 1),
-                    done = i < m.stamps;
-                  return (
-                    <div
-                      key={i}
-                      style={{
-                        color: done ? d.paper : d.ink,
-                        background: done ? d.ink : d.accent + "39",
-                        borderRadius: "50% 50% 8px 8px",
-                      }}
-                    >
-                      <svg
-                        viewBox="0 0 40 36"
-                        width="34"
-                        height="32"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        aria-hidden
-                      >
-                        {reward ? (
-                          <path
-                            d="M20 5Q21 17 34 18Q21 19 20 32Q19 19 6 18Q19 17 20 5Z"
-                            fill="currentColor"
-                          />
-                        ) : (
-                          <>
-                            <circle cx="10" cy="11" r="3" />
-                            <path d="M6 28H35M11 17Q22 40 32 6M13 18L26 16" />
-                          </>
-                        )}
-                      </svg>
-                      {i + 1}
-                    </div>
-                  );
-                },
-              )}
+          {platform !== "Google Wallet" && (
+            <div className="stamp-window" aria-hidden={d.gold}>
+              <div className="stamp-grid">
+                <div className="poses">
+                  {Array.from(
+                    { length: Math.min(30, Math.max(0, d.target)) },
+                    (_, i) => {
+                      const reward = d.rewards.some((g) => g.stamp === i + 1),
+                        done = i < m.stamps;
+                      return (
+                        <div
+                          key={i}
+                          style={{
+                            color: done ? d.paper : d.ink,
+                            background: done ? d.ink : d.accent + "39",
+                            borderRadius: "50% 50% 8px 8px",
+                          }}
+                        >
+                          <svg
+                            viewBox="0 0 40 36"
+                            width="34"
+                            height="32"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            aria-hidden
+                          >
+                            {reward ? (
+                              <path
+                                d="M20 5Q21 17 34 18Q21 19 20 32Q19 19 6 18Q19 17 20 5Z"
+                                fill="currentColor"
+                              />
+                            ) : (
+                              <>
+                                <circle cx="10" cy="11" r="3" />
+                                <path d="M6 28H35M11 17Q22 40 32 6M13 18L26 16" />
+                              </>
+                            )}
+                          </svg>
+                          {i + 1}
+                        </div>
+                      );
+                    },
+                  )}
+                </div>
+              </div>
             </div>
           )}
           <div className="terms">

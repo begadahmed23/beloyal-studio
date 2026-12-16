@@ -307,3 +307,20 @@ test("OJA preset matches only new Hybrid Pilates accounts by exact business name
   a.equal(matchesOjaPreset("CAFE", "HYBRID", "OJA"), false);
   a.equal(moduleAt("rules").starter.packages.length, 0);
 });
+
+test("Live card watches expire and cannot be reused across members or forged",()=>{
+ const {signWatch,verifyWatch}=moduleAt("live")
+ const before=process.env.BETTER_AUTH_SECRET
+ try {
+  process.env.BETTER_AUTH_SECRET="test-only-secret"
+  const token="a".repeat(48), watch=signWatch(token,t,t)
+  a.equal(verifyWatch(token,watch,t+1250).revision,t)
+  a.equal(verifyWatch("b".repeat(48),watch,t),null)
+  a.equal(verifyWatch(token,watch.replace(String(t),String(t+1)),t),null)
+  a.equal(verifyWatch(token,watch,t+30001),null)
+  a.equal(verifyWatch(token,null,t),null)
+ }finally{
+  if(before===undefined)delete process.env.BETTER_AUTH_SECRET
+  else process.env.BETTER_AUTH_SECRET=before
+ }
+})

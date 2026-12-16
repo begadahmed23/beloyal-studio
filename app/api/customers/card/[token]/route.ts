@@ -1,3 +1,5 @@
+import { signWatch, verifyWatch } from "@/lib/hybrid/live";
+import { createHash } from "node:crypto";
 import { getRewardName } from "@/lib/business/terminology";
 import { googleWalletEnabled } from "@/lib/wallet/google";
 import { NextRequest, NextResponse } from "next/server";
@@ -44,17 +46,18 @@ export async function GET(
   context: RouteContext,
 ) {
   try {
+    const { token } = await context.params;
+    const watch = verifyWatch(token, request.headers.get("x-card-watch"));
     const rateLimitResponse = await applyPublicRateLimit(
       request,
       publicApiRateLimiters.card,
-      "public-card",
+      watch ? "hybrid-watch:" + createHash("sha256").update(token).digest("hex") : "public-card",
     );
 
     if (rateLimitResponse) {
       return rateLimitResponse;
     }
 
-    const { token } = await context.params;
     const tokenResult = tokenSchema.safeParse(token);
 
     if (!tokenResult.success) {
@@ -119,6 +122,12 @@ export async function GET(
       return jsonResponse({ message: "Loyalty card not found." }, 404);
     }
 
+    // Skip tenant event replay and payload transfer for unchanged cards.
+    // Recompute expiry, redemption code and configuration at least every five seconds.
+    if (watch && customer.cafe.loyaltyMode === "HYBRID" &&
+        watch.revision === +customer.updatedAt && Date.now() - watch.issued < 5000) {
+      return new NextResponse(null, { status: 204, headers: { "Cache-Control": "private, no-store" } });
+    }
     const cafe = {
       ...customer.cafe,
       birthdayRewardsEnabled: customer.cafe.businessType !== "PHARMACY" && customer.cafe.birthdayRewardsEnabled,
@@ -165,7 +174,7 @@ export async function GET(
       }) }),
       ...(cafe.loyaltyMode==="HYBRID"&&{hybrid:await (async()=>{
         const {m,r}=await (await import("@/lib/hybrid/store")).readMember(cafe.id,customer.id)
-        return {r,now:Date.now(),code:(await import("@/lib/hybrid/confirmation")).challenge(customer.id,customer.updatedAt),m:{...m,ref:"",history:m.history.map(h=>({...h,actor:"",branch:"",reason:undefined}))}}
+        return {r,watch:signWatch(token,+customer.updatedAt),now:Date.now(),code:(await import("@/lib/hybrid/confirmation")).challenge(customer.id,customer.updatedAt),m:{...m,ref:"",history:m.history.map(h=>({...h,actor:"",branch:"",reason:undefined}))}}
       })()}),
       appleWalletEnabled: appleWalletEnabled(),
       googleWalletEnabled: googleWalletEnabled(),

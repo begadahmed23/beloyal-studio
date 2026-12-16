@@ -146,15 +146,37 @@ function Demo() {
           }}
         >
           {users.map((x) => (
-            <ClubCard
+            <div
               key={x.id}
-              name={x.name}
-              r={rules}
-              m={data.get(x.id)!}
-              now={t}
-              token={x.id.repeat(48)}
-              platform={platform}
-            />
+              style={{ width: "100%", maxWidth: 405, marginInline: "auto" }}
+            >
+              <div
+                className="clubinfo"
+                style={{ textAlign: "center", padding: 6 }}
+              >
+                <button
+                  onClick={() => {
+                    add(x.id, {
+                      kind: "tier",
+                      tier:
+                        data.get(x.id)?.tier === "gold" ? "standard" : "gold",
+                    });
+                    when(Date.now());
+                  }}
+                >
+                  Demo · Switch to{" "}
+                  {data.get(x.id)?.tier === "gold" ? "Standard" : "Gold"}
+                </button>
+              </div>
+              <ClubCard
+                name={x.name}
+                r={rules}
+                m={data.get(x.id)!}
+                now={t}
+                token={x.id.repeat(48)}
+                platform={platform}
+              />
+            </div>
           ))}
         </div>
       ) : tab === "Join & QR" ? (

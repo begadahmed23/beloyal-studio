@@ -468,3 +468,31 @@
 .club-join input[type="checkbox"] {
   accent-color: currentColor;
 }
+
+.club .stamp-window {
+  display: grid;
+  grid-template-rows: 1fr;
+  grid-column: 1/-1;
+}
+.club .stamp-window[aria-hidden="true"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  position: relative;
+  order: 2;
+}
+.club .stamp-grid {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .club article {
+    transition:
+      background-color 0.26s ease,
+      color 0.26s ease;
+  }
+  .club .stamp-window {
+    transition:
+      grid-template-rows 0.26s ease,
+      opacity 0.18s ease;
+  }
+}

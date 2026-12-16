@@ -210,7 +210,11 @@ export async function createGoogleWalletLink(member: WalletMember & { cafe: Goog
   } else if (!createdObject.ok) throw new GoogleWalletError("card-create", createdObject.status);
   return `https://pay.google.com/gp/v/save/${jwt({ iss: process.env.GOOGLE_WALLET_CLIENT_EMAIL, aud: "google", typ: "savetowallet", iat: Math.floor(Date.now() / 1000), origins: [site.origin], payload: { loyaltyObjects: [{ id: object.id }] } })}`;
 }
-export async function syncGoogleWalletMember(id: string) {
+export async function syncGoogleWalletMember(id: string): Promise<boolean> {
+  return patchSavedMember(id, true);
+}
+
+async function patchSavedMember(id:string, checkRevision:boolean): Promise<boolean> {
   if (!googleWalletEnabled()) return false;
   const member = await prisma.customer.findUnique({ where: { id }, include: { cafe: true } });
   if (!member) return false;
@@ -218,6 +222,12 @@ export async function syncGoogleWalletMember(id: string) {
   const object = await currentObject(member, await getWalletNotificationSettings(member.cafeId));
   const response = await api(`loyaltyObject/${object.id}`, "PATCH", { ...object, heroImage: object.heroImage ?? null });
   if (!response.ok && response.status !== 404) throw new GoogleWalletError("balance-sync", response.status);
+  // A slower earlier PATCH can land after a second tier switch. Repair once
+  // from committed state, without creating an object or sending another alert.
+  if (response.ok && checkRevision && member.cafe.loyaltyMode === "HYBRID") {
+    const latest = await prisma.customer.findUnique({where:{id},select:{updatedAt:true}});
+    if (latest && latest.updatedAt > member.updatedAt) return patchSavedMember(id, false);
+  }
   return response.ok;
 }
 

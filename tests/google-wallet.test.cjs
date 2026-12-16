@@ -12,6 +12,7 @@ let patchStatus = 200;
 let messageStatus = 200;
 let passSaved = true;
 let savedMember = member;
+let nextMember;
 const compile = filename => ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
@@ -36,6 +37,7 @@ vm.runInNewContext(source, { exports: moduleObject.exports, require: id => {
  }, Buffer, URL, URLSearchParams, AbortSignal, process, console,
   fetch: async (url, options) => {
     calls.push({ url, ...options });
+    if (nextMember && options.method === "PATCH") { savedMember=nextMember; nextMember=undefined; }
     if (url.includes('oauth2')) return { ok: true, json: async () => ({ access_token: 'test', expires_in: 3600 }) };
     if (options.method === 'GET') return { ok: true, json: async () => ({ hasUsers: passSaved }) };
     const status = url.endsWith('/addMessage') ? messageStatus : options.method === 'PATCH' ? patchStatus : 409;
@@ -221,7 +223,7 @@ test('Hybrid PATCH keeps class, object and barcode across tiers',async()=>{
  const old=savedMember
  try{
  const objects=[]
- for(const title of ['Standard','Gold']){
+ for(const title of ['Standard','Gold','Standard']){
  savedMember={...member,title,value:title==='Gold'?'680':'6',cafe:{...member.cafe,loyaltyMode:'HYBRID',businessType:'PILATES'}}
  patchStatus=200
  await wallet.syncGoogleWalletMember(member.id)
@@ -230,10 +232,26 @@ test('Hybrid PATCH keeps class, object and barcode across tiers',async()=>{
  objects.push([body.id,body.classId,body.barcode.value])
  }
  assert.deepEqual(objects[0],objects[1])
+ assert.deepEqual(objects[0],objects[2])
  }finally{savedMember=old}
 })
 test('Hybrid Google status for paused validity does not advertise a stale expiration',()=>{
  const fields=wallet.hybridGoogleFields({title:"Gold",label:"Points",value:"580",detail:"Frozen · 10 of 12 sessions left",expiryLabel:"Validity",expiry:"Paused · 13 days left",message:"Package frozen"})
  assert.equal(fields.textModulesData[0].body,"Validity · Paused · 13 days left")
  assert.equal(fields.textModulesData[1].body,"Package frozen")
+})
+
+test("A delayed Hybrid PATCH rechecks a newer committed tier and repairs the same object", async()=>{
+ const old=savedMember, start=calls.length
+ try{
+  savedMember={...member,title:"Gold",updatedAt:new Date(1000),value:"680",cafe:{...member.cafe,loyaltyMode:"HYBRID",businessType:"PILATES"}}
+  nextMember={...savedMember,updatedAt:new Date(2000),title:"Standard",value:"5"}
+  patchStatus=200
+  await wallet.syncGoogleWalletMember(member.id)
+  const patches=calls.slice(start).filter(x=>x.method==="PATCH").map(x=>JSON.parse(x.body))
+  assert.equal(patches.length,2)
+  assert.equal(patches[0].id,patches[1].id)
+  assert.equal(patches[0].barcode.value,patches[1].barcode.value)
+  assert.match(patches[1].loyaltyPoints.label,/^Standard/)
+ }finally{savedMember=old;nextMember=undefined}
 })

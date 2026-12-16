@@ -196,6 +196,7 @@ export default function DigitalCardPage() {
   const previousStampCount =
     useRef<number | null>(null);
 
+  const liveCard = useRef<{token:string;watch:string;retryAt:number} | null>(null);
   const requestInProgress = useRef(false);
 
   const hasLoadedCard = useRef(false);
@@ -333,6 +334,8 @@ export default function DigitalCardPage() {
           setRefreshing(true);
         }
 
+        const live = liveCard.current?.token===token ? liveCard.current : null;
+        if(live && live.retryAt>Date.now() && !showRefreshing) return;
         const response = await fetch(
           `/api/customers/card/${encodeURIComponent(
             token,
@@ -342,12 +345,16 @@ export default function DigitalCardPage() {
             headers: {
               "Cache-Control": "no-cache",
               Pragma: "no-cache",
+              ...(live && !forceFresh && !showRefreshing ? {"x-card-watch":live.watch} : {}),
             },
             signal: controller.signal,
           },
         );
 
+        if (controller.signal.aborted || response.status === 204) return;
+        if (live && response.status===429) live.retryAt=Date.now()+1000*(Number(response.headers.get("Retry-After"))||5);
         const data = await response.json();
+        if (controller.signal.aborted) return;
 
         if (!response.ok) {
           throw new Error(
@@ -359,6 +366,7 @@ export default function DigitalCardPage() {
         const incomingCustomer =
           data as Customer;
 
+        liveCard.current = data.hybrid?.watch ? {token,watch:data.hybrid.watch,retryAt:0} : null;
         const incomingLoaderTheme = {
           ...getLoaderTheme(incomingCustomer),
           points: incomingCustomer.cafe.loyaltyMode === "POINTS",
@@ -422,7 +430,7 @@ export default function DigitalCardPage() {
             }, 1200);
         }
 
-        if (rewardWasJustRedeemed) {
+        if (rewardWasJustRedeemed && !incomingCustomer.hybrid) {
           const celebrationKey =
             `beloyal-reward-redeemed-v1:` +
             `${incomingCustomer.publicToken}:` +
@@ -578,12 +586,10 @@ export default function DigitalCardPage() {
           }
 
           scheduleNextRefresh();
-        }, 5000);
+        }, liveCard.current?.token===token ? 1250 : 5000);
     };
 
-    void loadCard();
-
-    scheduleNextRefresh();
+    void loadCard().finally(scheduleNextRefresh);
 
     const refreshAfterResume = () => {
       void loadCard(false, true);
@@ -669,7 +675,7 @@ export default function DigitalCardPage() {
         refreshAfterResume,
       );
     };
-  }, [loadCard]);
+  }, [loadCard,token]);
 
   /*
    * Remove ?welcome=1 from the URL after
