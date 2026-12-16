@@ -6,7 +6,6 @@ import {
   Layers,
   Wallet,
   ChevronRight,
-  ScanLine,
   ArrowLeft,
   Gift,
   Stamp,
@@ -41,7 +40,15 @@ const Scanner = dynamic(
   () => import("@yudiel/react-qr-scanner").then((x) => x.Scanner),
   { ssr: false },
 );
-type Person = { name: string; id: string; memberNumber: string; m: Member };
+type Person = {
+  createdAt?: string;
+  phone?: string;
+  instagram?: string;
+  name: string;
+  id: string;
+  memberNumber: string;
+  m: Member;
+};
 type Data = {
   members: Person[];
   locations: { id: string; name: string }[];
@@ -241,21 +248,23 @@ function Overview({
 export default function Hybrid({
   studio,
   scanner = false,
+  phone = false,
+  initial = "Overview",
   transport,
 }: {
   studio?: string;
   scanner?: boolean;
+  phone?: boolean;
+  initial?: string;
   transport?: typeof fetch;
 }) {
   const [data, set] = useState<Data>(),
     [token, scan] = useState(""),
-    [camera, open] = useState(false),
+    [sort, order] = useState("joined"),
     [query, search] = useState(""),
     [selected, pick] = useState(""),
     [branch, choose] = useState(""),
-    [tab, go] = useState(
-      studio ? "Settings" : scanner ? "Reception" : "Overview",
-    ),
+    [tab, go] = useState(studio ? "Settings" : scanner ? "Reception" : initial),
     [note, tell] = useState(""),
     [busy, wait] = useState(false),
     [filter, filterBy] = useState(""),
@@ -276,13 +285,32 @@ export default function Hybrid({
         set(undefined);
         return;
       }
+      if (
+        initial === "Members" &&
+        !scanner &&
+        !transport &&
+        !signal?.aborted &&
+        signal
+      ) {
+        const q = new URLSearchParams(location.search),
+          page = q.get("section") || "Members";
+        if (
+          ["Members", "Packages", "Attendance", "Rewards", "Activity"].includes(
+            page,
+          )
+        )
+          go(page);
+        if (page === "Attendance")
+          range(q.get("today") === "1" ? "Day" : "Month");
+        pick(q.get("member") || "");
+      }
       set(d);
       time(Date.now());
       choose((b) => b || d.locations[0]?.id || "");
       if (token) pick(d.members[0]?.id);
       return d as Data;
     },
-    [endpoint, token, request],
+    [endpoint, token, request, initial, scanner, transport],
   );
   useEffect(() => {
     const a = new AbortController();
@@ -349,7 +377,7 @@ export default function Hybrid({
       tell("Scan a membership QR");
       return;
     }
-    open(false);
+
     tell("");
     pick("");
     set(undefined);
@@ -359,15 +387,24 @@ export default function Hybrid({
   const d = data,
     r = d?.rules,
     u = d?.members.find((x) => x.id === selected);
+  function rank(x: Person) {
+    if (sort === "joined") return Date.parse(x.createdAt || "") || 0;
+    if (sort === "points") return balance(x.m, t);
+    if (sort === "visits") return x.m.visits.at(-1)?.at || 0;
+    return x.m.visits.findLast((v) => !v.pack)?.at || 0;
+  }
   const matches =
     tab === "Members" && !u
-      ? (d?.members.filter(
-          (x) =>
-            (!filter || x.m.tier === filter) &&
-            (x.name + " " + x.memberNumber)
-              .toLowerCase()
-              .includes(query.trim().toLowerCase()),
-        ) ?? [])
+      ? (
+          d?.members.filter(
+            (x) =>
+              (!filter || x.m.tier === filter) &&
+              [x.name, x.memberNumber, x.phone, x.instagram]
+                .join(" ")
+                .toLowerCase()
+                .includes(query.trim().toLowerCase()),
+          ) ?? []
+        ).sort((a, b) => rank(b) - rank(a))
       : [];
   const nav = scanner
     ? ["Reception"]
@@ -386,6 +423,22 @@ export default function Hybrid({
         ];
   const today = d ? local(t, d.zone) : "";
   function navigate(page: string, id = "", todayOnly = false) {
+    if (!transport && !studio && !scanner) {
+      if (page === "Settings") {
+        location.assign("/dashboard/settings");
+        return;
+      }
+      if (initial === "Overview") {
+        location.assign(
+          "/dashboard/members?section=" +
+            page +
+            "&member=" +
+            encodeURIComponent(id) +
+            (todayOnly ? "&today=1" : ""),
+        );
+        return;
+      }
+    }
     go(page);
     pick(id);
     tell("");
@@ -401,71 +454,80 @@ export default function Hybrid({
           <small>BeLoyal / {scanner ? "Reception" : "Hybrid loyalty"}</small>
           <h2>{u && !scanner ? "Member details" : tab}</h2>
         </div>
-        {!studio && !scanner && !transport && (
-          <div className="line">
-            <a href="/dashboard/settings">Staff & stores</a>
-            <a className="scan" href="/dashboard/scanner">
-              <ScanLine size={16} /> Scan QR
-            </a>
-          </div>
-        )}
       </div>
-      {!studio && !scanner && (
+      {!studio && !scanner && (transport || initial === "Members") && (
         <nav aria-label="Hybrid loyalty">
-          {nav.map((n) => (
-            <button
-              type="button"
-              key={n}
-              aria-current={tab === n ? "page" : undefined}
-              className={n === tab ? "active" : ""}
-              onClick={() => navigate(n)}
-            >
-              {n}
-            </button>
-          ))}
+          {nav
+            .filter(
+              (n) =>
+                transport || !["Overview", "Campaigns", "Settings"].includes(n),
+            )
+            .map((n) => (
+              <button
+                type="button"
+                key={n}
+                aria-current={tab === n ? "page" : undefined}
+                className={n === tab ? "active" : ""}
+                onClick={() => navigate(n)}
+              >
+                {n}
+              </button>
+            ))}
           <select
             aria-label="Dashboard section"
             value={tab}
             onChange={(e) => navigate(e.target.value)}
           >
-            {nav.map((n) => (
-              <option key={n}>{n}</option>
-            ))}
+            {nav
+              .filter(
+                (n) =>
+                  transport ||
+                  !["Overview", "Campaigns", "Settings"].includes(n),
+              )
+              .map((n) => (
+                <option key={n}>{n}</option>
+              ))}
           </select>
         </nav>
       )}
       {scanner && (
         <div className="box">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              scanned(String(new FormData(e.currentTarget).get("qr")));
-              e.currentTarget.reset();
-            }}
-          >
-            <input
-              name="qr"
-              aria-label="Scan member"
-              placeholder="Scan membership QR and press Enter"
-            />
-          </form>
-          {!transport && (
-            <button onClick={() => open(!camera)}>
-              {camera ? "Close" : "Open camera"}
+          {!phone && !token && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                scanned(String(new FormData(e.currentTarget).get("qr")));
+                e.currentTarget.reset();
+              }}
+            >
+              <input
+                autoFocus
+                name="qr"
+                aria-label="Scan member"
+                placeholder="Scan membership QR and press Enter"
+              />
+            </form>
+          )}
+          {token && (
+            <button
+              onClick={() => {
+                scan("");
+                pick("");
+                tell("");
+                set(undefined);
+                if (!token) void load();
+              }}
+            >
+              Clear member
             </button>
           )}
-          <button
-            onClick={() => {
-              scan("");
-              pick("");
-              tell("");
-              set(undefined);
-              if (!token) void load();
-            }}
-          >
-            Clear member
-          </button>
-          {camera && <Scanner onScan={(codes) => scanned(codes[0].rawValue)} />}
+          {phone && !token && (
+            <Scanner
+              onError={() => tell("Allow camera access and reload to scan.")}
+              constraints={{ facingMode: "environment" }}
+              onScan={(codes) => scanned(codes[0].rawValue)}
+            />
+          )}
         </div>
       )}
       {note && (
@@ -480,6 +542,7 @@ export default function Hybrid({
           {tab === "Overview" && <Overview data={d} t={t} open={navigate} />}
           {tab === "Settings" && d.admin && (
             <Editor
+              studioAccess={!!studio}
               demo={!!transport}
               key={d.version}
               rules={r}
@@ -492,7 +555,7 @@ export default function Hybrid({
             <div className="box">
               <div className="filters">
                 <input
-                  placeholder="Search name or member number"
+                  placeholder="Name, phone or member number"
                   value={query}
                   onChange={(e) => search(e.target.value)}
                 />
@@ -506,22 +569,49 @@ export default function Hybrid({
                   <option value="gold">{r.gold.title}</option>
                 </select>
               </div>
-              {matches.map((x) => (
-                <button
-                  className="member-row"
-                  key={x.id}
-                  onClick={() => navigate("Members", x.id)}
-                >
-                  <span>
-                    <b>{x.name}</b>
-                    <span>{r[x.m.tier].title}</span>
-                  </span>
-                  <span>
-                    {x.m.stamps} stamps · {balance(x.m, t)} pts
-                  </span>
-                  <ChevronRight size={16} />
-                </button>
-              ))}
+              <select
+                aria-label="Sort members"
+                value={sort}
+                onChange={(e) => order(e.target.value)}
+              >
+                {[
+                  ["joined", "Recently joined"],
+                  ["stamp", "Recently stamped"],
+                  ["visits", "Last visit"],
+                  ["points", "Most points"],
+                ].map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+              <div className="gridx directory">
+                {matches.map((x) => (
+                  <button
+                    className="member-row"
+                    key={x.id}
+                    onClick={() => navigate("Members", x.id)}
+                  >
+                    <span>
+                      <b>{x.name}</b>
+                      <span>{x.phone || x.instagram || x.memberNumber}</span>
+                      <span>{r[x.m.tier].title}</span>
+                    </span>
+                    <span>
+                      {x.m.tier === "gold"
+                        ? balance(x.m, t) + " pts"
+                        : x.m.stamps + " stamps"}
+                      {sort === "joined" &&
+                        x.createdAt &&
+                        " · Joined " + date(Date.parse(x.createdAt), d.zone)}
+                      {["stamp", "visits"].includes(sort) &&
+                        rank(x) > 0 &&
+                        " · " + date(rank(x), d.zone)}
+                    </span>
+                    <ChevronRight size={16} />
+                  </button>
+                ))}
+              </div>
               {!matches.length && (
                 <p>
                   {d.members.length
@@ -704,33 +794,32 @@ export default function Hybrid({
             ))}
           {tab === "Campaigns" && (
             <>
+              <a href="/dashboard/settings">
+                Edit reminder timing and messages
+              </a>
               <p>Upcoming reminders · next {r.leadDays} days</p>
               {d.members.map((x) => {
                 const m = x.m,
                   soon = (end: number) =>
                     end > t && end <= t + r.leadDays * day;
-                return (
+                const reminders = [
+                  m.packs.some(
+                    (p) => status(p, t) === "Active" && soon(p.end),
+                  ) && "Package renewal",
+                  m.lots.some((l) => l.left && soon(l.end)) && "Points expiry",
+                  soon(m.end) && "Stamp expiry",
+                  !m.packs.some((p) => p.frozenAt !== undefined) &&
+                    (m.visits.at(-1)?.at ?? t) < t - r.inactiveDays * day &&
+                    "Inactive",
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                return reminders ? (
                   <div key={x.id} className="box">
-                    {x.name} ·{" "}
-                    {[
-                      m.packs.some(
-                        (p) => status(p, t) === "Active" && soon(p.end),
-                      ) && "Package renewal",
-                      m.lots.some((l) => l.left && soon(l.end)) &&
-                        "Points expiry",
-                      soon(m.end) && "Stamp expiry",
-                      !m.packs.some((p) => p.frozenAt !== undefined) &&
-                        (m.visits.at(-1)?.at ?? t) < t - r.inactiveDays * day &&
-                        "Inactive",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ") || "No reminder"}
+                    <b>{x.name}</b> · {reminders}
                   </div>
-                );
+                ) : null;
               })}
-              {!transport && (
-                <a href="/dashboard/campaigns">Reward announcements</a>
-              )}
             </>
           )}
           {u && (
@@ -802,7 +891,7 @@ function Checkout({
     [discount, cut] = useState(""),
     [index, change] = useState(r.packages.findIndex((p) => p.enabled)),
     [reason, explain] = useState(""),
-    [action, adjust] = useState<"Freeze" | "Resume" | "Extend" | null>(null),
+    [action, adjust] = useState<"Extend" | null>(null),
     [code, refer] = useState(""),
     [manual, setManual] = useState(""),
     [note, setNote] = useState(""),
@@ -849,15 +938,12 @@ function Checkout({
     const repeat =
       ["attend", "single"].includes(op.kind!) &&
       m.visits.some((v) => v.date === local(t, d.zone));
-    if (repeat && !confirm("Another session today?")) return;
-    if (confirm(u.name + " · " + title + "?")) {
-      const c =
-        op.shop?.length || op.gifts?.length
-          ? prompt("Enter the redemption code on the member’s web card")
-          : undefined;
-      if (c !== null) post({ ...op, repeat }, c);
-    }
+    setPending({ op: { ...op, repeat }, title });
   }
+  const [pending, setPending] = useState<{
+    op: Partial<Command>;
+    title: string;
+  } | null>(null);
   function checkout(kind: "purchase" | "single" | "redeem") {
     const base =
       kind === "purchase"
@@ -893,10 +979,65 @@ function Checkout({
   }
   return (
     <div className="box">
+      {pending && (
+        <dialog
+          className="confirm-club"
+          ref={(el) => {
+            if (el && !el.open) el.showModal();
+          }}
+          onCancel={() => setPending(null)}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const code = new FormData(e.currentTarget).get("claim");
+              post(pending.op, code ? String(code) : undefined);
+              setPending(null);
+            }}
+          >
+            <small>Confirm for {u.name}</small>
+            <h3>{pending.title}</h3>
+            {pending.op.repeat && (
+              <p>Another visit today. Count this as a separate session?</p>
+            )}
+            {!!(pending.op.shop?.length || pending.op.gifts?.length) && (
+              <label>
+                Ask the member to open their web card and tap “Show redemption
+                code”. Enter the 8 digits to confirm this gift.
+                <input
+                  name="claim"
+                  required
+                  inputMode="numeric"
+                  maxLength={8}
+                  pattern="[0-9]{8}"
+                  placeholder="8-digit code"
+                />
+              </label>
+            )}
+            <div className="line">
+              <button type="button" onClick={() => setPending(null)}>
+                Cancel
+              </button>
+              <button disabled={busy} className="active">
+                Confirm
+              </button>
+            </div>
+          </form>
+        </dialog>
+      )}
       <small>
         {r[m.tier].title} · {u.memberNumber}
       </small>
       <h3>{u.name}</h3>
+      <p>
+        {[
+          u.phone,
+          u.instagram,
+          u.createdAt && "Joined " + date(Date.parse(u.createdAt), d.zone),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
       <p>
         {gold
           ? balance(m, t) +
@@ -916,19 +1057,27 @@ function Checkout({
                   </b>
                   <div>{validity(p, d.zone)}</div>
                 </div>
-                {d.admin &&
-                  p === active &&
+                {p === active &&
                   (r.packageExceptions || p.frozenAt !== undefined) && (
                     <div>
                       <button
                         disabled={busy}
                         onClick={() =>
-                          adjust(p.frozenAt !== undefined ? "Resume" : "Freeze")
+                          send(
+                            {
+                              kind:
+                                p.frozenAt !== undefined ? "resume" : "freeze",
+                              target: p.key,
+                            },
+                            p.frozenAt !== undefined
+                              ? "Resume package"
+                              : "Freeze package",
+                          )
                         }
                       >
                         {p.frozenAt !== undefined ? "Resume" : "Freeze"}
                       </button>
-                      {r.packageExceptions && (
+                      {d.admin && r.packageExceptions && (
                         <button
                           className="quiet"
                           disabled={busy}
@@ -951,19 +1100,15 @@ function Checkout({
             const fields = new FormData(e.currentTarget);
             const reason = String(fields.get("reason")).trim();
             if (!reason) return;
-            post({
-              kind:
-                action === "Freeze"
-                  ? "freeze"
-                  : action === "Resume"
-                    ? "resume"
-                    : "extend",
-              target: active.key,
-              reason,
-              ...(action === "Extend"
-                ? { days: Number(fields.get("days")) }
-                : {}),
-            });
+            send(
+              {
+                kind: "extend",
+                target: active.key,
+                reason,
+                days: Number(fields.get("days")),
+              },
+              "Extend package by " + fields.get("days") + " days?",
+            );
           }}
           key={action}
         >

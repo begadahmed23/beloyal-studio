@@ -1,4 +1,5 @@
 "use client";
+import Hybrid from "@/components/hybrid/Hybrid";
 import { Skeleton, SkeletonGroup, SkeletonRows } from "@/components/ui/skeleton";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
@@ -28,10 +29,10 @@ function dispatchStatus(campaign: WalletCampaign, count: ReturnType<typeof total
   if (!count.accepted) return count.failed ? "Dispatch failed" : "No notifications dispatched";
   return count.failed || count.skipped || count.partial ? "Partially accepted" : "Accepted by Wallet";
 }
-export default function WalletCampaigns({ businesses, initialCafeId, studio = false, branded = false, businessCanSend = false, pointsMode = false, pharmacyMode = false }: { businesses: Business[]; initialCafeId: string; studio?: boolean; branded?: boolean; businessCanSend?: boolean; pointsMode?: boolean; pharmacyMode?: boolean }) {
+export default function WalletCampaigns({ hybridMode=false,businesses, initialCafeId, studio = false, branded = false, businessCanSend = false, pointsMode = false, pharmacyMode = false }: { hybridMode?:boolean; businesses: Business[]; initialCafeId: string; studio?: boolean; branded?: boolean; businessCanSend?: boolean; pointsMode?: boolean; pharmacyMode?: boolean }) {
   const { t, arabic } = useBeLoyalLanguage();
   const [panel, setPanel] = useState(pharmacyMode && branded && !studio ? "auto" : "send");
-  const split = branded && (pointsMode || pharmacyMode) && !studio;
+  const split = branded && (hybridMode || pointsMode || pharmacyMode) && !studio;
   const canSend = studio || businessCanSend;
   const [cafeId, setCafeId] = useState(initialCafeId);
   const [data, setData] = useState<Audience | null>(null);
@@ -144,7 +145,7 @@ export default function WalletCampaigns({ businesses, initialCafeId, studio = fa
     {split && <nav aria-label={arabic ? "الحملات" : "Campaign sections"} className="grid grid-cols-2 gap-2 lg:grid-cols-4">
       {([
         ["send", arabic ? "رسالة جديدة" : "New message", Send],
-        ["auto", pharmacy ? (arabic ? "تنبيهات الأدوية" : "Medication alerts") : (arabic ? "تحديث الرصيد" : "Balance alerts"), Bell],
+        ["auto", hybridMode ? (arabic?"التذكيرات":"Upcoming reminders") : pharmacy ? (arabic ? "تنبيهات الأدوية" : "Medication alerts") : (arabic ? "تحديث الرصيد" : "Balance alerts"), Bell],
         ["nearby", arabic ? "قرب الفرع" : "Nearby reminders", MapPin],
         ["history", arabic ? "سجل الإرسال" : "Sent messages", Clock3],
       ] as const).map(([id, label, Icon]) => <button key={id} type="button" aria-pressed={panel === id}
@@ -303,7 +304,8 @@ export default function WalletCampaigns({ businesses, initialCafeId, studio = fa
       </DialogContent>
     </Dialog>
     </>}
-    {!pharmacy && <div hidden={split && panel !== "nearby" && panel !== "auto"}><WalletNotificationSettings section={split ? panel : undefined} key={cafeId} cafeId={cafeId} manageLocation={studio} editNearbyMessages={!studio} pointsMode={pointsMode} /></div>}
+    {hybridMode&&panel==="auto"&&<Hybrid initial="Campaigns"/>}
+    {!pharmacy && <div hidden={split && panel !== "nearby" && (hybridMode || panel !== "auto")}><WalletNotificationSettings section={split ? panel : undefined} key={cafeId} cafeId={cafeId} manageLocation={studio} editNearbyMessages={!studio} pointsMode={pointsMode} /></div>}
     <section hidden={split && panel !== "history"} className="mt-7">
       <h2 className="flex items-center gap-2 text-lg font-semibold"><Bell size={18} aria-hidden="true" /> {t("Message history")}</h2>
       <p className="mt-2 text-xs text-[var(--wallet-muted,#71717a)]">{t("See your last 10 sends from the past 30 days.")}</p>

@@ -5,6 +5,7 @@ import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import Hybrid from "@/components/hybrid/Hybrid";
 import PointsDashboard from "@/components/dashboard/PointsDashboard";
 import StoreLocations from "@/components/settings/StoreLocations";
 import BirthdayRewardsSettings from "@/components/settings/BirthdayRewardsSettings";
@@ -31,28 +32,30 @@ export default function SettingsPage() {
     return null;
   }
 
-  if (pharmacy || cafe.loyaltyMode === "POINTS") {
+  const hybrid=cafe.loyaltyMode==="HYBRID";
+  if (hybrid || pharmacy || cafe.loyaltyMode === "POINTS") {
     const tabs = [
-      ["rewards","Rewards","المكافآت",Gift], ["business","Business","النشاط",Store],
+      ["rewards",hybrid?"Loyalty":"Rewards",hybrid?"الولاء":"المكافآت",Gift], ["business","Business","النشاط",Store],
       ["brand","Appearance","المظهر",Palette], ["branches","Branches","الفروع",MapPin],
       ["birthdays","Birthdays","أعياد الميلاد",Cake], ["team","Staff","الموظفون",Users],
       ["feedback","Feedback","التقييمات",MessageCircle], ["account","Account","الحساب",CreditCard],
     ] as const;
     return <div dir={dir} className="min-w-0 space-y-5 text-foreground">
-      <header><p className="text-sm text-muted-foreground">{cafe.name}</p>
+      {!hybrid&&<header><p className="text-sm text-muted-foreground">{cafe.name}</p>
         <h1 className="text-3xl font-semibold tracking-tight">{arabic ? "الإعدادات" : "Settings"}</h1>
-      </header>
+      </header>}
       <nav aria-label={arabic ? "أقسام الإعدادات" : "Settings sections"} className={`grid grid-cols-2 gap-2 ${pharmacy ? "md:grid-cols-3" : "md:grid-cols-4"}`}>
-        {tabs.filter(([id]) => !pharmacy || (id !== "rewards" && id !== "birthdays")).map(([id,en,ar,Icon]) => <button key={id} type="button" aria-pressed={tab === id}
+        {tabs.filter(([id]) => hybrid ? !["brand","feedback","business","birthdays"].includes(id) : !pharmacy || (id !== "rewards" && id !== "birthdays")).map(([id,en,ar,Icon]) => <button key={id} type="button" aria-pressed={tab === id}
           onClick={() => setTab(id)}
           className={`flex min-h-12 min-w-0 items-center gap-2 rounded-xl border px-3 text-start text-sm font-semibold ${tab===id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-secondary"}`}>
           <Icon size={16} className="shrink-0"/><span className="wrap-anywhere">{arabic ? ar : en}</span>
         </button>)}
       </nav>
-      {!pharmacy && <div hidden={tab !== "rewards"}><PointsDashboard view="rewards"/></div>}
-      <div hidden={!["business","brand","feedback"].includes(tab)}><CafeSettingsForm panel={tab}/></div>
+      {hybrid&&tab==="rewards"&&<Hybrid initial="Settings"/>}
+      {!pharmacy&&!hybrid && <div hidden={tab !== "rewards"}><PointsDashboard view="rewards"/></div>}
+      {!hybrid&&<div hidden={!["business","brand","feedback"].includes(tab)}><CafeSettingsForm panel={tab}/></div>}
       <div hidden={tab !== "branches"}><StoreLocations key={cafe.id}/></div>
-      <div hidden={tab !== "birthdays"}>{cafe.businessType !== "PHARMACY" && <BirthdayRewardsSettings/>}</div>
+      <div hidden={tab !== "birthdays"}>{!hybrid&&cafe.businessType !== "PHARMACY" && <BirthdayRewardsSettings/>}</div>
       <div hidden={tab !== "team"}><StaffManagementPanel endpoint="/api/cafe/staff" title={arabic ? "الموظفون ونشاط الكاشير" : "Staff & cashier activity"}/></div>
       <div hidden={tab !== "account"}><AccountSubscriptionSettings/></div>
     </div>;
@@ -62,7 +65,7 @@ export default function SettingsPage() {
     <div className="space-y-7 border p-3 shadow-sm sm:p-5 lg:p-6" style={{ backgroundColor: theme.surfaceRaised, borderColor: theme.border, borderRadius: theme.radiusLarge }}>
       <CafeSettingsForm />
       <StoreLocations key={cafe.id} />
-      {cafe.businessType !== "PHARMACY" && <BirthdayRewardsSettings />}
+      {!hybrid&&cafe.businessType !== "PHARMACY" && <BirthdayRewardsSettings />}
       <StaffManagementPanel
         endpoint="/api/cafe/staff"
         title="Staff & cashier activity"

@@ -102,7 +102,7 @@ function playSuccessSound() {
   }
 }
 
-export default function PhoneScannerPage() {return useCafeTheme().cafe.loyaltyMode==="HYBRID"?<Hybrid scanner/>:<LegacyScanner/>}
+export default function PhoneScannerPage() {return useCafeTheme().cafe.loyaltyMode==="HYBRID"?<Hybrid scanner phone/>:<LegacyScanner/>}
 function LegacyScanner(){
   const { t, arabic } = useBeLoyalLanguage();
   const { cafe, theme, pharmacyEnabled } = useCafeTheme();

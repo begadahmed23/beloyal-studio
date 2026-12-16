@@ -151,10 +151,20 @@ export async function createAppleWalletPass(
   const medicationGrid = medicationOnFront;
   // Wallet crops the sides of store-card strips; keep stamps within the safe centre.
   const strip = hybrid ? await sharp({create:{width:1125,height:369,channels:4,background}}).composite([
-    {input:await textImage(hybrid.title,925,57),left:100,top:18},
-    {input:await textImage(hybrid.value+" "+hybrid.label,925,hybrid.gold?146:87),left:100,top:96},
-    ...(hybrid.gold?[]:[{input:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="80" viewBox="0 0 '+hybrid.target*40+' 36">'+Array.from({length:hybrid.target},(_,i)=>'<g transform="translate('+i*40+' 0)" fill="none" stroke="'+foreground+'" opacity="'+(i<hybrid.stamps?1:.32)+'" stroke-width="2">'+(hybrid.rewards.some(g=>g.stamp===i+1)?'<path d="M20 4Q20 18 34 18Q20 18 20 32Q20 18 6 18Q20 18 20 4Z" fill="'+foreground+'"/>':'<circle cx="10" cy="11" r="3"/><path d="M6 28H35M11 17Q22 40 32 6M13 18L26 16"/>')+'</g>').join('')+'</svg>'),left:62,top:198}]),
-    {input:await textImage(hybrid.detail,970,48),left:77,top:300}
+    {input:await textImage(hybrid.title.toUpperCase(),860,42),left:132,top:28},
+    {input:await textImage(hybrid.value+" "+hybrid.label,844,hybrid.gold?114:68),left:140,top:hybrid.gold?118:94},
+    ...(hybrid.gold ? [] : [{
+      input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="920" height="82" viewBox="0 0 ${hybrid.target*40} 36">
+        ${Array.from({length:hybrid.target},(_,i)=>{
+          const earned=i<hybrid.stamps;
+          const gift=hybrid.rewards.some(g=>g.stamp===i+1);
+          return `<g transform="translate(${i*40} 0)" stroke="${foreground}" stroke-width="1.6">
+            <rect x="4" y="2" width="32" height="32" rx="10" opacity="${earned?1:gift?.75:.22}" fill="${earned?foreground:"none"}"/>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke="${earned?background:foreground}" opacity="${earned||gift?1:.32}" fill="none" d="${gift?"M20 7Q21 17 31 18Q21 19 20 29Q19 19 9 18Q19 17 20 7Z":earned?"M12 18L18 24L28 12":"M15 18H25"}"/>
+          </g>`;
+        }).join("")}</svg>`),left:102,top:186
+    }]),
+    {input:await textImage(hybrid.detail,884,44),left:120,top:291}
   ]).png().toBuffer():walid && !points ? await renderWalidStrip(ready ? target : stamps, target) : louran && !points ? await renderLouranStrip(ready ? target : stamps, target, "apple") : medicationGrid ? await renderPharmacyMedicationStrip(monthlyMedications!, background, foreground, ready ? target : stamps, target, alma) : pharmacy ? await renderPharmacyWalletStrip(ready ? target : stamps, target, "apple") : points || firey ? await renderPointsStrip(background, firey) : gourmeal ? await renderGourmealStrip(ready ? target : stamps, target) : demoBrand ? await renderDemoCafeStrip(demoBrand, ready ? target : stamps, target) : vapeShop ? await renderMbVapeAppleStrip(ready ? target : stamps, target) : await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369" viewBox="0 0 375 123"><rect width="375" height="123" fill="${background}"/>${artwork}${circles}</svg>`))
     .composite([
       { input: await textImage(ready ? "YOUR REWARD IS READY" : "A LITTLE CLOSER TO YOUR REWARD", 840, 35), left: 142, top: 30 },

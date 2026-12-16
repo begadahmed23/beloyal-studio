@@ -249,7 +249,8 @@ test("Paused packages hold their slot beyond expiry. Extensions and exact resume
   a.throws(() => s.add("freeze", { target, reason }));
   s.add("attend", { target });
   s.add("purchase", { index: 2 });
-  a.throws(() => s.add("freeze", { target }));
+  s.add("freeze",{target});
+  s.add("resume",{target});
   a.throws(() => s.add("extend", { target, reason, days: 0 }));
   s.add("freeze", { target, reason }, t + 27 * day);
   const later = t + 70 * day + 123456;

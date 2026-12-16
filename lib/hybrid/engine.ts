@@ -326,8 +326,8 @@ export function replay(events: Entry[], now: number) {
         "Package exceptions are disabled",
       );
       check(
-        current && current.key === c.target && c.reason?.trim(),
-        "Choose the current package and give a reason",
+        current && current.key === c.target && (kind!=="extend"||c.reason?.trim()),
+        "Choose the current package. Extensions require a reason.",
       );
       row.pack = current.key;
       row.originalEnd = current.end;
@@ -520,7 +520,7 @@ export function replay(events: Entry[], now: number) {
       check(p && c.target === p.key, "Refresh package before attendance");
       check(
         p.frozenAt === undefined,
-        "Package frozen. Ask the owner to resume it.",
+        "Package frozen. Resume it before recording attendance.",
       );
       if (!p.start) {
         check(!p.queued, "Finish the current package first");

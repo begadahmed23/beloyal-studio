@@ -95,6 +95,7 @@ export function Editor({
   rules,
   save,
   pilates,
+  studioAccess,
   endpoint,
   demo,
 }: {
@@ -102,29 +103,40 @@ export function Editor({
   rules: Rules;
   save: (r: Rules) => void;
   pilates: boolean;
+  studioAccess: boolean;
   endpoint: string;
 }) {
   const [r, set] = useState(rules),
+    [preset, setPreset] = useState(false),
+    [error, showError] = useState(""),
     [platform, show] = useState("Web"),
     [now] = useState(() => Date.now());
   return (
     <div>
       <div className="line">
         <h3>Programme settings</h3>
-        {pilates && (
-          <button
-            type="button"
-            onClick={() =>
-              confirm(
-                "Load the OJA palette, rewards and confirmed activation rules into this draft?",
-              ) && set(oja)
-            }
-          >
-            Load OJA preset
-          </button>
-        )}
+        {error && <p role="alert">{error}</p>}
+        {studioAccess &&
+          pilates &&
+          (preset ? (
+            <div>
+              Replace this draft with OJA settings?{" "}
+              <button onClick={() => setPreset(false)}>Cancel</button>
+              <button
+                className="active"
+                onClick={() => {
+                  set(oja);
+                  setPreset(false);
+                }}
+              >
+                Apply
+              </button>
+            </div>
+          ) : (
+            <button onClick={() => setPreset(true)}>Load OJA preset</button>
+          ))}
       </div>
-      <details className="box">
+      <details className="box" name="hybrid-editor">
         <summary>
           Reception bonus limit · {r.receptionDailyLimit || "Off"}
         </summary>
@@ -149,7 +161,7 @@ export function Editor({
           Save programme
         </button>
       </details>
-      <details className="box">
+      <details className="box" name="hybrid-editor">
         <summary>
           Automatic bonuses · {r.bonuses.filter((b) => b.enabled).length} on
         </summary>
@@ -263,109 +275,139 @@ export function Editor({
           Save programme
         </button>
       </details>
-      <p>
-        OJA uses 30, 45 and 60 days pending calendar confirmation. Changes
-        affect future transactions. Active cycles and purchased packages keep
-        their original terms.
-      </p>
-      <div className="gridx">{fields(r, (k, v) => set({ ...r, [k]: v }))}</div>
-      {["Web", "Apple Wallet", "Google Wallet"].map((p) => (
-        <button
-          key={p}
-          type="button"
-          className={platform === p ? "active" : ""}
-          onClick={() => show(p)}
-        >
-          {p}
-        </button>
+      {Object.entries({
+        "Stamp rules": ["target", "cycleDays", "welcomeOnJoin"],
+        "Points earning & expiry": ["rate", "months", "pointValue"],
+        "Package activation": [
+          "firstOnVisit",
+          "queueOnVisit",
+          "packageExceptions",
+        ],
+        "Reminder timing and messages": [
+          "leadDays",
+          "inactiveDays",
+          "freezeMessage",
+          "resumeMessage",
+          "extendMessage",
+          "activationMessage",
+        ],
+      }).map(([title, keys]) => (
+        <details className="box" name="hybrid-editor" key={title}>
+          <summary>{title}</summary>
+          <div className="gridx">
+            {fields(
+              Object.fromEntries(keys.map((k) => [k, r[k as keyof Rules]])),
+              (k, v) => set({ ...r, [k]: v }),
+            )}
+          </div>
+        </details>
       ))}
-      <div className="gridx">
-        {(["standard", "gold"] as const).map((tier) => {
-          const m = empty();
-          m.tier = tier;
-          m.stamps = 6;
-          m.target = r.target;
-          m.milestones = r.milestones;
-          m.end = now + 80 * day;
-          m.lots = [
-            {
-              at: now,
-              key: "sample",
-              total: 680,
-              left: 680,
-              source: "sample",
-              end: now + 365 * day,
-            },
-          ];
-          m.packs =
-            tier === "gold"
-              ? [
-                  {
-                    key: "preview",
-                    sessions: 12,
-                    days: r.packages.find((p) => p.sessions === 12)?.days ?? 45,
-                    price: 4800,
-                    paid: 4800,
-                    bonus: 200,
-                    points: 480,
-                    start: now,
-                    end:
-                      now +
-                      (r.packages.find((p) => p.sessions === 12)?.days ?? 45) *
-                        day,
-                    used: 4,
-                    at: now,
-                    enabled: true,
-                    onVisit: true,
-                  },
-                ]
-              : [];
-          return (
-            <div key={tier}>
-              <div className="row">
-                {fields(r[tier], (k, v) =>
-                  set({ ...r, [tier]: { ...r[tier], [k]: v } }),
-                )}
-              </div>
-              {!demo && (
-                <label>
-                  Upload logo
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      if (!f) return;
-                      const data = new FormData();
-                      data.set("logo", f);
-                      const res = await fetch(endpoint, {
-                        method: "POST",
-                        body: data,
-                      });
-                      if (res.ok)
-                        set({
-                          ...r,
-                          [tier]: { ...r[tier], logo: (await res.json()).url },
-                        });
-                      else alert("Logo upload unavailable");
-                    }}
+      {studioAccess && (
+        <>
+          {["Web", "Apple Wallet", "Google Wallet"].map((p) => (
+            <button
+              key={p}
+              type="button"
+              className={platform === p ? "active" : ""}
+              onClick={() => show(p)}
+            >
+              {p}
+            </button>
+          ))}
+          <div className="gridx">
+            {(["standard", "gold"] as const).map((tier) => {
+              const m = empty();
+              m.tier = tier;
+              m.stamps = 6;
+              m.target = r.target;
+              m.milestones = r.milestones;
+              m.end = now + 80 * day;
+              m.lots = [
+                {
+                  at: now,
+                  key: "sample",
+                  total: 680,
+                  left: 680,
+                  source: "sample",
+                  end: now + 365 * day,
+                },
+              ];
+              m.packs =
+                tier === "gold"
+                  ? [
+                      {
+                        key: "preview",
+                        sessions: 12,
+                        days:
+                          r.packages.find((p) => p.sessions === 12)?.days ?? 45,
+                        price: 4800,
+                        paid: 4800,
+                        bonus: 200,
+                        points: 480,
+                        start: now,
+                        end:
+                          now +
+                          (r.packages.find((p) => p.sessions === 12)?.days ??
+                            45) *
+                            day,
+                        used: 4,
+                        at: now,
+                        enabled: true,
+                        onVisit: true,
+                      },
+                    ]
+                  : [];
+              return (
+                <div key={tier}>
+                  <div className="row">
+                    {fields(r[tier], (k, v) =>
+                      set({ ...r, [tier]: { ...r[tier], [k]: v } }),
+                    )}
+                  </div>
+                  {!demo && (
+                    <label>
+                      Upload logo
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          const data = new FormData();
+                          data.set("logo", f);
+                          const res = await fetch(endpoint, {
+                            method: "POST",
+                            body: data,
+                          });
+                          if (res.ok)
+                            set({
+                              ...r,
+                              [tier]: {
+                                ...r[tier],
+                                logo: (await res.json()).url,
+                              },
+                            });
+                          else showError("Logo upload unavailable");
+                        }}
+                      />
+                    </label>
+                  )}
+                  <ClubCard
+                    m={m}
+                    r={r}
+                    now={now}
+                    name="Nour Hassan"
+                    platform={platform}
+                    token="preview"
                   />
-                </label>
-              )}
-              <ClubCard
-                m={m}
-                r={r}
-                now={now}
-                name="Nour Hassan"
-                platform={platform}
-                token="preview"
-              />
-            </div>
-          );
-        })}
-      </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}{" "}
       {(["packages", "milestones", "shop"] as const).map((k) => (
-        <details key={k}>
+        <details className="box" name="hybrid-editor" key={k}>
           <summary>
             {
               {
@@ -398,7 +440,7 @@ export function Editor({
           </button>
         </details>
       ))}
-      <details>
+      <details className="box" name="hybrid-editor">
         <summary>Wallet messages</summary>
         <div className="gridx">
           {fields(r.messages, (k, v) =>

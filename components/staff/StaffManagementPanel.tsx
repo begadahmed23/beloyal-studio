@@ -113,6 +113,7 @@ export default function StaffManagementPanel({
     useState<ResponseData | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deleting, askDelete] = useState<Staff|null>(null);
   const [busyId, setBusyId] =
     useState<string | null>(null);
   const [error, setError] = useState("");
@@ -391,9 +392,8 @@ export default function StaffManagementPanel({
   }
 
   async function deleteCashier(staff: Staff) {
-    if (busyId || !window.confirm(arabic
-      ? `حذف حساب ${staff.name} نهائيًا؟ سيتم تسجيل خروجه مع الاحتفاظ بسجل العمليات.`
-      : `Permanently delete ${staff.name} (${staff.email})? This signs them out and keeps past transactions. This cannot be undone.`)) return;
+    if(busyId)return;
+    askDelete(null);
     setBusyId(staff.id);
     setError("");
     setSuccess("");
@@ -517,6 +517,15 @@ export default function StaffManagementPanel({
           : undefined,
       }}
     >
+      {deleting && <dialog aria-label={arabic?"حذف الحساب":"Delete account"} className="m-auto w-[min(92vw,410px)] rounded-3xl bg-white p-6 text-zinc-900 shadow-xl backdrop:bg-black/40 backdrop:backdrop-blur-sm" ref={el=>{if(el&&!el.open)el.showModal()}} onCancel={()=>askDelete(null)}>
+        <p className="wrap-anywhere">{arabic
+      ? `حذف حساب ${deleting.name} نهائيًا؟ سيتم تسجيل خروجه مع الاحتفاظ بسجل العمليات.`
+      : `Permanently delete ${deleting.name} (${deleting.email})? This signs them out and keeps past transactions. This cannot be undone.`}</p>
+        <div className="mt-5 flex justify-end gap-3">
+          <button type="button" className="rounded-xl border px-4 py-3" onClick={()=>askDelete(null)}>{arabic?"إلغاء":"Cancel"}</button>
+          <button type="button" className="rounded-xl bg-red-700 px-4 py-3 text-white" disabled={!!busyId} onClick={()=>void deleteCashier(deleting)}>{arabic?"حذف":"Delete account"}</button>
+        </div>
+      </dialog>}
       <div>
         <div className="flex items-center gap-2">
           <ShieldCheck size={18} />
@@ -850,7 +859,7 @@ export default function StaffManagementPanel({
                     {owner && staff.role === "CASHIER" && <button type="button" disabled={!!busyId}
                       className="min-h-11 rounded-xl border px-3 text-sm font-semibold disabled:opacity-50"
                       style={{ color: theme?.danger, borderColor: theme?.danger }}
-                      onClick={() => void deleteCashier(staff)}>
+                      onClick={() => askDelete(staff)}>
                       {arabic ? "حذف الكاشير" : "Delete cashier"}
                     </button>}
                     {canCreateAdmins && (

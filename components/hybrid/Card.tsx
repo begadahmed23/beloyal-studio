@@ -1,5 +1,6 @@
 "use client";
 import { pointSource, condition } from "@/lib/hybrid/bonus";
+import { useState } from "react";
 import QRCode from "react-qr-code";
 import { available, balance, status, type Member } from "@/lib/hybrid/engine";
 import { date, display, validity } from "@/lib/hybrid/display";
@@ -28,6 +29,7 @@ export function ClubCard({
   code?: string;
   demo?: boolean;
 }) {
+  const [copy, setCopy] = useState("Copy referral link");
   const d = display(m, r, now, zone);
   const google = platform === "Google Wallet";
   return (
@@ -76,7 +78,7 @@ export function ClubCard({
               background:
                 "center / cover url(/brands/oja/" +
                 (d.gold ? "gold" : "standard") +
-                "-club.png)",
+                "-club-v2.png)",
             }}
           />
         )}
@@ -230,12 +232,13 @@ export function ClubCard({
             <button
               type="button"
               onClick={() =>
-                navigator.clipboard
-                  .writeText(location.origin + referral)
-                  .then(() => alert("Referral link copied"))
+                navigator.clipboard.writeText(location.origin + referral).then(
+                  () => setCopy("Referral link copied"),
+                  () => setCopy("Copy failed · retry"),
+                )
               }
             >
-              Copy referral link
+              {copy}
             </button>
           )}
         </div>

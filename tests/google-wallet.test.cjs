@@ -229,7 +229,7 @@ test('Hybrid PATCH keeps class, object and barcode across tiers',async()=>{
  await wallet.syncGoogleWalletMember(member.id)
  const call=calls.at(-1);assert.equal(call.method,'PATCH')
  const body=JSON.parse(call.body);assert.ok(body.loyaltyPoints.label.startsWith(title))
- assert.ok(body.heroImage.sourceUri.uri.endsWith("/"+title.toLowerCase()+"-club.png"))
+ assert.ok(body.heroImage.sourceUri.uri.endsWith("/"+title.toLowerCase()+"-club-v2.png"))
  objects.push([body.id,body.classId,body.barcode.value])
  }
  assert.deepEqual(objects[0],objects[1])

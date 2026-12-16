@@ -1,6 +1,7 @@
 "use client";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
+import Hybrid from "@/components/hybrid/Hybrid";
 import PointsMemberDirectory from "@/components/customers/PointsMemberDirectory";
 import CashierMemberList from "@/components/customers/CashierMemberList";
 import MemberList from "@/components/customers/MemberList";
@@ -10,6 +11,7 @@ import { useCafeTheme } from "@/components/theme/CafeThemeProvider";
 export default function MembersPage() {
   const { t } = useBeLoyalLanguage();
   const { cafe, userRole } = useCafeTheme();
+  if(cafe.loyaltyMode==="HYBRID")return <Hybrid initial="Members" scanner={userRole==="CASHIER"}/>;
   if (cafe.loyaltyMode === "POINTS") return <PointsMemberDirectory />;
   const isBarbershop = cafe.businessType === "BARBERSHOP";
 

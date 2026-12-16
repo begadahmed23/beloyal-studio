@@ -192,7 +192,7 @@ async function currentObject(member:WalletMember,settings?:GoogleLocation){
  const object=googleWalletObject(member,settings)
  if(member.cafe.loyaltyMode!=="HYBRID")return object
  const data=await (await import("@/lib/hybrid/store")).walletData(member.id)
- const art = data.logo==="/brands/oja/logo.jpg" ? walletImage(new URL("/brands/oja/"+(data.gold?"gold":"standard")+"-club.png", process.env.GOOGLE_WALLET_SITE_URL!), data.title) : undefined;
+ const art = data.logo==="/brands/oja/logo.jpg" ? walletImage(new URL("/brands/oja/"+(data.gold?"gold":"standard")+"-club-v2.png", process.env.GOOGLE_WALLET_SITE_URL!), data.title) : undefined;
  return {...object,...hybridGoogleFields(data),heroImage:art}
 }
 export async function createGoogleWalletLink(member: WalletMember & { cafe: GoogleBrand }, settings?: GoogleLocation) {

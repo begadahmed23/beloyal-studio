@@ -79,7 +79,7 @@ async function handle(req: NextRequest) {
         ? []
         : await prisma.customer.findMany({
             where: { cafeId: id, ...(token ? { publicToken: token } : {}) },
-            select: { id: true, name: true, memberNumber: true },
+            select: { id: true, name: true, memberNumber: true, createdAt:true,phone:true,instagram:true },
           });
     if (token && !members.length)
       return json({ error: "Member not found" }, 404);
@@ -104,7 +104,7 @@ async function handle(req: NextRequest) {
   }
   if (req.headers.get("origin") !== req.nextUrl.origin) return json({}, 403);
   if (
-    admin &&
+    studio &&
     req.headers.get("content-type")?.startsWith("multipart/form-data") &&
     Number(req.headers.get("content-length")) <= 4300000
   ) {
@@ -154,6 +154,11 @@ async function handle(req: NextRequest) {
   const b = parsed.data;
   if (b.action === "save") {
     check(admin && version === b.version, "Unauthorized or stale settings");
+    if (!studio) {
+      const current = rulesSchema.parse(rules);
+      for (const tier of ["standard","gold"] as const)
+        check(JSON.stringify(current[tier]) === JSON.stringify(b.rules[tier]), "Card designs are managed in Studio");
+    }
     await prisma.cafe.update({
       where: { id },
       data: {
@@ -183,7 +188,7 @@ async function handle(req: NextRequest) {
     );
     check(
       owner ||
-        !["reverse", "adjust", "freeze", "resume", "extend"].includes(
+        !["reverse", "adjust", "extend"].includes(
           b.op.kind,
         ),
       "Owner required",

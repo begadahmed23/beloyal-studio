@@ -72,7 +72,7 @@ export async function record(
       cfg.cafe.isActive,
     "Review is disabled",
   );
-  if (op.kind === "award") {
+  if (op.kind === "award" || (!ownerId && ["freeze","resume"].includes(op.kind))) {
     check(cashierId, "Reception account required");
     const cashier = await tx.user.findFirst({
       where: {
@@ -88,7 +88,7 @@ export async function record(
     check(cashier, "Assigned receptionist required");
     actor = cashier.name + " · " + cashierId;
   }
-  if (isException(op.kind) || op.kind === "adjust" || op.kind === "reverse") {
+  if ((isException(op.kind)&&!(cashierId&&!ownerId&&op.kind!=="extend")) || op.kind === "adjust" || op.kind === "reverse") {
     check(ownerId, "Owner required");
     const owner = await tx.user.findFirst({
       where: { id: ownerId, cafeId, role: "CAFE_ADMIN", isEnabled: true },

@@ -25,7 +25,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   const subtitle = isKato ? "Specialty Coffee" : isKeka ? "Little Rituals, Big Comfort" : cafe.restaurantCategory ? restaurantCategories[cafe.restaurantCategory][lang === "ar" ? "ar" : "en"] : "Loyalty Dashboard";
   const medicationNav = { label: "Missing Medications", mobileLabel: "Missing", href: "/dashboard/missing-medications", icon: ClipboardList };
   const items = [...cafeNavigation, ...(pharmacyEnabled ? [medicationNav] : [])]
-    .filter(item => cafe.loyaltyMode !== "HYBRID" || !["/dashboard/members","/dashboard/customers"].includes(item.href))
+    .filter(item => cafe.loyaltyMode !== "HYBRID" || item.href!=="/dashboard/customers" && (userRole!=="CASHIER"||item.href!=="/dashboard/members"))
     .filter(item => userRole !== "CASHIER" || !("adminOnly" in item))
     .map(item => cafe.loyaltyMode === "POINTS" && item.href === "/dashboard/campaigns"
       ? { ...item, mobileLabel: "Messages" }
