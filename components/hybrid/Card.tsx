@@ -86,9 +86,11 @@ export function ClubCard({
                   : "Next reward"}
             </small>
             <p style={{ fontSize: oja ? 16 : 19, marginBlock: 12 }}>{d.detail}</p>
+            {grid && d.skippedFirst && <small>{d.skippedFirst}</small>}
             <div style={grid ? {
               order:-1, display:"grid", gridTemplateColumns:`repeat(${Math.ceil(total/2)},1fr)`,
-              gap: "10px 0", justifyItems:"center", marginBottom:16
+              gap: "10px 0", justifyItems:"center", margin:"0 -24px 16px",padding:"16px 48px",
+              backgroundImage:`url("data:image/svg+xml,${encodeURIComponent(ribbon(false))}")`,backgroundSize:"100% 100%"
             } : {display:"flex",gap:4}}>
               {total > 12 ? (
                 <progress
@@ -106,8 +108,9 @@ export function ClubCard({
                       fontSize: 13,
                       height: d.gold ? 6 : grid ? 28 : 22,
                       ...(grid ? {width:28,lineHeight:"28px",borderRadius:10,fontSize:17} : {}),
-                      background: i < filled ? ink : ink + "33",
-                      color: i < filled ? (oja && d.gold ? "#20473B":background) : ink,
+                      background: grid ? (i < filled ? "#FFFFEB":"transparent") : i < filled ? ink : ink + "33",
+                      border:grid?"1.5px solid #FFFFEBaa":undefined,
+                      color: grid ? (i < filled ? "#12392F":"#FFFFEB") : i < filled ? (oja && d.gold ? "#20473B":background) : ink,
                     }}
                   >
                     {!d.gold &&
@@ -115,7 +118,7 @@ export function ClubCard({
                         ? "✧"
                         : i < filled
                           ? "✓"
-                          : "–")}
+                          : grid ? "" : "–")}
                   </span>
                 ))
               )}

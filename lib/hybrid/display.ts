@@ -28,7 +28,11 @@ export function display(m: Member, r: Rules, t: number, zone?: string) {
     target = m.stamps ? m.target : r.target;
   const pack =
     m.packs.find((p) => occupiesSlot(p, t)) ?? m.packs.find((p) => !p.start);
-  const rewards = (m.stamps ? m.milestones : r.milestones)
+  const milestones = m.stamps ? m.milestones : r.milestones;
+  const firstOnly = !gold && m.packs.length > 0
+    ? milestones.find(g => g.enabled && g.type === "first" && g.stamp > m.stamps)
+    : undefined;
+  const rewards = milestones
     .filter((g) => g.enabled && !(g.type === "first" && m.packs.length))
     .sort((a, b) => a.stamp - b.stamp);
   const next = rewards.find((g) => g.stamp > m.stamps);
@@ -38,6 +42,9 @@ export function display(m: Member, r: Rules, t: number, zone?: string) {
     target,
     pack,
     rewards,
+    skippedFirst: firstOnly && next && firstOnly.stamp < next.stamp
+      ? "Stamp " + firstOnly.stamp + " was for the first package only"
+      : undefined,
     label: gold ? "Points" : "Stamps",
     value: gold
       ? balance(m, t).toLocaleString("en-US")

@@ -393,3 +393,15 @@ test("Each OJA package first activates on attendance even after a long wait",()=
  a.equal(after.end,start+[30,30,30,45,60,60][index]*day);
  });
 });
+
+test("Zero stamps shows first-package reward only before a purchase", () => {
+  const s = setup();
+  const fresh = s.add("join");
+  a.match(display(fresh, oja, t).detail, /Stamp 3/);
+  s.add("purchase", { index: 0 });
+  const returning = s.add("tier", { tier: "standard" });
+  a.equal(returning.stamps, 0);
+  const card = display(returning, oja, t);
+  a.match(card.detail, /Stamp 5/);
+  a.match(card.skippedFirst, /Stamp 3.*first package/);
+});

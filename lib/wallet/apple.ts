@@ -163,8 +163,8 @@ export async function createAppleWalletPass(
     const standard=ojaLogo&&!gold;
     const grid=standard&&total>=7&&total<=12;
     const columns=Math.ceil(total/2);
-    const ink=crest?"#F8D996":foreground;
-    const surface=crest?"#12392F":background;
+    const ink=crest?"#F8D996":grid?"#FFFFEB":foreground;
+    const surface=crest||grid?"#12392F":background;
     const steps=Array.from({length:Math.min(total,30)},(_,i)=>{
       const gift=!gold&&rewards.some(g=>g.stamp===i+1);
       const filled=i<count;
@@ -172,15 +172,17 @@ export async function createAppleWalletPass(
       const row=grid&&i>=columns?1:0;
       const offset=row*(2*columns-total)*30;
       return `<g transform="translate(${grid?offset+60*(i%columns):40*i} ${row*46})" stroke="${ink}" stroke-width="1.8">
-      <rect x="4" y="2" width="32" height="32" rx="12" opacity="${filled?1:gift?.8:.22}" fill="${filled?ink:"none"}"/>
-      <path stroke-linecap="round" stroke-linejoin="round" stroke="${filled?surface:ink}" opacity="${filled||gift?1:.32}" fill="none" d="${gift?"M20 7Q21 17 31 18Q21 19 20 29Q19 19 9 18Q19 17 20 7Z":filled?"M12 18L18 24L28 12":"M15 18H25"}"/></g>`;
+      <rect x="4" y="2" width="32" height="32" rx="12" opacity="${filled?1:gift?.8:grid?.63:.22}" fill="${filled?ink:"none"}"/>
+      <path stroke-linecap="round" stroke-linejoin="round" stroke="${filled?surface:ink}" opacity="${filled||gift?1:grid?0:.32}" fill="none" d="${gift?"M20 7Q21 17 31 18Q21 19 20 29Q19 19 9 18Q19 17 20 7Z":filled?"M12 18L18 24L28 12":"M15 18H25"}"/></g>`;
     }).join("");
     const progress=total>30?`<rect width="920" y="10" height="14" fill="${ink}" opacity=".2"/><rect width="${920*count/total}" y="10" height="14" fill="${ink}"/>`:steps;
     const canvas=crest?sharp(Buffer.from(ribbon(gold))):sharp({create:{width:1125,height:369,channels:4,background}});
     if(grid){
-      const marks=`<svg xmlns="http://www.w3.org/2000/svg" width="960" height="214" viewBox="-10 0 ${columns*60} 82">${steps}</svg>`;
+      const band=await sharp(Buffer.from(ribbon(false))).resize(1125,226,{fit:"fill"}).png().toBuffer();
+      const marks=`<svg xmlns="http://www.w3.org/2000/svg" width="960" height="188" viewBox="-10 0 ${columns*60} 82">${steps}</svg>`;
       return canvas.composite([
-        {input:Buffer.from(marks),left:82,top:10},
+        {input:band,left:0,top:0},
+        {input:Buffer.from(marks),left:82,top:19},
         {input:await textImage(Array.from(caption).join(" "),650,26),left:237,top:243},
         {input:await textImage(line,940,46),left:92,top:290},
       ]).png().toBuffer();
