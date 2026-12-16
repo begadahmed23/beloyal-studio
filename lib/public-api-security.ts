@@ -6,6 +6,7 @@ export const publicApiRateLimiters = {
   join: "join",
   card: "card",
   review: "review",
+  gift: "gift",
 } as const;
 
 type PublicApiRateLimiter = keyof typeof publicApiRateLimiters;
@@ -46,6 +47,11 @@ function getRateLimiters() {
       analytics: true,
     }),
 
+    gift: new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(5, "5 m"),
+      prefix: "beloyal:rate-limit:gift",
+    }),
     review: new Ratelimit({
       redis,
       limiter: Ratelimit.slidingWindow(5, "1 h"),
@@ -93,7 +99,7 @@ export async function applyPublicRateLimit(
     );
   }
 
-  const identifier = `${scope}:${getClientIp(request)}`;
+  const identifier = limiter === "gift" ? scope : `${scope}:${getClientIp(request)}`;
   const result = await rateLimiter.limit(identifier);
 
   if (!result.success) {

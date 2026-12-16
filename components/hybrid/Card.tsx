@@ -1,4 +1,5 @@
 "use client";
+import { ojaStrip } from "@/lib/business/oja";
 import { StampGifts } from "./StampGift";
 import { MemberRewards } from "./MemberRewards";
 import { ribbon, ribbonGold, champagnePaper, champagneSilk } from "@/lib/hybrid/ribbon";
@@ -158,7 +159,7 @@ export function ClubCard({
       <article
         className={d.gold && platform === "Web" ? "gold-card" : undefined}
         style={{
-          background: google ? r.standard.paper : signature ? champagneSilk : d.paper,
+          background: google && d.logo === "/brands/oja/logo.jpg" ? "#FFF7DE" : google ? r.standard.paper : signature ? champagneSilk : d.paper,
           color: google ? r.standard.ink : d.ink,
         }}
       >
@@ -195,11 +196,8 @@ export function ClubCard({
             aria-label={d.title}
             style={{
               marginTop: 16,
-              aspectRatio: "1032 / 336",
-              background:
-                "center / cover url(/brands/oja/" +
-                (d.gold ? "gold" : "standard") +
-                "-club-v2.png)",
+              aspectRatio: "1125 / 369",
+              background: "center / cover url("+ojaStrip(d,m.stamps)+")",
             }}
           />
         )}

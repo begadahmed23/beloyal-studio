@@ -270,6 +270,7 @@ export async function walletData(id: string) {
   return {
     ...display(m, r, Date.now(), u.cafe.timezone),
     message: m.message,
+    savedPoints: balance(m, Date.now()),
     stamps: m.stamps,
   };
 }

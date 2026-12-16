@@ -550,3 +550,39 @@ test("Stamp three saves a discount until first package checkout or cycle expiry"
   a.equal(available(skipped,t).length,0);
   a.equal(available(member().read(gift.end),gift.end).length,0);
 });
+
+test("A returning Standard member keeps package points and can collect socks only once", () => {
+  const s = setup();
+  s.add("single",{price:300});
+  s.add("tier",{tier:"gold"});
+  s.add("purchase",{index:3});
+  s.add("tier",{tier:"standard"});
+  for(let i=0;i<4;i++) s.add("single",{price:300});
+  const m = s.read();
+  a.equal(m.stamps,5);
+  a.deepEqual(available(m,t).map(g=>g.stamp),[5]);
+  const gifts = [available(m,t)[0].key];
+  const result = s.add("redeem",{gifts});
+  a.equal(result.stamps,5);
+  a.equal(available(result,t).length,0);
+  a.equal(balance(result,t),580);
+  a.throws(()=>s.add("redeem",{gifts}));
+  a.equal(balance(s.add("redeem",{shop:[2]}),t),80);
+});
+
+test("Manual gift confirmation accepts exactly four digits", () => {
+  const previous = process.env.BETTER_AUTH_SECRET;
+  process.env.BETTER_AUTH_SECRET = "test-fixture";
+  try {
+    const {challenge,confirmCode}=moduleAt("confirmation");
+    const revision = new Date(t);
+    const code = challenge("a",revision);
+    a.match(code,/^\d{4}$/);
+    a.ok(confirmCode(code,"a",revision));
+    a.equal(confirmCode(code+"1234","a",revision),false);
+    a.equal(confirmCode(code.slice(1),"a",revision),false);
+  } finally {
+    if(previous===undefined) delete process.env.BETTER_AUTH_SECRET;
+    else process.env.BETTER_AUTH_SECRET=previous;
+  }
+});

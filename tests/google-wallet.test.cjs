@@ -27,7 +27,7 @@ vm.runInNewContext(source, { exports: moduleObject.exports, require: id => {
   if (id === '@/lib/business/walid-saad') return loadPureModule('lib/business/walid-saad.ts');
   if (id === '@/lib/business/black-gold') return loadPureModule('lib/business/black-gold.ts');
   if (id === './notification-settings') return { getWalletNotificationSettings: async () => undefined };
-  if (id === "@/lib/hybrid/store") return {walletData:async()=>({title:savedMember.title,logo:"/brands/oja/logo.jpg",gold:savedMember.title==="Gold",label:"Balance",value:savedMember.value,detail:"Sessions",expiry:"Tomorrow",message:"Visit"})};
+  if (id === "@/lib/hybrid/store") return {walletData:async()=>({target:10,stamps:6,rewards:[3,5,8,10].map(stamp=>({stamp})),pack:{sessions:12,used:1},title:savedMember.title,logo:"/brands/oja/logo.jpg",gold:savedMember.title==="Gold",label:"Balance",value:savedMember.value,detail:"Sessions",expiry:"Tomorrow",message:"Visit"})};
   if (id === '@/lib/prisma') return { prisma: { customer: { findUnique: async () => savedMember } } };
   if (id.includes('loyalty-target')) return loadPureModule('lib/business/loyalty-target.ts');
   if (id === '../pharmacy/branding') return loadPureModule('lib/pharmacy/branding.ts');
@@ -229,7 +229,12 @@ test('Hybrid PATCH keeps class, object and barcode across tiers',async()=>{
  await wallet.syncGoogleWalletMember(member.id)
  const call=calls.at(-1);assert.equal(call.method,'PATCH')
  const body=JSON.parse(call.body);assert.ok(body.loyaltyPoints.label.startsWith(title))
- assert.ok(body.heroImage.sourceUri.uri.endsWith("/"+title.toLowerCase()+"-club-v2.png"))
+ const art = new URL(body.heroImage.sourceUri.uri)
+ assert.equal(art.pathname,"/api/wallet/artwork/oja")
+ assert.equal(art.searchParams.get("tier"),title.toLowerCase())
+ if(title==="Gold")assert.equal(art.searchParams.get("left"),"11")
+ else {assert.equal(art.searchParams.get("count"),"6");assert.equal(art.searchParams.get("stars"),"3,5,8,10")}
+ assert.equal(body.linksModuleData.uris[0].description,"Rewards & Referrals")
  objects.push([body.id,body.classId,body.barcode.value])
  }
  assert.deepEqual(objects[0],objects[1])
@@ -256,3 +261,11 @@ test("A delayed Hybrid PATCH rechecks a newer committed tier and repairs the sam
   assert.match(patches[1].loyaltyPoints.label,/^Standard/)
  }finally{savedMember=old;nextMember=undefined}
 })
+
+test("OJA class places balance and reward status on the front",()=>{
+ const brand=wallet.googleClassBrand({...member.cafe,slug:"oja",loyaltyMode:"HYBRID",name:"OJA"});
+ assert.equal(brand.programName,"OJA Club");
+ const rows=brand.classTemplateInfo.cardTemplateOverride.cardRowTemplateInfos;
+ assert.equal(rows[0].twoItems.endItem.firstValue.fields[0].fieldPath,"object.textModulesData['balance']");
+ assert.equal(rows[1].oneItem.item.firstValue.fields[0].fieldPath,"object.textModulesData['status']");
+});

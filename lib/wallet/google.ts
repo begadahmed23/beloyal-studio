@@ -1,3 +1,4 @@
+import { ojaStrip } from "../business/oja";
 import { walidStripPath } from "@/lib/business/walid-saad";
 import { BLACK_GOLD_THEME, LOURAN_CREST_PATH, LOURAN_INK, louranStripPath } from "@/lib/business/black-gold";
 import { getWalletNotificationSettings } from "./notification-settings";
@@ -119,7 +120,8 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
   try { if (cafe.logoUrl) { const candidate = new URL(cafe.logoUrl); if (candidate.protocol === "https:") logo = candidate; } } catch { /* use fallback */ }
   const site = process.env.GOOGLE_WALLET_SITE_URL!;
   const firey = cafe.slug === fireyNashBrand.slug;
-  if(cafe.logoUrl==="/brands/oja/logo.jpg")logo=new URL(cafe.logoUrl,site);
+  const oja = cafe.slug === "oja" && cafe.loyaltyMode === "HYBRID";
+  if(oja || cafe.logoUrl==="/brands/oja/logo.jpg")logo=new URL("/brands/oja/logo.jpg",site);
   if (cafe.businessType === "PHARMACY" && logo === fallback) logo = new URL("/api/wallet/artwork/pharmacy?asset=icon", site);
   const louran = cafe.slug === "mr-louran" && cafe.theme === BLACK_GOLD_THEME;
   if (louran) logo = new URL(LOURAN_CREST_PATH, site);
@@ -129,7 +131,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
   if (gourmeal) logo = new URL(GOURMEAL.artwork + "?asset=icon&v=3", site);
   return {
     issuerName: gourmeal || firey || demoBrand ? "BeLoyal" : displayName,
-    programName: mbVape || demoBrand || gourmeal || firey ? displayName : `${displayName} Rewards`,
+    programName: oja ? "OJA Club" : mbVape || demoBrand || gourmeal || firey ? displayName : `${displayName} Rewards`,
     programLogo: walletImage(logo, displayName),
     ...(gourmeal || mbVape || demoBrand ? {
       ...(gourmeal ? { wideProgramLogo: walletImage(new URL(GOURMEAL.artwork + "?asset=wide-icon&v=3", site), displayName) } : {}),
@@ -151,8 +153,18 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
         },
       },
     } : {}),
+    ...(oja ? {
+      accountNameLabel:"Member",
+      classTemplateInfo:{cardTemplateOverride:{cardRowTemplateInfos:[
+        {twoItems:{
+          startItem:{firstValue:{fields:[{fieldPath:"object.accountName"}]}},
+          endItem:{firstValue:{fields:[{fieldPath:"object.textModulesData['balance']"}]}},
+        }},
+        {oneItem:{item:{firstValue:{fields:[{fieldPath:"object.textModulesData['status']"}]}}}},
+      ]}},
+    } : {}),
     reviewStatus: "UNDER_REVIEW",
-    hexBackgroundColor: louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? (/^#[0-9a-f]{6}$/i.test(cafe.backgroundColor) ? cafe.backgroundColor : "#111111"),
+    hexBackgroundColor: oja ? "#FFF7DE" : louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? (/^#[0-9a-f]{6}$/i.test(cafe.backgroundColor) ? cafe.backgroundColor : "#111111"),
     ...(settings ? { merchantLocations: [] } : {}),
   };
 }
@@ -192,8 +204,24 @@ async function currentObject(member:WalletMember,settings?:GoogleLocation){
  const object=googleWalletObject(member,settings)
  if(member.cafe.loyaltyMode!=="HYBRID")return object
  const data=await (await import("@/lib/hybrid/store")).walletData(member.id)
- const art = data.logo==="/brands/oja/logo.jpg" ? walletImage(new URL("/brands/oja/"+(data.gold?"gold":"standard")+"-club-v2.png", process.env.GOOGLE_WALLET_SITE_URL!), data.title) : undefined;
- return {...object,...hybridGoogleFields(data),merchantLocations:[],heroImage:art}
+ const base={...object,...hybridGoogleFields(data),merchantLocations:[]};
+ if(data.logo!=="/brands/oja/logo.jpg")return {...base,heroImage:undefined};
+ const saved = !data.gold && data.savedPoints ? " · "+data.savedPoints.toLocaleString("en-US")+" pts" : "";
+ const status=data.gold ? {id:"status",header:data.expiryLabel,body:data.expiry}
+   : {id:"status",header:"Next reward",body:data.detail};
+ return {...base,
+   loyaltyPoints:{label:data.gold?"Gold · Points":"Standard · Stamps",balance:{string:data.value+saved}},
+   heroImage:walletImage(new URL(ojaStrip(data,data.stamps),process.env.GOOGLE_WALLET_SITE_URL!),data.gold?data.detail:data.value+" stamps"),
+   textModulesData:[
+     {id:"balance",header:data.gold?"Gold · Points":"Standard · Stamps",body:data.value+saved},
+     status,
+     ...(data.gold ? [{id:"sessions",header:"Package",body:data.detail},
+       ...(data.studioNote?[{id:"offer",header:"Points rewards",body:data.studioNote}]:[])]
+       : [{id:"expiry",header:"Stamp expiry",body:data.expiry}]),
+     ...base.textModulesData.slice(1),
+   ],
+   linksModuleData:{uris:object.linksModuleData.uris.map(link=>({...link,description:"Rewards & Referrals"}))},
+ };
 }
 export async function createGoogleWalletLink(member: WalletMember & { cafe: GoogleBrand }, settings?: GoogleLocation) {
   const site = new URL(process.env.GOOGLE_WALLET_SITE_URL!);

@@ -895,6 +895,18 @@ function Checkout({
     (v) => v.pack && v.date.startsWith(local(t, d.zone).slice(0, 7)),
   ).length;
   const valid = available(m, t);
+  const points = balance(m, t);
+  const pointsItems = r.shop.map((reward, index) => ({...reward,index}))
+    .filter(s => s.enabled && (s.type !== "first" || !m.packs.length))
+    .sort((a,b)=>a.cost-b.cost);
+  const stampGifts = m.gifts.filter(g => g.stamp);
+  const redeemed = stampGifts.filter(g => g.used);
+  const closedGifts = stampGifts.filter(g => !valid.includes(g)).reverse();
+  const missedFirst = m.packs.length > 0 && m.milestones.find(g =>
+    g.enabled && g.type === "first" && g.stamp <= m.stamps &&
+    !stampGifts.some(earned => earned.cycle === m.cycle && earned.stamp === g.stamp));
+  const giftSummary = [valid.length ? valid.length + " available" : "",
+    redeemed.length ? redeemed.length + " redeemed" : ""].filter(Boolean).join(" · ") || "View stamp rewards";
   const justEarned = valid.find(g => g.key === unlocked);
   const firstOffer = valid.find(g => g.type === "first");
   const selectedRewards = [
@@ -1033,14 +1045,14 @@ function Checkout({
             {!chosen && !!(pending.op.shop?.length || pending.op.gifts?.length) && (
               <label>
                 Ask the member to open their web card and tap “Show redemption
-                code”. Enter the 8 digits to confirm this gift.
+                code”. Enter the 4 digits to confirm this gift.
                 <input
                   name="claim"
                   required
                   inputMode="numeric"
-                  maxLength={8}
-                  pattern="[0-9]{8}"
-                  placeholder="8-digit code"
+                  maxLength={4}
+                  pattern="[0-9]{4}"
+                  placeholder="4-digit code"
                 />
               </label>
             )}
@@ -1076,7 +1088,7 @@ function Checkout({
             " points · " +
             monthVisits +
             " package visits this month"
-          : m.stamps + " / " + (m.stamps ? m.target : r.target) + " stamps"}
+          : m.stamps + " / " + (m.stamps ? m.target : r.target) + " stamps · " + points + " points"}
       </p>
       </div>
       {gold &&
@@ -1208,14 +1220,15 @@ function Checkout({
           },
           {
             key: "redeem",
-            label: gold ? "Points rewards" : "Give gift",
-            hint: gold ? balance(m, t) + " points" : valid.length + " unlocked",
+            label: "Give gift",
+            hint: giftSummary,
             icon: Gift,
           },
         ]
+          .concat(pointsItems.length ? [{key:"store",label:"Points rewards",hint:points+" pts · "+pointsItems.filter(s=>s.cost<=points).length+" in budget",icon:Wallet}] : [])
           .filter(
             (a) =>
-              a.key === "redeem" ||
+              a.key === "redeem" || a.key === "store" ||
               (gold
                 ? a.key === "purchase" ||
                   (a.key === "award" && (d.admin || r.receptionDailyLimit > 0))
@@ -1246,8 +1259,8 @@ function Checkout({
             <small>{u.name} · {u.memberNumber} · {balance(m,t)} pts</small>
             <h3>{task === "single" ? "Add stamp" : task === "purchase"
               ? (m.packs.length ? "Renew package" : "Sell package")
-              : task === "award" ? "Give bonus" : view === "store" ? "Use saved points"
-              : gold ? "Points rewards" : "Give gift"}</h3>
+              : task === "award" ? "Give bonus" : view === "store" ? "Points rewards"
+              : "Give gift"}</h3>
           </div>
           {task === "award" ? (
             <>
@@ -1368,11 +1381,11 @@ function Checkout({
                     />
                   </label>
               )}
-              {!chosen && ((!gold && task === "redeem") ||
+              {!chosen && view !== "store" && ((task === "redeem") ||
                 valid.some(
                   (g) => task === "redeem" || task === usage(g.type),
                 )) && (
-                <details open={!gold || task !== "redeem"}>
+                <details open>
                   <summary>
                     {gold && task === "redeem"
                       ? "Earlier gifts"
@@ -1384,17 +1397,9 @@ function Checkout({
                       ).length
                     }
                   </summary>
-                  {task === "redeem" && <h3>Unlocked stamp gifts</h3>}
-                  {task === "redeem" && (
-                    <p>
-                      Gifts unlock automatically. Confirm with the code under
-                      “Show redemption code” on the member’s web card. Stamps
-                      stay on the card.
-                    </p>
-                  )}
-                  {task === "redeem" && !valid.length && (
-                    <p>No unused stamp gifts.</p>
-                  )}
+                  {task === "redeem" && <p>{valid.length
+                    ? "Choose a gift and confirm with the member’s four-digit code."
+                    : "No gifts available right now. Redeemed gifts stay in history and stamps stay on the card."}</p>}
                   {valid
                     .filter((g) => task === "redeem" || task === usage(g.type))
                     .map((g) => (
@@ -1449,13 +1454,51 @@ function Checkout({
                         )}
                       </div>
                     ))}
+                  {task === "redeem" && (closedGifts.length > 0 || missedFirst) && (
+                    <div className="gift-history">
+                      <h3>Gift history</h3>
+                      {closedGifts.map(g => {
+                        const used = m.history.find(h => h.key === g.used);
+                        return <div key={g.key}>
+                          <b>Stamp {g.stamp} · {g.name}</b>
+                          <p>{g.used ? "Redeemed" + (used ? " · " + new Date(used.at).toLocaleString("en-GB", {timeZone:d.zone, dateStyle:"medium",timeStyle:"short"}) : "")
+                            : g.end <= t ? "Expired · " + date(g.end,d.zone) : "First package already purchased"}</p>
+                        </div>
+                      })}
+                      {missedFirst && <div><b>Stamp {missedFirst.stamp} · {missedFirst.name}</b><p>First package already purchased</p></div>}
+                    </div>
+                  )}
                 </details>
               )}
               {
                 <>
-                  {!chosen && (gold || view === "store" || task === "purchase") &&
+                  {!chosen && view === "store" && (
+                    <div className="points-menu">
+                      {pointsItems.map(s => {
+                        const use = usage(s.type);
+                        const direct = use === "redeem";
+                        const checked = shop.includes(s.index);
+                        const needs = s.cost - points + (checked ? 0 : spending);
+                        const blocked = use === "purchase" && !!queued;
+                        return <button type="button" key={s.index}
+                          aria-pressed={direct ? checked : undefined}
+                          disabled={busy || blocked || (!checked && (needs > 0 || (!direct && !!shop.length)))}
+                          onClick={()=>{
+                            if (direct) buy(checked ? shop.filter(i=>i!==s.index) : [...shop,s.index]);
+                            else {openAction(use); buy([s.index]);}
+                          }}>
+                          <span>{s.name}<span>{blocked ? "Package awaiting activation" : checked ? "Selected · Tap to remove" : needs > 0 ? needs+" more points needed" :
+                            !direct && shop.length ? "Deselect the other reward first" :
+                            use === "purchase" ? "Apply to package →" : use === "single" ? "Apply to paid single →" :
+                            s.type === "friend" ? "Apply "+s.value+"% at the desk" : "Select reward"}</span></span>
+                          <b>{s.cost} pts</b>
+                        </button>;
+                      })}
+                    </div>
+                  )}
+                  {!chosen && (task === "purchase" || task === "single") &&
                     r.shop.some((s) => s.enabled && usage(s.type) === task) && (
-                      <details open={task === "redeem"}>
+                      <details open={shop.length > 0}>
                         <summary>Spend points · {shop.length} selected</summary>
                         {r.shop.map(
                           (s, i) =>
@@ -1499,7 +1542,7 @@ function Checkout({
                           : matches("redeem")
                             ? "Confirm with Redeem gift"
                             : "Select rewards for one checkout at a time"}{" "}
-                      · {spending} points selected
+                      {spending > 0 && <> · {spending} points selected · {points - spending} remaining before earnings</>}
                     </p>
                   )}
                   {shop.length > 0 && matches("redeem") && (
@@ -1655,14 +1698,6 @@ function Checkout({
             ? "Paid single · switch to Standard"
             : queued ? "Package already waiting to start" : "Buy package · switch to Gold"}
         </button>
-        {!gold && balance(m, t) > 0 && (
-          <button
-            disabled={busy}
-            onClick={() => openAction("store")}
-          >
-            Use saved points
-          </button>
-        )}
       </details>
       <details>
       <summary>Change membership</summary>

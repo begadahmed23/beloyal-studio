@@ -27,7 +27,7 @@ const body = z.discriminatedUnion("action", [
     action: z.literal("post"),
     code: z
       .string()
-      .regex(/^\d{8}$/)
+      .regex(/^\d{4}$/)
       .optional(),
     id: z.string().max(80),
     branch: z.string().max(80),
@@ -199,14 +199,20 @@ async function handle(req: NextRequest) {
         ),
       "Owner required",
     );
-    if (!owner && !scan)
-      check(
-        token &&
-          (await prisma.customer.findFirst({
-            where: { id: b.id, cafeId: id, publicToken: token },
-          })),
-        "Rescan member",
-      );
+    const manualClaim = b.op.shop.length > 0 || b.op.gifts.length > 0;
+    if (!scan && (!owner || manualClaim)) {
+      check(owner || token, "Rescan member");
+      const member = await prisma.customer.findFirst({
+        where: { id: b.id, cafeId: id, ...(!owner && { publicToken: token! }) },
+        select: { updatedAt: true },
+      });
+      check(member, "Rescan member");
+      if (manualClaim) {
+        // All staff and branches share one attempt budget for this card revision.
+        const blocked = await applyPublicRateLimit(req, "gift", [id, b.id, +member.updatedAt].join(":"));
+        if (blocked) return blocked;
+      }
+    }
     const ids = await prisma.$transaction((tx) =>
       record(
         tx,

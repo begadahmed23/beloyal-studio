@@ -823,3 +823,14 @@ dialog.stamp-celebration {border:none;padding:0;width:min(92vw,390px);max-height
 .stamp-code {background:#f6eacb;padding:12px;border-radius:15px;font-size:13px;margin-top:14px}
 .stamp-code b {display:block;font:600 24px monospace;letter-spacing:3px}
 @media(prefers-reduced-motion:no-preference){.stamp-celebration[open]{animation:perk-rise .25s ease-out}}
+
+.hy .gift-history {margin-top:18px;border-top:1px solid #d4dfd7;padding-top:12px}
+.hy .gift-history > div {padding:12px 14px;background:#f4f6ef;border-radius:14px;margin-top:8px;font-size:14px}
+.hy .gift-history p {color:#496758;font-size:13px;margin:4px 0 0}
+.hy .confirm-club input[name=claim] {font-size:20px;letter-spacing:.16em;text-align:center}
+.hy .points-menu {display:grid;gap:8px;margin:14px 0}
+.hy .points-menu button {display:flex;justify-content:space-between;align-items:center;gap:14px;text-align:start;padding:14px;margin:0}
+.hy .points-menu button span span {display:block;margin-top:4px;font-size:13px;font-weight:400}
+.hy .points-menu button b {white-space:nowrap}
+.hy .points-menu button[aria-pressed=true] {background:#194335;color:#ffe29d}
+.hy .points-menu button:disabled {opacity:1;color:#52675d;background:#f2f4ef;cursor:default}
