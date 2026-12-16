@@ -1,4 +1,4 @@
-import { ribbon } from "@/lib/hybrid/ribbon";
+import { ribbon, champagnePaper } from "@/lib/hybrid/ribbon";
 import { renderWalidStrip } from "@/lib/wallet/walid-artwork";
 import { ALMA_CAFE_ID } from "../pharmacy/alma";
 import { LOURAN_HEADER_HEIGHT, LOURAN_HEADER_WIDTH, renderLouranCrest, renderLouranHeader, renderLouranStrip } from "./louran-artwork";
@@ -111,7 +111,7 @@ export async function createAppleWalletPass(
   const hybrid = cafe.loyaltyMode==="HYBRID"?await (await import("@/lib/hybrid/store")).walletData(member.id):null;
   const ojaLogo = hybrid?.logo==="/brands/oja/logo.jpg";
   const champagne = ojaLogo && hybrid?.gold && hybrid.paper.toUpperCase()==="#EBD5A5" && hybrid.ink.toUpperCase()==="#213F35";
-  const background = champagne?"#EBD199":hybrid?hybrid.paper:louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? color(cafe.backgroundColor, "#111111");
+  const background = champagne?champagnePaper:hybrid?hybrid.paper:louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? color(cafe.backgroundColor, "#111111");
   const channels = [1, 3, 5].map((offset) => parseInt(background.slice(offset, offset + 2), 16));
   const light = channels[0] * 0.299 + channels[1] * 0.587 + channels[2] * 0.114 > 150;
   const foreground = champagne?"#12392F":hybrid?hybrid.ink:louran ? "#F3EEE4" : gourmeal ? GOURMEAL.stone : walid ? "#F2EEE7" : demoBrand?.ink ?? (light ? "#111111" : "#FFFFFF");
@@ -162,9 +162,10 @@ export async function createAppleWalletPass(
     const crest=ojaLogo&&gold;
     const standard=ojaLogo&&!gold;
     if(crest){
-      const band=ribbon(true,total,pack?.used??0);
+      const band=ribbon(true);
       return sharp(Buffer.from(band)).composite([
-        {input:await textImage(line,880,total>12?43:51,"#FFE3A2"),left:122,top:!total?159:total>12?114:128},
+        {input:await textImage(line,822,63,"#FFE4A3"),left:151,top:128},
+        {input:await textImage(club.studioNote ?? "See you at the studio.",835,37,"#FFF4D7"),left:145,top:238},
       ]).png().toBuffer();
     }
     const grid=standard&&total>=7&&total<=12;

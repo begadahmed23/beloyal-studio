@@ -1,5 +1,5 @@
 "use client";
-import { ribbon } from "@/lib/hybrid/ribbon";
+import { ribbon, champagnePaper, champagneSilk } from "@/lib/hybrid/ribbon";
 import { pointSource, condition } from "@/lib/hybrid/bonus";
 import { useState } from "react";
 import QRCode from "react-qr-code";
@@ -33,24 +33,21 @@ export function ClubCard({
   const [copy, setCopy] = useState("Copy referral link");
   const d = display(m, r, now, zone);
   const goldBand = d.gold && d.logo === "/brands/oja/logo.jpg";
-  const sessions = d.pack?.sessions ?? 0;
+  const signature = goldBand && d.paper.toUpperCase()==="#EBD5A5" && d.ink.toUpperCase()==="#213F35";
   const band = goldBand && (
-    <div role="img" aria-label={d.detail} style={{
+    <div role="img" aria-label={[d.detail,d.studioNote].join(". ")} style={{
       position:"relative",aspectRatio:"1125 / 369",containerType:"inline-size",
-      background:`center / cover url("data:image/svg+xml,${encodeURIComponent(ribbon(true,sessions,d.pack?.used??0))}")`,
+      background:`center / cover url("data:image/svg+xml,${encodeURIComponent(ribbon(true))}")`,
       margin:platform==="Apple Wallet"?"18px -24px":"16px 0",borderRadius:platform==="Apple Wallet"?0:14,
     }}>
-      <span style={{position:"absolute",insetInline:0,top:!sessions?"50%":sessions>12?"37%":"41%",transform:"translateY(-50%)",textAlign:"center",fontSize:sessions>12?"4.7cqw":"5.4cqw",color:"#FFE3A2"}}>{d.detail}</span>
+      <span style={{position:"absolute",insetInline:0,top:"43%",transform:"translateY(-50%)",textAlign:"center",fontSize:"6.2cqw",color:"#FFE3A2"}}>{d.detail}</span>
+      <span style={{position:"absolute",insetInline:0,top:"70%",transform:"translateY(-50%)",textAlign:"center",fontSize:"3.8cqw",color:"#FFF4D7"}}>{d.studioNote}</span>
     </div>
   );
   if (platform === "Apple Wallet") {
     const oja = d.logo === "/brands/oja/logo.jpg";
-    const champagne =
-      oja &&
-      d.gold &&
-      d.paper.toUpperCase() === "#EBD5A5" &&
-      d.ink.toUpperCase() === "#213F35";
-    const background = champagne ? "#EBD199" : d.paper,
+    const champagne = signature;
+    const background = champagne ? champagnePaper : d.paper,
       color = champagne ? "#12392F" : d.ink;
     const ink = oja && d.gold ? "#F8D996" : color;
     const total = d.gold ? (d.pack?.sessions ?? 0) : d.target,
@@ -158,7 +155,7 @@ export function ClubCard({
       <article
         className={d.gold && platform === "Web" ? "gold-card" : undefined}
         style={{
-          background: google ? r.standard.paper : d.paper,
+          background: google ? r.standard.paper : signature ? champagneSilk : d.paper,
           color: google ? r.standard.ink : d.ink,
         }}
       >
@@ -269,6 +266,7 @@ export function ClubCard({
           )}
           <div className="terms">
             {(!band || google) && <p>{d.detail}</p>}
+            {google && d.studioNote && <p>{d.studioNote}</p>}
             <p>
               {d.expiryLabel} · {d.expiry}
             </p>

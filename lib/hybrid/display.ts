@@ -22,12 +22,24 @@ export function validity(p: Pack, zone?: string) {
     );
   return date(p.end, zone);
 }
+const studioNotes = [
+  "A little time just for you.",
+  "That post-Pilates glow suits you.",
+  "Tiny pulses, big smiles.",
+  "You made time for yourself today.",
+  "Slow moves count, too.",
+  "Grip socks on, world off.",
+  "A little stretch, a little reset.",
+  "See you on the reformer.",
+];
+
 export function display(m: Member, r: Rules, t: number, zone?: string) {
   const gold = m.tier === "gold",
     d = r[m.tier],
     target = m.stamps ? m.target : r.target;
   const pack =
     m.packs.find((p) => occupiesSlot(p, t)) ?? m.packs.find((p) => !p.start);
+  const last = m.packs.at(-1);
   const ojaGold = gold && d.logo === "/brands/oja/logo.jpg";
   const waiting = ojaGold && pack && !pack.start && pack.frozenAt === undefined;
   const milestones = m.stamps ? m.milestones : r.milestones;
@@ -55,8 +67,12 @@ export function display(m: Member, r: Rules, t: number, zone?: string) {
       waiting ? "Expires" : gold && pack && (!pack.start || pack.frozenAt !== undefined)
         ? "Validity"
         : "Expires",
+    studioNote: !ojaGold ? undefined
+      : !pack ? (last && last.used === last.sessions ? "You did it. Take a bow!" : "See you at the studio.")
+      : pack.frozenAt !== undefined ? "Take your time. We’ll be here."
+      : studioNotes[pack.used % studioNotes.length],
     detail: ojaGold && pack
-      ? pack.used + " attended · " + (pack.sessions - pack.used) + " left"
+      ? (pack.sessions - pack.used) + (pack.sessions - pack.used === 1 ? " session left" : " sessions left")
       : gold
       ? pack
         ? (pack.frozenAt !== undefined

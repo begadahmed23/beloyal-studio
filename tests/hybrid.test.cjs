@@ -194,7 +194,7 @@ test("All OJA terms snapshot at sale, no clock or reminder until first attendanc
     a.equal(m.packs[0].end, 0);
     a.equal(display(m, oja, t).expiry, "Awaiting activation");
     a.equal(display(m, oja, t).expiryLabel, "Expires");
-    a.equal(display(m, oja, t).detail, "0 attended · "+p.sessions+" left");
+    a.equal(display(m, oja, t).detail, p.sessions+" sessions left");
     a.equal(reminders(m, oja, t, "Africa/Cairo").length, 0);
     a.equal(s.read(t + 200 * day).packs[0].used, 0);
     const start = t + 200 * day;
@@ -211,7 +211,8 @@ test("All OJA terms snapshot at sale, no clock or reminder until first attendanc
     const n = replay(rows, start).get("a");
     a.equal(n.packs[0].used, 1);
     a.equal(n.packs[0].end, start + p.days * day);
-    a.equal(display(n,oja,start).detail,"1 attended · "+(p.sessions-1)+" left");
+    a.equal(display(n,oja,start).detail,(p.sessions-1)+" sessions left");
+    a.notEqual(display(n,oja,start).studioNote,display(m,oja,t).studioNote);
     a.equal(display(n,oja,start).expiry,moduleAt("display").date(start+p.days*day));
     a.equal(n.packs[0].start, start);
     a.equal(n.stamps, 0);
@@ -261,6 +262,7 @@ test("Paused packages hold their slot beyond expiry. Extensions and exact resume
   const frozen = s.read(later);
   a.equal(status(frozen.packs[0], later), "Frozen");
   a.equal(status(frozen.packs[1], later), "Queued");
+  a.equal(display(frozen,oja,later).studioNote,"Take your time. We’ll be here.");
   a.match(display(frozen, oja, later).expiry, /Paused/);
   a.equal(reminders(frozen, oja, later, "Africa/Cairo").length, 0);
   for (const key of [target, "e2"])
@@ -419,4 +421,17 @@ test("Pasted referrals must match in full, with phone lookup reserved for staff"
   }
   a.equal(referralTarget("+20 100 000 0000"),"");
   a.equal(referralTarget("+20 100 000 0000",true),"01000000000");
+});
+
+test("Gold counts down without stamp markers and keeps the note stable between visits",()=>{
+  const s=setup();
+  s.add("purchase",{index:0});
+  for(let i=0;i<4;i++){
+    const at=t+i*day;
+    const m=s.add("attend",{target:"e0"},at);
+    const card=display(m,oja,at);
+    a.equal(card.studioNote,display(m,oja,at+1).studioNote);
+    if(i===2) a.equal(card.detail,"1 session left");
+    if(i===3) a.equal(card.studioNote,"You did it. Take a bow!");
+  }
 });
