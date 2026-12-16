@@ -624,10 +624,6 @@
 .oja-tiers p {font:normal 13px/1.4 system-ui}
 .oja-enroll:dir(rtl) h1 {letter-spacing:normal;font:600 26px/1.45 system-ui}
 .oja-enroll:dir(rtl) .oja-tiers p {font-size:14px}
-.oja-enroll .oja-intro + div {border:0;border-bottom:1px solid currentColor;border-radius:0;padding:0;margin-top:10px}
-.oja-enroll .oja-intro + div button {background:transparent!important;color:inherit!important;border-radius:0;padding:4px;font-size:14px}
-.oja-enroll .oja-intro + div button[aria-pressed=true] {box-shadow:inset 0 -3px currentColor}
-.oja-enroll .oja-intro + div button[aria-pressed=false] {font-weight:400}
 .oja-enroll form>div {margin-bottom:15px}
 .oja-enroll form input:not([type=checkbox]):not(.club-referral input) {height:46px;border-radius:12px}
 .oja-enroll form input:focus-visible,.club-referral>div:focus-within {outline:2px solid #486a59;outline-offset:2px}
@@ -643,3 +639,81 @@
 .club-referral>div button:hover {background:#d5e5dc}
 .club-referral>div:has([aria-invalid=true]) {border-color:#aa3a30}
 .club-referral p:not(:empty) {color:#97342a;font-size:13px;margin-top:6px}
+
+.oja-enroll .oja-line {
+  position:relative;
+  padding:9px 0 4px;
+  padding-inline-start:49px;
+  border-bottom:1px solid #486a5938;
+  margin-bottom:5px;
+}
+.oja-line>svg {
+  box-sizing:content-box;
+  position:absolute;
+  inset-inline-start:0;
+  top:50%;
+  transform:translateY(-50%);
+  padding:10px;
+  border-radius:50%;
+  background:#deebdc;
+  color:#325846;
+}
+.oja-line:has(#customer-birthday)>svg { background:#f5e5c3;color:#785825 }
+.oja-enroll form .oja-line label {font-size:13px;font-weight:600;margin:0}
+.oja-line label span {font-weight:400}
+.oja-enroll form .oja-line input:not([type=checkbox]) {
+  background:transparent!important;
+  border:0;
+  border-radius:0;
+  padding:0;
+  height:36px;
+  outline:none;
+  box-shadow:none;
+}
+.oja-line input::placeholder {color:#768479}
+.oja-enroll:dir(rtl) .oja-line input {text-align:right}
+.oja-enroll .oja-line:focus-within {border-color:#315e4a;box-shadow:0 1px #315e4a}
+.oja-line:focus-within>svg {background:#355d4c;color:#ffffeb}
+.oja-enroll form .oja-contact {font:400 12px/1.45 system-ui;margin:8px 0 4px}
+.oja-enroll form label:has(input[type=checkbox]) {font-size:13px;line-height:1.45;gap:10px;cursor:pointer}
+.oja-enroll form label input[type=checkbox] {accent-color:#365f4b}
+.oja-enroll .oja-intro {padding-top:clamp(34px,8svh,85px)}
+.oja-enroll .oja-mark {width:140px}
+.oja-enroll .oja-intro h1 {margin:30px 0 24px}
+.oja-enroll .oja-tiers>div {padding:20px 15px;border-radius:24px}
+.oja-enroll .oja-tiers h2 {margin-top:24px}
+.oja-start {margin-top:34px;text-align:center}
+.oja-start button {min-height:48px;font-weight:600;cursor:pointer}
+.oja-start button:first-child {display:flex;justify-content:center;align-items:center;gap:14px;border-radius:40px;color:#ffffeb;background:#365b4b;width:100%;min-height:54px;box-shadow:0 9px 20px #2247341c}
+.oja-start button:last-child {margin-top:8px;font-size:14px;text-decoration:underline;text-underline-offset:4px}
+html:has(.oja-modal[open]) {overflow:hidden}
+.oja-modal {margin:auto;width:min(420px,calc(100% - 28px));max-width:none;max-height:90vh;max-height:90dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;background:#fffef5;color:#244c40;padding:18px clamp(18px,6vw,30px) 26px;border:0;border-radius:32px;box-shadow:0 30px 100px #102f2650}
+.oja-modal::backdrop {background:#0f302a66;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.oja-modal button {cursor:pointer}
+.oja-modal .oja-modal-bar {display:grid;grid-template-columns:40px 1fr 40px;align-items:center;margin:0}
+.oja-modal-bar button {border-radius:50%;height:40px;background:#eaf0e7;display:grid;place-items:center}
+.oja-progress {display:flex;gap:5px;justify-content:center}
+.oja-progress i {width:min(5vw,24px);height:4px;background:#dfe6db;border-radius:12px}
+.oja-progress i[data-done=true] {background:#456d58}
+.oja-modal form .oja-step {min-height:min(332px,42dvh);display:flex;flex-direction:column;justify-content:center;margin:0 0 22px;--shift:16px}
+.oja-step:dir(rtl) {direction:rtl}
+.oja-question {text-align:center;margin:12px 0 23px}
+.oja-ornament {width:62px;height:62px;background:#f4e4be;border-radius:50% 47% 55% 42%;color:#375c4a;display:grid;place-items:center;position:relative;margin:0 auto 17px}
+.oja-ornament svg+svg {position:absolute;right:-7px;top:0;color:#a0773a}
+.oja-question h2 {font:normal clamp(25px,7vw,32px)/1.18 Georgia,serif;letter-spacing:-.035em;outline:0;text-wrap:balance}
+.oja-question:dir(rtl) h2 {font:600 24px/1.4 system-ui;letter-spacing:normal}
+.oja-question p {font-size:14px;margin:9px auto 0;max-width:30ch}
+.oja-modal form button[type=submit] {background:#365b4b!important;min-height:52px;margin:0}
+.oja-modal .club-referral>div {border:0;background:#eef2e9;border-radius:20px;padding:5px}
+.oja-modal .club-referral>div button {border-radius:16px;background:#fffef5}
+.oja-review {margin-bottom:18px}
+.oja-review button {display:flex;gap:10px;justify-content:space-between;align-items:center;width:100%;padding:11px 0;text-align:start;border-bottom:1px solid #486a5938;font-size:14px;overflow-wrap:anywhere}
+.oja-review span {font-size:12px;text-decoration:underline}
+@media(prefers-reduced-motion:no-preference){
+ .oja-modal[open] {animation:oja-arrive .26s ease-out}
+ .oja-step {animation:oja-slide .32s cubic-bezier(.2,.8,.2,1)}
+ .oja-modal form .oja-step[data-back=true],.oja-modal form .oja-step:dir(rtl) {--shift:-16px}
+ .oja-modal form .oja-step[data-back=true]:dir(rtl) {--shift:16px}
+}
+@keyframes oja-arrive {from {opacity:0;transform:translateY(18px) scale(.97)}}
+@keyframes oja-slide {from {opacity:0;transform:translateX(var(--shift)) scale(.98)}}

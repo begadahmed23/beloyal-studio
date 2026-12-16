@@ -12,8 +12,10 @@ import type { BusinessType, RestaurantCategory } from "@prisma/client";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { JoinTheme } from "./join-theme";
-import { Check, LoaderCircle } from "lucide-react";
+import { Check, LoaderCircle, UserRound, Phone, AtSign, CakeSlice, Gift, X, ArrowLeft, ArrowRight, Heart, Sparkles } from "lucide-react";
 import { getLoyaltyProgressTarget } from "@/lib/business/loyalty-target";
+
+function isFutureBirthday(value: string) { return Date.parse(value) > Date.now(); }
 
 type JoinFormProps = {
   cafeSlug: string;
@@ -53,6 +55,10 @@ export default function JoinForm({
 }: JoinFormProps) {
   const { t, dir, lang, arabic } = useBeLoyalLanguage();
   const router = useRouter();
+  const oja = club?.standard.logo === "/brands/oja/logo.jpg";
+  const modal = useRef<HTMLDialogElement>(null);
+  const [step, setStep] = useState(0);
+  const [backward, setBackward] = useState(false);
   const [friendCode,setFriendCode]=useState<string>();
   useEffect(()=>{
     if(!hybrid)return;
@@ -105,6 +111,28 @@ export default function JoinForm({
   const formBusy = isSubmitting || cardReady;
   const submitting = useRef(false);
 
+  const guided = oja && mode === "join";
+  function move(next:number){
+    const height = modal.current?.getBoundingClientRect().height;
+    setBackward(next < step);
+    setStep(next);
+    setError("");
+    setShowConsentError(false);
+    requestAnimationFrame(()=>{
+      const dialog = modal.current;
+      if(dialog?.open && height && !window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+        const target = dialog.getBoundingClientRect().height;
+        if(target!==height) dialog.animate(
+          [{height:height+"px"},{height:target+"px"}],
+          {duration:300,easing:"cubic-bezier(.2,.8,.2,1)"}
+        );
+      }
+      const heading=modal.current?.querySelector<HTMLElement>("h2");
+      heading?.focus({preventScroll:true});
+      modal.current?.scrollTo(0,0);
+    });
+  }
+
   function changeMode(nextMode: FormMode) {
     setMode(nextMode);
     setShowConsentError(false);
@@ -122,7 +150,11 @@ export default function JoinForm({
     if (submitting.current || cardReady) return;
     setError("");
 
-    if(hybrid && mode==="join" && friendCode && !referralTarget(friendCode)){
+    if(guided && step===0){
+      if(name.trim().length<2)return setError(t("Please enter your full name."));
+      return move(1);
+    }
+    if(hybrid && (!guided || step>=3) && mode==="join" && friendCode && !referralTarget(friendCode)){
       setError(arabic?"راجعي كود الدعوة أو امسحيه.":"Check the referral code or leave it blank.");
       return;
     }
@@ -157,6 +189,11 @@ export default function JoinForm({
       return;
     }
 
+    if(guided && step<4){
+      if(cleanPhone && !/^01[0-9]{9}$/.test(cleanPhone))return setError(t("Please enter a valid 11-digit phone number."));
+      if(step===2 && (!birthday || isFutureBirthday(birthday)))return setError(t("Please select your birthday."));
+      return move(step+1);
+    }
     const requestBody: {
       action: FormMode;
       locationId?: string;
@@ -255,11 +292,291 @@ export default function JoinForm({
     color: theme.textPrimary,
   };
 
+  const questions=arabic
+    ? ["اسمك إيه؟","نتواصل معاكي إزاي؟","عيد ميلادك إمتى؟","معاكي كود دعوة؟","كل حاجة تمام؟"]
+    : ["What’s your name?","How can we reach you?","When’s your birthday?","Have a friend’s code?","Does this look right?"];
+  const SymbolIcon=guided ? [UserRound,AtSign,CakeSlice,Gift,Heart][step] : Phone;
+  const questionBody=(<>
+        {oja && <div className="oja-question">
+          <div className="oja-ornament"><SymbolIcon size={27} strokeWidth={1.6}/><Sparkles size={17}/></div>
+          <h2 id="oja-question" tabIndex={-1}>{guided?questions[step]:t("Open your existing card")}</h2>
+          {!guided && <p>{t("Enter the phone number you used to create your card.")}</p>}
+          {guided && step===2 && <p>{arabic?"علشان نحتفل معاكي في عيد ميلادك.":"So we can celebrate your special day."}</p>}
+          {guided && step===3 && <p>{arabic?"لو صاحبتك بعتتلك كود، الصقيه هنا.":"If a friend invited you, paste her code here."}</p>}
+        </div>}
+        {mode === "join" && (!guided || step===0) && (
+          <div className={oja ? "oja-line" : undefined}>
+            {oja && <UserRound aria-hidden size={19} strokeWidth={1.7}/>}
+            <label
+              htmlFor="customer-name"
+              className="mb-2 block text-sm font-medium"
+              style={{ color: theme.textSecondary }}
+            >{t("Full name")}</label>
+
+            <input
+              id="customer-name"
+              name="name"
+              type="text"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              autoComplete="name"
+              enterKeyHint="next"
+              placeholder={oja ? (arabic?"الاسم الأول واسم العائلة":"First and last name") : t("Your full name")}
+              maxLength={80}
+              required
+              className={inputClassName}
+              style={inputStyle}
+            />
+          </div>
+        )}
+
+        {(!guided || step===1) && <div className={oja ? "oja-line" : undefined}>
+            {oja && <Phone aria-hidden size={19} strokeWidth={1.7}/>}
+          <label
+            htmlFor="customer-phone"
+            className="mb-2 block text-sm font-medium"
+            style={{ color: theme.textSecondary }}
+          >{t("Phone number")}{!pharmacy && mode === "join" && <span style={{ color: theme.textMuted }}>{" " + t("(optional)")}</span>}
+          </label>
+
+          <input
+            id="customer-phone"
+            name="phone"
+            type="tel"
+            dir="ltr"
+            value={phone}
+            onChange={(event) =>
+              handlePhoneChange(event.target.value)
+            }
+            autoComplete="tel"
+            inputMode="numeric"
+            enterKeyHint={
+              mode === "recover" ? "go" : "next"
+            }
+            placeholder={oja?"01X XXXX XXXX":"01XXXXXXXXX"}
+            required={pharmacy || mode === "recover"}
+            minLength={11}
+            maxLength={11}
+            className={inputClassName}
+            style={inputStyle}
+          />
+
+          {!oja && <p
+            className="mt-2 text-xs"
+            style={{ color: theme.textMuted }}
+          >{t("Enter your 11-digit Egyptian phone number.")}</p>}
+        </div>}
+
+        {!pharmacy && mode === "join" && (!guided || step===1) && (
+          <div className={oja ? "oja-line" : undefined}>
+            {oja && <AtSign aria-hidden size={19} strokeWidth={1.7}/>}
+            <label
+              htmlFor="customer-instagram"
+              className="mb-2 block text-sm font-medium"
+              style={{ color: theme.textSecondary }}
+            >
+              Instagram <span style={{ color: theme.textMuted }}>{t("(optional)")}</span>
+            </label>
+
+            <input
+              id="customer-instagram"
+              name="instagram"
+              type="text"
+              value={instagram}
+              onChange={(event) =>
+                setInstagram(event.target.value.slice(0, 31))
+              }
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="next"
+              placeholder="@username"
+              dir="ltr"
+              className={inputClassName}
+              style={inputStyle}
+            />
+
+            {!oja && <p
+              className="mt-2 text-xs"
+              style={{ color: theme.textMuted }}
+            >{t("Phone or Instagram can be used to sign up. Add your phone number to reopen your card later.")}</p>}
+          </div>
+        )}
+
+        {guided && step===1 && <p className="oja-contact">{arabic?"رقم الموبايل أو إنستجرام كفاية. بالموبايل تقدري تفتحي الكارت تاني.":"Phone or Instagram is enough. Use your phone to reopen your card later."}</p>}
+        {mode === "join" && (!guided || step===2) && (
+          <div className={oja ? "oja-line" : undefined}>
+            {oja && <CakeSlice aria-hidden size={19} strokeWidth={1.7}/>}
+            <label
+              htmlFor="customer-birthday"
+              className="mb-2 block text-sm font-medium"
+              style={{ color: theme.textSecondary }}
+            >{medicationConsentRequired ? (arabic ? "تاريخ الميلاد" : "Date of birth") : t("Birthday")}</label>
+
+            <input
+              id="customer-birthday"
+              name="birthday"
+              type="date"
+              value={birthday}
+              onChange={(event) =>
+                setBirthday(event.target.value)
+              }
+              autoComplete="bday"
+              required
+              className={`${inputClassName} block min-w-0 max-w-full appearance-none focus-visible:ring-2 focus-visible:ring-primary/30
+                [&::-webkit-date-and-time-value]:min-w-0 [&::-webkit-date-and-time-value]:text-start
+                ${theme.light ? "[color-scheme:light]" : "[color-scheme:dark]"}`}
+              style={inputStyle}
+            />
+
+            {!oja && <p
+              className="mt-2 text-xs"
+              style={{ color: theme.textMuted }}
+            >
+              {medicationConsentRequired
+                ? (arabic
+                  ? "نستخدم تاريخ ميلادك للتحقق من عمرك قبل موافقتك على تسجيل الأدوية."
+                  : "We use your date of birth to check your age before you consent to medication tracking.")
+                : arabic ? <>تاريخ ميلادك بيساعد <bdi>{cafeName}</bdi> يقدّم لك مكافأة عيد الميلاد.</> : <>Your birthday helps {cafeName} provide birthday rewards.</>}
+            </p>}
+          </div>
+        )}
+
+        {hybrid && mode==="join" && (!guided || step===3) &&
+          <ReferralField value={friendCode??""} onChange={setFriendCode} arabic={arabic} disabled={formBusy}/>}
+        {mode==="join" && (!guided || step===4) && (<>
+          {guided && <div className="oja-review">
+            {[name.trim(),[phone,instagram].filter(Boolean).join(" · "),birthday,friendCode|| (arabic?"بدون كود":"No referral code")].map((answer,i)=>
+              <button type="button" key={i} disabled={formBusy} onClick={()=>move(i)}>
+                <bdi>{answer}</bdi><span>{arabic?"تعديل":"Edit"}</span>
+              </button>)}
+          </div>}
+          <div className="space-y-2 text-sm leading-5" style={{ color: theme.textSecondary }}>
+            <label className="flex min-h-11 items-start gap-3 py-1.5">
+              <input type="checkbox" required checked={privacyAccepted} onChange={event => setPrivacyAccepted(event.target.checked)}
+                onInvalid={handleConsentInvalid} aria-invalid={Boolean(consentError) && !privacyAccepted}
+                aria-describedby={consentError && !privacyAccepted ? "join-consent-error" : undefined}
+                className="mt-0.5 h-5 w-5 shrink-0" />
+              <span>{t("I agree to the") + " "}<a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">{arabic ? "الشروط والأحكام" : "Terms and Conditions"}</a>{arabic ? " و" : " and "}<a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">{t("Privacy Policy")}</a>{" " + t("and use of my data for loyalty membership.")}</span>
+            </label>
+            <label className="flex min-h-11 items-start gap-3 py-1.5">
+              <input type="checkbox" required checked={marketingConsent} onChange={event => setMarketingConsent(event.target.checked)}
+                onInvalid={handleConsentInvalid} aria-invalid={Boolean(consentError) && !marketingConsent}
+                aria-describedby={consentError && !marketingConsent ? "join-consent-error" : undefined}
+                className="mt-0.5 h-5 w-5 shrink-0" />
+              <span>{arabic ? <>أنا موافق على استلام عروض وإشعارات من <bdi>{cafeName}</bdi>.</> : <>I agree to receive offers and notifications from {cafeName}.</>}</span>
+            </label>
+            {medicationConsentRequired && <label className="flex min-h-11 items-start gap-3 py-1.5">
+              <input type="checkbox" required checked={pharmacyConsent} onChange={event => setPharmacyConsent(event.target.checked)}
+                onInvalid={handleConsentInvalid} className="mt-0.5 h-5 w-5 shrink-0" />
+              <span>{PHARMACY_PROCESSING_CONSENT_TEXT[arabic ? "ar" : "en"]}</span>
+            </label>}
+            {medicationConsentRequired && <label className="flex min-h-11 items-start gap-3 py-1.5">
+              <input type="checkbox" required checked={pharmacyWalletConsent} onChange={event => setPharmacyWalletConsent(event.target.checked)}
+                onInvalid={handleConsentInvalid} className="mt-0.5 h-5 w-5 shrink-0" />
+              <span>{PHARMACY_WALLET_CONSENT_TEXT[arabic ? "ar" : "en"]}</span>
+            </label>}
+            {consentError && (
+              <div id="join-consent-error" ref={consentAlert} role="alert"
+                className={`scroll-m-4 rounded-xl border px-3 py-2.5 text-sm font-medium leading-5 ${theme.light ? "border-rose-200 bg-rose-50 text-rose-900" : "border-rose-300/35 bg-rose-950 text-rose-100"}`}>
+                {consentError}
+              </div>
+            )}
+          </div></>
+        )}
+  </>);
+  const fields=(
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {oja && <div className="oja-modal-bar">
+          {guided && step>0 ? <button type="button" aria-label={arabic?"رجوع":"Back"} disabled={formBusy} onClick={()=>move(step-1)}><ArrowLeft size={19} className="rtl:rotate-180"/></button> : <span/>}
+          {guided ? <div className="oja-progress" aria-label={arabic?"خطوة "+(step+1)+" من ٥":"Step "+(step+1)+" of 5"}>
+            {questions.map((q,i)=><i key={q} data-done={step>=i}/>)}
+          </div> : <span/>}
+          <button type="button" disabled={formBusy} aria-label={arabic?"إغلاق":"Close"} onClick={()=>modal.current?.close()}><X size={18}/></button>
+        </div>}
+        {oja ? <div className="oja-step" key={mode+step} data-back={backward}>{questionBody}</div> : questionBody}
+        {error && (
+          <div role="alert" className="rounded-2xl border border-red-400/25 bg-red-500/10 px-4 py-3">
+            <p className={`text-sm leading-5 ${theme.light ? "text-red-800" : "text-red-200"}`}>
+              {t(error)}
+            </p>
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={formBusy}
+          aria-busy={isSubmitting}
+          className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl px-5 text-base font-semibold transition hover:brightness-110 active:opacity-80 disabled:cursor-not-allowed disabled:opacity-60"
+          style={{
+            background: theme.primary,
+            color: theme.buttonText,
+          }}
+        >
+          {cardReady ? <Check size={18} aria-hidden /> : isSubmitting ? <LoaderCircle size={18} aria-hidden className="motion-safe:animate-spin" /> : null}
+          <span aria-live="polite">{cardReady
+            ? arabic ? "الكارت جاهز" : "Card ready"
+            : isSubmitting
+            ? mode === "join"
+              ? t("Creating your card...")
+              : t("Finding your card...")
+            : guided && step<4
+              ? step===3 && !friendCode ? (arabic?"تخطّي":"Skip for now") : (arabic?"التالي":"Continue")
+            : mode === "join"
+              ? t("Agree and create my card")
+              : t("Open my loyalty card")}</span>
+          {oja && !formBusy && <ArrowRight size={19} aria-hidden className="rtl:rotate-180"/>}
+        </button>
+
+        {mode === "join" ? oja ? null : (
+            <div
+              className="rounded-2xl border px-4 py-4"
+              style={{
+                borderColor: theme.border,
+                backgroundColor: theme.accentSoft,
+              }}
+            >
+              <p
+                className="text-center text-sm leading-6"
+                style={{ color: theme.textSecondary }}
+              >
+                {hybrid?(arabic?"كل حصة فردية مدفوعة بختم. الباقات بتكسبك نقاط.":"Earn stamps on paid singles and points on packages. Use unlocked gifts in either club."):pointsMode
+                  ? arabic ? "اعرض كود العضوية عند الدفع." : "Show your membership QR at checkout."
+                  : <>{arabic
+                  ? `${isBarbershop ? "سجّل" : "اجمع"} ${loyaltyTarget} ${isBarbershop ? "زيارات مدفوعة" : "أختام"} واستلم المكافأة في زيارتك الجاية `
+                  : isBarbershop
+                  ? `Complete ${loyaltyTarget} paid visits, then redeem on your next visit: `
+                  : `Collect ${loyaltyTarget} ${loyaltyTarget === 1 ? "stamp" : "stamps"}, then redeem on your next visit: `}
+                <span
+                  className="font-medium"
+                  style={{ color: theme.textPrimary }}
+                >
+                  <bdi>{rewardName}</bdi>
+                </span>
+                .</>}
+              </p>
+            </div>
+
+        ) : (
+          <p
+            className="text-center text-xs leading-5"
+            style={{ color: theme.textMuted }}
+          >
+            {arabic ? <>سجّلت من غير رقم موبايل؟ اطلب رابط الكارت من <bdi>{cafeName}</bdi>.</> : <>Signed up without a phone number? Ask {cafeName} for your card link.</>}
+          </p>
+        )}
+      </form>
+  );
   return (
-    <div className={club?.standard.logo==="/brands/oja/logo.jpg"?"oja-enroll":undefined} lang={lang} dir={dir}>
+    <div className={oja?"oja-enroll":undefined} lang={lang} dir={dir}>
       <div className="mb-3 flex justify-end"><LanguageToggle /></div>
       {club && <Welcome name={cafeName} {...club} arabic={arabic}/>}
-      <div
+      {oja ? <div className="oja-start">
+        <button type="button" onClick={()=>{changeMode("join");modal.current?.showModal()}}>
+          {step ? (arabic?"كمّلي التسجيل":"Continue signup") : t("Create a card")} <ArrowRight size={19} className="rtl:rotate-180"/>
+        </button>
+        <button type="button" onClick={()=>{changeMode("recover");modal.current?.showModal()}}>{t("I have a card")}</button>
+      </div> : <div
         className="grid grid-cols-2 rounded-2xl border p-1"
         style={{
           borderColor: theme.border,
@@ -299,9 +616,9 @@ export default function JoinForm({
                 ? theme.buttonText : theme.textMuted,
           }}
         >{t("I have a card")}</button>
-      </div>
+      </div>}
 
-      {club ? <p className="my-5 text-sm">{mode==="recover" && t("Enter the phone number you used to create your card.")}</p> : <div className="mb-6 mt-5">
+      {oja ? null : club ? <p className="my-5 text-sm">{mode==="recover" && t("Enter the phone number you used to create your card.")}</p> : <div className="mb-6 mt-5">
         <h1
           className="text-lg font-semibold"
           style={{ color: theme.textPrimary }}
@@ -324,244 +641,8 @@ export default function JoinForm({
       </div>}
 
       {category && <p className="mb-3 text-center text-xs font-semibold" style={{ color: theme.textMuted }}>{arabic ? category.ar : category.en}</p>}
-      <form onSubmit={handleSubmit} className="space-y-5">
-        {mode === "join" && (
-          <div>
-            <label
-              htmlFor="customer-name"
-              className="mb-2 block text-sm font-medium"
-              style={{ color: theme.textSecondary }}
-            >{t("Full name")}</label>
-
-            <input
-              id="customer-name"
-              name="name"
-              type="text"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              autoComplete="name"
-              enterKeyHint="next"
-              placeholder={t("Your full name")}
-              maxLength={80}
-              required
-              className={inputClassName}
-              style={inputStyle}
-            />
-          </div>
-        )}
-
-        <div>
-          <label
-            htmlFor="customer-phone"
-            className="mb-2 block text-sm font-medium"
-            style={{ color: theme.textSecondary }}
-          >{t("Phone number")}{!pharmacy && mode === "join" && <span style={{ color: theme.textMuted }}>{" " + t("(optional)")}</span>}
-          </label>
-
-          <input
-            id="customer-phone"
-            name="phone"
-            type="tel"
-            dir="ltr"
-            value={phone}
-            onChange={(event) =>
-              handlePhoneChange(event.target.value)
-            }
-            autoComplete="tel"
-            inputMode="numeric"
-            enterKeyHint={
-              mode === "recover" ? "go" : "next"
-            }
-            placeholder="01XXXXXXXXX"
-            required={pharmacy || mode === "recover"}
-            minLength={11}
-            maxLength={11}
-            className={inputClassName}
-            style={inputStyle}
-          />
-
-          <p
-            className="mt-2 text-xs"
-            style={{ color: theme.textMuted }}
-          >{t("Enter your 11-digit Egyptian phone number.")}</p>
-        </div>
-
-        {!pharmacy && mode === "join" && (
-          <div>
-            <label
-              htmlFor="customer-instagram"
-              className="mb-2 block text-sm font-medium"
-              style={{ color: theme.textSecondary }}
-            >
-              Instagram <span style={{ color: theme.textMuted }}>{t("(optional)")}</span>
-            </label>
-
-            <input
-              id="customer-instagram"
-              name="instagram"
-              type="text"
-              value={instagram}
-              onChange={(event) =>
-                setInstagram(event.target.value.slice(0, 31))
-              }
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="next"
-              placeholder="@username"
-              dir="ltr"
-              className={inputClassName}
-              style={inputStyle}
-            />
-
-            <p
-              className="mt-2 text-xs"
-              style={{ color: theme.textMuted }}
-            >{t("Phone or Instagram can be used to sign up. Add your phone number to reopen your card later.")}</p>
-          </div>
-        )}
-
-        {mode === "join" && (
-          <div>
-            <label
-              htmlFor="customer-birthday"
-              className="mb-2 block text-sm font-medium"
-              style={{ color: theme.textSecondary }}
-            >{medicationConsentRequired ? (arabic ? "تاريخ الميلاد" : "Date of birth") : t("Birthday")}</label>
-
-            <input
-              id="customer-birthday"
-              name="birthday"
-              type="date"
-              value={birthday}
-              onChange={(event) =>
-                setBirthday(event.target.value)
-              }
-              autoComplete="bday"
-              required
-              className={`${inputClassName} block min-w-0 max-w-full appearance-none focus-visible:ring-2 focus-visible:ring-primary/30
-                [&::-webkit-date-and-time-value]:min-w-0 [&::-webkit-date-and-time-value]:text-start
-                ${theme.light ? "[color-scheme:light]" : "[color-scheme:dark]"}`}
-              style={inputStyle}
-            />
-
-            <p
-              className="mt-2 text-xs"
-              style={{ color: theme.textMuted }}
-            >
-              {medicationConsentRequired
-                ? (arabic
-                  ? "نستخدم تاريخ ميلادك للتحقق من عمرك قبل موافقتك على تسجيل الأدوية."
-                  : "We use your date of birth to check your age before you consent to medication tracking.")
-                : arabic ? <>تاريخ ميلادك بيساعد <bdi>{cafeName}</bdi> يقدّم لك مكافأة عيد الميلاد.</> : <>Your birthday helps {cafeName} provide birthday rewards.</>}
-            </p>
-          </div>
-        )}
-
-        {mode === "join" && (
-          <>
-          {hybrid && <ReferralField value={friendCode??""} onChange={setFriendCode} arabic={arabic} disabled={formBusy}/>}
-          <div className="space-y-2 text-sm leading-5" style={{ color: theme.textSecondary }}>
-            <label className="flex min-h-11 items-start gap-3 py-1.5">
-              <input type="checkbox" required checked={privacyAccepted} onChange={event => setPrivacyAccepted(event.target.checked)}
-                onInvalid={handleConsentInvalid} aria-invalid={Boolean(consentError) && !privacyAccepted}
-                aria-describedby={consentError && !privacyAccepted ? "join-consent-error" : undefined}
-                className="mt-0.5 h-5 w-5 shrink-0" />
-              <span>{t("I agree to the") + " "}<a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">{arabic ? "الشروط والأحكام" : "Terms and Conditions"}</a>{arabic ? " و" : " and "}<a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">{t("Privacy Policy")}</a>{" " + t("and use of my data for loyalty membership.")}</span>
-            </label>
-            <label className="flex min-h-11 items-start gap-3 py-1.5">
-              <input type="checkbox" required checked={marketingConsent} onChange={event => setMarketingConsent(event.target.checked)}
-                onInvalid={handleConsentInvalid} aria-invalid={Boolean(consentError) && !marketingConsent}
-                aria-describedby={consentError && !marketingConsent ? "join-consent-error" : undefined}
-                className="mt-0.5 h-5 w-5 shrink-0" />
-              <span>{arabic ? <>أنا موافق على استلام عروض وإشعارات من <bdi>{cafeName}</bdi>.</> : <>I agree to receive offers and notifications from {cafeName}.</>}</span>
-            </label>
-            {medicationConsentRequired && <label className="flex min-h-11 items-start gap-3 py-1.5">
-              <input type="checkbox" required checked={pharmacyConsent} onChange={event => setPharmacyConsent(event.target.checked)}
-                onInvalid={handleConsentInvalid} className="mt-0.5 h-5 w-5 shrink-0" />
-              <span>{PHARMACY_PROCESSING_CONSENT_TEXT[arabic ? "ar" : "en"]}</span>
-            </label>}
-            {medicationConsentRequired && <label className="flex min-h-11 items-start gap-3 py-1.5">
-              <input type="checkbox" required checked={pharmacyWalletConsent} onChange={event => setPharmacyWalletConsent(event.target.checked)}
-                onInvalid={handleConsentInvalid} className="mt-0.5 h-5 w-5 shrink-0" />
-              <span>{PHARMACY_WALLET_CONSENT_TEXT[arabic ? "ar" : "en"]}</span>
-            </label>}
-            {consentError && (
-              <div id="join-consent-error" ref={consentAlert} role="alert"
-                className={`scroll-m-4 rounded-xl border px-3 py-2.5 text-sm font-medium leading-5 ${theme.light ? "border-rose-200 bg-rose-50 text-rose-900" : "border-rose-300/35 bg-rose-950 text-rose-100"}`}>
-                {consentError}
-              </div>
-            )}
-          </div></>
-        )}
-        {error && (
-          <div role="alert" className="rounded-2xl border border-red-400/25 bg-red-500/10 px-4 py-3">
-            <p className={`text-sm leading-5 ${theme.light ? "text-red-800" : "text-red-200"}`}>
-              {t(error)}
-            </p>
-          </div>
-        )}
-
-        <button
-          type="submit"
-          disabled={formBusy}
-          aria-busy={isSubmitting}
-          className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl px-5 text-base font-semibold transition hover:brightness-110 active:opacity-80 disabled:cursor-not-allowed disabled:opacity-60"
-          style={{
-            background: theme.primary,
-            color: theme.buttonText,
-          }}
-        >
-          {cardReady ? <Check size={18} aria-hidden /> : isSubmitting ? <LoaderCircle size={18} aria-hidden className="motion-safe:animate-spin" /> : null}
-          <span aria-live="polite">{cardReady
-            ? arabic ? "الكارت جاهز" : "Card ready"
-            : isSubmitting
-            ? mode === "join"
-              ? t("Creating your card...")
-              : t("Finding your card...")
-            : mode === "join"
-              ? t("Agree and create my card")
-              : t("Open my loyalty card")}</span>
-        </button>
-
-        {mode === "join" ? club?.standard.logo==="/brands/oja/logo.jpg" ? null : (
-            <div
-              className="rounded-2xl border px-4 py-4"
-              style={{
-                borderColor: theme.border,
-                backgroundColor: theme.accentSoft,
-              }}
-            >
-              <p
-                className="text-center text-sm leading-6"
-                style={{ color: theme.textSecondary }}
-              >
-                {hybrid?(arabic?"كل حصة فردية مدفوعة بختم. الباقات بتكسبك نقاط.":"Earn stamps on paid singles and points on packages. Use unlocked gifts in either club."):pointsMode
-                  ? arabic ? "اعرض كود العضوية عند الدفع." : "Show your membership QR at checkout."
-                  : <>{arabic
-                  ? `${isBarbershop ? "سجّل" : "اجمع"} ${loyaltyTarget} ${isBarbershop ? "زيارات مدفوعة" : "أختام"} واستلم المكافأة في زيارتك الجاية `
-                  : isBarbershop
-                  ? `Complete ${loyaltyTarget} paid visits, then redeem on your next visit: `
-                  : `Collect ${loyaltyTarget} ${loyaltyTarget === 1 ? "stamp" : "stamps"}, then redeem on your next visit: `}
-                <span
-                  className="font-medium"
-                  style={{ color: theme.textPrimary }}
-                >
-                  <bdi>{rewardName}</bdi>
-                </span>
-                .</>}
-              </p>
-            </div>
-
-        ) : (
-          <p
-            className="text-center text-xs leading-5"
-            style={{ color: theme.textMuted }}
-          >
-            {arabic ? <>سجّلت من غير رقم موبايل؟ اطلب رابط الكارت من <bdi>{cafeName}</bdi>.</> : <>Signed up without a phone number? Ask {cafeName} for your card link.</>}
-          </p>
-        )}
-      </form>
+      {oja ? <dialog ref={modal} className="oja-modal" aria-labelledby="oja-question"
+        onCancel={event=>{if(formBusy)event.preventDefault()}}>{fields}</dialog> : fields}
     </div>
   );
 }
