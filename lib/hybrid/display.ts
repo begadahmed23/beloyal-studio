@@ -22,6 +22,15 @@ export function validity(p: Pack, zone?: string) {
     );
   return date(p.end, zone);
 }
+function rewardPhrase(name:string){
+  return name
+    .replace(/^Free pair of grip socks$/, "a free pair of grip socks")
+    .replace(/^Free Reformer Pilates session$/, "a free Reformer Pilates session")
+    .replace(/^Reformer session for two$/, "a Reformer session for two")
+    .replace(/off next package$/, "off your next package")
+    .replace(/^Three free /, "three free ");
+}
+
 export function bestReward(shop: Rules["shop"], points: number) {
   const choices = shop.filter(item => item.enabled).sort((a,b) => a.cost-b.cost);
   const affordable = choices.filter(item => item.cost <= points).at(-1);
@@ -30,7 +39,7 @@ export function bestReward(shop: Rules["shop"], points: number) {
   const gap = reward.cost - points;
   return {
     name: reward.name,
-    caption: affordable ? "Yours for " + reward.cost.toLocaleString("en-US") + " pts"
+    caption: affordable ? "For " + reward.cost.toLocaleString("en-US") + " pts, get"
       : gap.toLocaleString("en-US") + (gap === 1 ? " more point" : " more points") + " to unlock",
   };
 }
@@ -76,7 +85,7 @@ export function display(m: Member, r: Rules, t: number, zone?: string) {
       waiting ? "Expires" : gold && pack && (!pack.start || pack.frozenAt !== undefined)
         ? "Validity"
         : "Expires",
-    studioNote: offer ? offer.caption + " · " + offer.name : undefined,
+    studioNote: offer ? offer.caption + " " + rewardPhrase(offer.name) : undefined,
     detail: ojaGold && pack
       ? (pack.sessions - pack.used) + (pack.sessions - pack.used === 1 ? " session left" : " sessions left")
       : gold

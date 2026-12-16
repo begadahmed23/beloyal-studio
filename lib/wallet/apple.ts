@@ -162,14 +162,24 @@ export async function createAppleWalletPass(
     const crest=ojaLogo&&gold;
     const standard=ojaLogo&&!gold;
     if(crest){
-      const offer=club.offer;
-      if(!offer) return sharp({create:{width:1125,height:369,channels:4,background:"#163F34"}})
-        .composite([{input:await textImage(line,920,56,"#FFF7E1"),left:102,top:156}]).png().toBuffer();
-      return sharp(Buffer.from(ribbon(true))).composite([
-        {input:await textImage(line,890,46,"#FFF7E1"),left:117,top:47},
-        {input:await textImage(offer.caption,920,35,"#EED39B"),left:102,top:182},
-        {input:await textImage(offer.name,995,54,"#FFF7E1"),left:65,top:244},
-      ]).png().toBuffer();
+      // Wallet crops the strip horizontally on some devices. Keep all copy in the center 60%.
+      const note = club.studioNote;
+      const art = ribbon(true);
+      const layers = [{input:await textImage(line,666,49,"#163F34"),left:229,top:72}];
+      if(note){
+        const words=note.split(" ");
+        let split=1;
+        for(let i=2;i<words.length;i++){
+          if(Math.abs(words.slice(0,i).join(" ").length-note.length/2) <
+             Math.abs(words.slice(0,split).join(" ").length-note.length/2)) split=i;
+        }
+        const copy=note.length>30 ? words.slice(0,split).join(" ")+"\n"+words.slice(split).join(" ") : note;
+        const text=await sharp({text:{text:`<span foreground="#214637">${escape(copy)}</span>`,
+          font:"DejaVu Sans 38",fontfile,rgba:true,align:"centre",spacing:7}})
+          .resize(666,104,{fit:"inside",withoutEnlargement:true}).png().toBuffer({resolveWithObject:true});
+        layers.push({input:text.data,left:Math.floor((1125-text.info.width)/2),top:Math.floor(253-text.info.height/2)});
+      }
+      return sharp(Buffer.from(art)).composite(layers).png().toBuffer();
     }
     const grid=standard&&total>=7&&total<=12;
     const columns=Math.ceil(total/2);

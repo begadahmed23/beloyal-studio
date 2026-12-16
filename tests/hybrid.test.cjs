@@ -441,10 +441,22 @@ test("Gold shows the highest affordable enabled reward and shortfalls",()=>{
  const {bestReward}=moduleAt("display");
  a.equal(bestReward(oja.shop,680).name,"Free pair of grip socks");
  a.equal(bestReward(oja.shop,199).caption,"1 more point to unlock");
- a.equal(bestReward(oja.shop,400).caption,"Yours for 400 pts");
+ a.equal(bestReward(oja.shop,400).caption,"For 400 pts, get");
  a.equal(bestReward(oja.shop.filter(x=>x.enabled).map(x=>({...x,enabled:x.cost!==650})),680).name,"EGP 300 off next package");
  a.equal(bestReward([],500),undefined);
  const s=setup(),m=s.add("purchase",{index:2});
  a.equal(display(m,oja,t).offer.name,"EGP 200 off next package");
  a.match(display(m,oja,t+370*day).offer.caption,/200 more points/);
+});
+
+test("OJA explains each reward in a compact sentence, including the 580-point balance",()=>{
+ const member=setup().add("purchase",{index:3});
+ a.equal(display(member,oja,t).studioNote,"For 500 pts, get 50% off a friend’s first session");
+ for(const item of oja.shop){
+   const m={...member,lots:[{...member.lots[0],left:item.cost,total:item.cost}]};
+   const card=display(m,oja,t);
+   a.equal(card.offer.name,item.name);
+   a.ok(card.studioNote.startsWith("For "+item.cost.toLocaleString("en-US")+" pts, get "));
+   a.ok(card.studioNote.length<=60);
+ }
 });

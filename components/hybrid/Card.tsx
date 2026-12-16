@@ -37,12 +37,11 @@ export function ClubCard({
   const band = goldBand && (
     <div role="img" aria-label={[d.detail,d.studioNote].join(". ")} style={{
       position:"relative",aspectRatio:"1125 / 369",containerType:"inline-size",
-      background:d.offer ? `center / cover url("data:image/svg+xml,${encodeURIComponent(ribbon(true))}")` : "#163F34",
+      background:`center / cover url("data:image/svg+xml,${encodeURIComponent(ribbon(true))}")`,
       margin:platform==="Apple Wallet"?"18px -24px":"16px 0",borderRadius:platform==="Apple Wallet"?0:14,
     }}>
-      {[d.detail,d.offer?.caption,d.offer?.name].map((text,i)=>text && (
-        <span key={i} style={{position:"absolute",insetInline:"3%",top:d.offer?["19%","54%","74%"][i]:"50%",transform:"translateY(-50%)",textAlign:"center",fontSize:i===1?"3.8cqw":i===2?"5cqw":"4.7cqw",color:i===1?"#EED39B":"#FFF7E1",lineHeight:1.1,overflowWrap:"anywhere"}}>{text}</span>
-      ))}
+      <span style={{position:"absolute",insetInline:"18%",top:"26%",transform:"translateY(-50%)",textAlign:"center",fontSize:"5.2cqw",color:"#163F34"}}>{d.detail}</span>
+      {d.studioNote && <span style={{position:"absolute",insetInline:"19%",top:"69%",transform:"translateY(-50%)",textAlign:"center",textWrap:"balance",fontSize:d.studioNote.length>60?"2.65cqw":"3.5cqw",color:"#214637",lineHeight:1.2,overflowWrap:"anywhere"}}>{d.studioNote}</span>}
     </div>
   );
   if (platform === "Apple Wallet") {
