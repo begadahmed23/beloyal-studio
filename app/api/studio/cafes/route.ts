@@ -1,3 +1,4 @@
+import {starter} from "@/lib/hybrid/rules";
 import { z } from "zod";
 import { PHARMACY_COLORS } from "@/lib/pharmacy/branding";
 import { dashboardPaletteSelect, dashboardPaletteUpdate, getDashboardPalette } from "@/lib/business/dashboard-palette";
@@ -578,7 +579,7 @@ export async function POST(
     const loyaltyMode = pharmacy ? "STAMPS" : firey ? "POINTS" : body.loyaltyMode ?? (businessType === "RESTAURANT" ? "POINTS" : "STAMPS");
     const rate = earningRateSchema.safeParse(body.pointsPerHundred ?? "10");
     const period = body.billingPeriod;
-    if ((loyaltyMode !== "STAMPS" && loyaltyMode !== "POINTS") || !rate.success ||
+    if ((loyaltyMode !== "STAMPS" && loyaltyMode !== "POINTS" && loyaltyMode !== "HYBRID") || !rate.success ||
         (period !== undefined && period !== "MONTHLY" && period !== "YEARLY") ||
         (isRestaurantPalette(body.theme) && businessType !== "RESTAURANT")) {
       return NextResponse.json({ message: "Choose valid loyalty, subscription and theme settings." }, { status: 400 });
@@ -786,6 +787,7 @@ export async function POST(
           businessType,
           ...(pharmacy && { spendingTrackingEnabled: false }),
           loyaltyMode,
+          ...(loyaltyMode==="HYBRID" && {hybrid:{create:{rules:starter}},locations:{create:{name:"Main studio"}}}),
           restaurantCategory,
           pointsPerHundred: rate.data,
           proposedBillingPeriod: period,

@@ -29,6 +29,7 @@ const options = [
     description: "Ivory and walnut branding",
     icon: Layers,
   },
+  { value: "PILATES" as const, label: "Pilates Studio", description: "Membership, packages and attendance", icon: Layers },
   { value: "PHARMACY" as const, label: "Pharmacy", description: "Stamp loyalty and monthly medication tracking", icon: Pill },
   { value: "RESTAURANT" as const, label: "Restaurant", description: "Food categories and restaurant branding", icon: Utensils },
   {

@@ -32,6 +32,7 @@ const slugSchema = z
 
 const joinRequestSchema = z
   .object({
+    referral:z.string().regex(/^BL-[A-F0-9]{8}$/).optional(),
     action: z.enum(["join", "recover"]).default("join"),
     locationId: z.string().min(1).max(40).regex(/^[a-z0-9]+$/).optional(),
     privacyAccepted: z.boolean().optional(),
@@ -353,11 +354,11 @@ export async function POST(
       select: {
         id: true,
         isActive: true,
-        businessType: true,
+        businessType: true,loyaltyMode:true,
       },
     });
 
-    if (!cafe || !cafe.isActive) {
+    if (!cafe || !cafe.isActive || (cafe.loyaltyMode==="HYBRID"&&!(await import("@/lib/hybrid/store")).enabled(slug))) {
       return jsonResponse(
         {
           error:
@@ -367,6 +368,7 @@ export async function POST(
       );
     }
 
+    if(cafe.loyaltyMode==="HYBRID"&&action==="join"&&(!validationResult.data.privacyAccepted||!validationResult.data.marketingConsent))return jsonResponse({error:"Confirm both consent boxes."},400);
     const pharmacy = cafe.businessType === "PHARMACY";
     const instagram = !pharmacy && action === "join"
       ? normalizeInstagram(validationResult.data.instagram ?? "")
@@ -485,7 +487,7 @@ export async function POST(
     for (let attempt = 0; attempt < 5; attempt += 1) {
       try {
         const acceptedAt = new Date();
-        const customer = await prisma.customer.create({
+        const create = (db: Prisma.TransactionClient) => db.customer.create({
           data: {
             cafeId: cafe.id,
             joinLocationId: joinLocation?.id,
@@ -505,10 +507,13 @@ export async function POST(
               pharmacyConsentAt: acceptedAt, pharmacyWalletConsentAt: acceptedAt, pharmacyConsentVersion: PHARMACY_CONSENT_VERSION,
             }),
           },
-          select: {
-            publicToken: true,
-          },
+          select: { id:true, publicToken: true },
         });
+        const customer=cafe.loyaltyMode==="HYBRID"?await prisma.$transaction(async tx=>{
+          const u=await create(tx)
+          await (await import("@/lib/hybrid/store")).enroll(tx,cafe.id,u.id,joinLocation?.id??"online",validationResult.data.referral)
+          return u
+        }):await create(prisma)
 
         if (!customer.publicToken) {
           throw new Error(

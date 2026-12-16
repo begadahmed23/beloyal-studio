@@ -1,3 +1,4 @@
+import Hybrid from "@/components/hybrid/Hybrid";
 import { headers } from "next/headers";
 import DashboardHome from "@/components/dashboard/DashboardHome";
 import MissingMedicationList from "@/components/pharmacy/MissingMedicationList";
@@ -9,6 +10,7 @@ export default async function DashboardPage() {
   const access = await requireActiveCafe(await headers());
   if (!access.allowed) return <DashboardHome />;
   const { cafe, cafeId, user } = access.authData;
+  if(cafe?.loyaltyMode==="HYBRID") return <Hybrid scanner={user.role==="CASHIER"}/>;
   if (!cafeId || cafe?.businessType !== "PHARMACY" || !pharmacyProcessingEnabled(cafe.slug) ||
     (user.role !== "CAFE_ADMIN" && (user.role !== "CASHIER" || !user.cashierLocationId))) {
     return <DashboardHome />;

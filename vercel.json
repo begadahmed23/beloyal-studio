@@ -1,6 +1,7 @@
 {
   "git": {
     "deploymentEnabled": {
+      "feature/hybrid-oja-review": false,
       "codex/pharmacy-business-type": false
     }
   },

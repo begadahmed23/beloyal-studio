@@ -119,6 +119,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
   try { if (cafe.logoUrl) { const candidate = new URL(cafe.logoUrl); if (candidate.protocol === "https:") logo = candidate; } } catch { /* use fallback */ }
   const site = process.env.GOOGLE_WALLET_SITE_URL!;
   const firey = cafe.slug === fireyNashBrand.slug;
+  if(cafe.logoUrl==="/brands/oja/logo.jpg")logo=new URL(cafe.logoUrl,site);
   if (cafe.businessType === "PHARMACY" && logo === fallback) logo = new URL("/api/wallet/artwork/pharmacy?asset=icon", site);
   const louran = cafe.slug === "mr-louran" && cafe.theme === BLACK_GOLD_THEME;
   if (louran) logo = new URL(LOURAN_CREST_PATH, site);
@@ -184,6 +185,15 @@ export async function sendGoogleWalletMessage(id: string, campaignId: string, bu
   if (!response.ok) throw new GoogleWalletError("message", response.status);
   return true;
 }
+export function hybridGoogleFields(h:{title:string,label:string,value:string,detail:string,expiry:string,message:string}) {
+ return {loyaltyPoints:{label:h.title+" · "+h.label,balance:{string:h.value}},textModulesData:[{id:"status",header:h.detail,body:"Expires · "+h.expiry},{id:"update",header:"Club update",body:h.message||h.title}]}
+}
+async function currentObject(member:WalletMember,settings?:GoogleLocation){
+ const object=googleWalletObject(member,settings)
+ if(member.cafe.loyaltyMode!=="HYBRID")return object
+ const data=await (await import("@/lib/hybrid/store")).walletData(member.id)
+ return {...object,...hybridGoogleFields(data)}
+}
 export async function createGoogleWalletLink(member: WalletMember & { cafe: GoogleBrand }, settings?: GoogleLocation) {
   const site = new URL(process.env.GOOGLE_WALLET_SITE_URL!);
   const logo = new URL(process.env.GOOGLE_WALLET_LOGO_URL!);
@@ -192,7 +202,7 @@ export async function createGoogleWalletLink(member: WalletMember & { cafe: Goog
   const createdClass = await api("loyaltyClass", "POST", passClass);
   if (createdClass.status === 409) await updateGoogleWalletClass(member.cafe, settings);
   else if (!createdClass.ok) throw new GoogleWalletError("program", createdClass.status);
-  const object = googleWalletObject(member, settings);
+  const object = await currentObject(member, settings);
   const createdObject = await api("loyaltyObject", "POST", object);
   if (createdObject.status === 409) {
     const updated = await api(`loyaltyObject/${object.id}`, "PATCH", { ...object, heroImage: object.heroImage ?? null });
@@ -205,7 +215,7 @@ export async function syncGoogleWalletMember(id: string) {
   const member = await prisma.customer.findUnique({ where: { id }, include: { cafe: true } });
   if (!member) return false;
   // Do not create passes for customers who have never requested one.
-  const object = googleWalletObject(member, await getWalletNotificationSettings(member.cafeId));
+  const object = await currentObject(member, await getWalletNotificationSettings(member.cafeId));
   const response = await api(`loyaltyObject/${object.id}`, "PATCH", { ...object, heroImage: object.heroImage ?? null });
   if (!response.ok && response.status !== 404) throw new GoogleWalletError("balance-sync", response.status);
   return response.ok;

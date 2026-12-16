@@ -17,6 +17,7 @@ type JoinFormProps = {
   cafeName: string;
   businessType: BusinessType;
   medicationConsentRequired?: boolean;
+  hybrid?:boolean;
   pointsMode?: boolean;
   restaurantCategory?: RestaurantCategory;
   theme: JoinTheme;
@@ -39,7 +40,7 @@ export default function JoinForm({
   cafeName,
   businessType,
   medicationConsentRequired = false,
-  pointsMode,
+  hybrid,pointsMode,
   restaurantCategory,
   theme,
   rewardTarget,
@@ -195,7 +196,7 @@ export default function JoinForm({
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(requestBody),
+        body: JSON.stringify({...requestBody,referral:new URLSearchParams(window.location.search).get("ref")?.match(/^BL-[A-F0-9]{8}$/)?.[0]}),
       });
 
       const data = (await response.json()) as JoinResponse;
@@ -517,7 +518,7 @@ export default function JoinForm({
                 className="text-center text-sm leading-6"
                 style={{ color: theme.textSecondary }}
               >
-                {pointsMode
+                {hybrid?(arabic?"كل حصة فردية مدفوعة بختم. الباقات بتكسبك نقاط.":"Earn stamps on paid singles and points on packages. Use unlocked gifts in either club."):pointsMode
                   ? arabic ? "اعرض كود العضوية عند الدفع." : "Show your membership QR at checkout."
                   : <>{arabic
                   ? `${isBarbershop ? "سجّل" : "اجمع"} ${loyaltyTarget} ${isBarbershop ? "زيارات مدفوعة" : "أختام"} واستلم المكافأة في زيارتك الجاية `

@@ -1,4 +1,5 @@
 "use client";
+import Hybrid from "@/components/hybrid/Hybrid";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 import {
   CheckCircle2,
@@ -95,7 +96,8 @@ function playSuccessSound() {
     console.error("Scanner sound error:", error);
   }
 }
-export default function ScannerPage() {
+export default function ScannerPage() {return useCafeTheme().cafe.loyaltyMode==="HYBRID"?<Hybrid scanner/>:<LegacyScanner/>}
+function LegacyScanner(){
   const { t, arabic } = useBeLoyalLanguage();
   const { cafe, pharmacyEnabled } = useCafeTheme();
   const pointsMode = cafe.loyaltyMode === "POINTS";

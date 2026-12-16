@@ -163,6 +163,10 @@ export async function GET(
         const remaining = reward.cost.minus(customer.pointsBalance);
         return { ...reward, remaining: remaining.gt(0) ? remaining.toFixed() : "0" };
       }) }),
+      ...(cafe.loyaltyMode==="HYBRID"&&{hybrid:await (async()=>{
+        const {m,r}=await (await import("@/lib/hybrid/store")).readMember(cafe.id,customer.id)
+        return {r,now:Date.now(),code:(await import("@/lib/hybrid/confirmation")).challenge(customer.id,customer.updatedAt),m:{...m,ref:"",history:m.history.map(h=>({...h,actor:"",branch:"",reason:undefined}))}}
+      })()}),
       appleWalletEnabled: appleWalletEnabled(),
       googleWalletEnabled: googleWalletEnabled(),
       id: customer.id,

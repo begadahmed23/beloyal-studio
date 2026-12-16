@@ -58,7 +58,7 @@ export default function CreateCafeDialog({
     useState("Free Drink");
   const [rewardTarget, setRewardTarget] =
     useState("7");
-  const [loyaltyMode, setLoyaltyMode] = useState<"STAMPS" | "POINTS">("STAMPS");
+  const [loyaltyMode, setLoyaltyMode] = useState<"STAMPS" | "POINTS" | "HYBRID">("STAMPS");
   const [restaurantCategory, setRestaurantCategory] = useState<keyof typeof restaurantCategories>("OTHER");
   const [pointsPerHundred, setRate] = useState("10");
   const [billingPeriod, setBillingPeriod] = useState<"MONTHLY" | "YEARLY">("MONTHLY");
@@ -109,7 +109,7 @@ export default function CreateCafeDialog({
 
     setBusinessType(nextBusinessType);
     if (nextBusinessType === "PHARMACY" && Number(storeLimit) > 50) setStoreLimit("1");
-    setLoyaltyMode(nextBusinessType === "RESTAURANT" ? "POINTS" : "STAMPS");
+    setLoyaltyMode(nextBusinessType === "PILATES" ? "HYBRID" : nextBusinessType === "RESTAURANT" ? "POINTS" : "STAMPS");
     if (nextBusinessType === "RESTAURANT" && isFireyNashName(cafeName)) applyFireyDefaults();
     else if (nextBusinessType === "RESTAURANT") setTheme("RED_ORANGE_LIGHT");
     else if (isRestaurantPalette(theme)) setTheme(DEFAULT_DASHBOARD_THEME);
@@ -509,8 +509,8 @@ export default function CreateCafeDialog({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="text-sm">Loyalty mode
-                <select className={inputClassName} value={loyaltyMode} disabled={firey || pharmacy} onChange={event => setLoyaltyMode(event.target.value === "POINTS" ? "POINTS" : "STAMPS")}>
-                  <option value="STAMPS">Stamps</option><option value="POINTS">Points</option>
+                <select className={inputClassName} value={loyaltyMode} disabled={firey || pharmacy} onChange={event => setLoyaltyMode(event.target.value as typeof loyaltyMode)}>
+                  <option value="STAMPS">Stamps</option><option value="POINTS">Points</option>{!pharmacy && !firey && <option value="HYBRID">Hybrid · configure after creation</option>}
                 </select>
               </label>
               {businessType === "RESTAURANT" && <label className="text-sm">Food category

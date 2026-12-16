@@ -1,0 +1,169 @@
+// Standalone preview transport. Nothing in this file runs in the Next application.
+import { createRoot } from "react-dom/client";
+import { useState } from "react";
+import Hybrid from "../components/hybrid/Hybrid";
+import { ClubCard } from "../components/hybrid/Card";
+import { command, oja, rulesSchema } from "../lib/hybrid/rules";
+import { replay, type Entry, check } from "../lib/hybrid/engine";
+const ids = ["a", "b"];
+const users = ids.map((id, i) => ({
+  id,
+  name: ["Nour Hassan", "Laila Ali"][i],
+  memberNumber: "BL-0000000" + i,
+}));
+const events: Entry[] = [];
+let rules = oja,
+  version = 0;
+const zone = "Africa/Cairo";
+function add(id: string, op: unknown) {
+  const row = {
+    who: id,
+    op: command.parse(op),
+    at: Date.now(),
+    key: crypto.randomUUID(),
+    actor: "Demo reception",
+    branch: "studio",
+    r: rules,
+    zone,
+  };
+  replay([...events, row], row.at);
+  events.push(row);
+  version++;
+  return row.key;
+}
+for (const id of ids) add(id, { kind: "join" });
+for (let i = 0; i < 6; i++)
+  add("a", { kind: "single", price: 450, repeat: true });
+const target = add("b", { kind: "purchase", index: 3 });
+for (let i = 0; i < 2; i++) add("b", { kind: "attend", target, repeat: true });
+add("b", { kind: "purchase", index: 4 });
+const transport: typeof fetch = async (_, init) => {
+  try {
+    if (init?.body) {
+      const b = JSON.parse(String(init.body));
+      check(b.version === version);
+      if (b.action === "save") {
+        rules = rulesSchema.parse(b.rules);
+        version++;
+      } else {
+        if (b.op.shop?.length || b.op.gifts?.length)
+          check(b.code === "12345678", "Use 12345678 in the demo");
+        add(b.id, b.op);
+      }
+      return Response.json({ ok: true });
+    }
+    const q = new Headers(init?.headers).get("x-member");
+    const states = replay(events, Date.now());
+    const members = users
+      .filter((x) => !q || q === x.id.repeat(48))
+      .map((u) => ({ ...u, m: states.get(u.id) }));
+    check(members.length, "Use a sample QR only");
+    return Response.json({
+      members,
+      locations: [{ id: "studio", name: "Demo studio" }],
+      enabled: true,
+      rules,
+      admin: true,
+      pilates: true,
+      version,
+      zone,
+      audit: events,
+    });
+  } catch (e) {
+    return Response.json(
+      { error: e instanceof Error ? e.message : "Check your selection" },
+      { status: 409 },
+    );
+  }
+};
+function Demo() {
+  const [tab, go] = useState("Cards"),
+    [platform, choose] = useState("Web"),
+    [t, when] = useState(() => Date.now());
+  const data = replay(events, t);
+  return (
+    <main style={{ maxWidth: 1100, margin: "auto" }}>
+      <div className="hy">
+        <small>OJA Pilates · Interactive review</small>
+        <h2>Club membership</h2>
+        <p>
+          Synthetic members only. Changes stay in this tab until you reload. Use
+          12345678 for demo redemptions.
+        </p>
+        {["Cards", "Owner", "Reception", "Studio"].map((k) => (
+          <button
+            key={k}
+            className={tab === k ? "active" : ""}
+            onClick={() => {
+              when(Date.now());
+              go(k);
+            }}
+          >
+            {k}
+          </button>
+        ))}
+        {tab === "Cards" && (
+          <div>
+            {["Web", "Apple Wallet", "Google Wallet"].map((k) => (
+              <button
+                key={k}
+                className={platform === k ? "active" : ""}
+                onClick={() => choose(k)}
+              >
+                {k}
+              </button>
+            ))}
+          </div>
+        )}
+        {tab === "Reception" && (
+          <p>
+            Choose a member to simulate a QR scan.{" "}
+            {users.map((x) => (
+              <button
+                key={x.id}
+                onClick={() => {
+                  const input =
+                    document.querySelector<HTMLInputElement>("[name=qr]")!;
+                  input.value = "BL:" + x.id.repeat(48);
+                  input.form?.requestSubmit();
+                }}
+              >
+                {x.name}
+              </button>
+            ))}
+          </p>
+        )}
+      </div>
+      {tab === "Cards" ? (
+        <div
+          style={{
+            display: "flex",
+            gap: 20,
+            alignItems: "start",
+            flexWrap: "wrap",
+          }}
+        >
+          {users.map((x) => (
+            <ClubCard
+              key={x.id}
+              name={x.name}
+              r={rules}
+              m={data.get(x.id)!}
+              now={t}
+              token={x.id.repeat(48)}
+              platform={platform}
+            />
+          ))}
+        </div>
+      ) : (
+        <Hybrid
+          key={tab}
+          transport={transport}
+          scanner={tab === "Reception"}
+          studio={tab === "Studio" ? "demo" : undefined}
+        />
+      )}
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(<Demo />);

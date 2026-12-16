@@ -1,0 +1,221 @@
+import { put } from "@vercel/blob";
+import sharp from "sharp";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { requireActiveCafe } from "@/lib/require-active-cafe";
+import { requireSuperAdmin } from "@/lib/require-super-admin";
+import { applyPublicRateLimit } from "@/lib/public-api-security";
+import { scheduleWalletUpdate } from "@/lib/wallet/updates";
+import { check, Conflict, empty, replay } from "@/lib/hybrid/engine";
+import { rulesSchema, command } from "@/lib/hybrid/rules";
+import { record, stream, enabled } from "@/lib/hybrid/store";
+const json = (data: unknown, status = 200) =>
+  NextResponse.json(data, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+const body = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("save"),
+    rules: rulesSchema,
+    version: z.number().int(),
+  }),
+  z.object({
+    action: z.literal("post"),
+    code: z
+      .string()
+      .regex(/^\d{8}$/)
+      .optional(),
+    id: z.string().max(80),
+    branch: z.string().max(80),
+    version: z.number().int(),
+    key: z.uuid(),
+    op: command,
+    confirmed: z.literal(true),
+  }),
+]);
+async function handle(req: NextRequest) {
+  const studio = req.nextUrl.searchParams.get("studio"),
+    token = req.headers.get("x-member");
+  const access = studio
+    ? await requireSuperAdmin(req.headers)
+    : await requireActiveCafe(req.headers);
+  if (!access || ("allowed" in access && !access.allowed))
+    return json({ error: "Access denied" }, 403);
+  const { user, cafeId } = "allowed" in access ? access.authData : access;
+  const owner = user.role === "CAFE_ADMIN",
+    admin = owner || !!studio;
+  if (!admin && (user.role !== "CASHIER" || !user.cashierLocationId))
+    return json({ error: "Assigned branch required" }, 403);
+  const id = studio || cafeId;
+  if (!id) return json({}, 403);
+  const limited = await applyPublicRateLimit(req, "card", "hybrid:" + user.id);
+  if (limited) return limited;
+  const cafe = await prisma.cafe.findUnique({
+    where: { id },
+    select: {
+      slug: true,
+      loyaltyMode: true,
+      timezone: true,
+      businessType: true,
+      hybrid: true,
+      locations: {
+        where: { archivedAt: null },
+        select: { id: true, name: true },
+      },
+    },
+  });
+  if (!cafe?.hybrid || cafe.loyaltyMode !== "HYBRID") return json({}, 404);
+  const { rules, version } = cafe.hybrid;
+  const locations = cafe.locations.filter(
+    (l) => admin || l.id === user.cashierLocationId,
+  );
+  if (!admin && !locations.length)
+    return json({ error: "Assigned branch required" }, 403);
+  if (req.method === "GET") {
+    const members =
+      studio || (!owner && !token)
+        ? []
+        : await prisma.customer.findMany({
+            where: { cafeId: id, ...(token ? { publicToken: token } : {}) },
+            select: { id: true, name: true, memberNumber: true },
+          });
+    if (token && !members.length)
+      return json({ error: "Member not found" }, 404);
+    const events = members.length ? await stream(prisma, id) : [],
+      states = replay(events, Date.now());
+    return json({
+      rules,
+      version,
+      locations,
+      admin,
+      zone: cafe.timezone,
+      pilates: cafe.businessType === "PILATES",
+      enabled: !!enabled(cafe.slug),
+      members: members.map((u) => ({ ...u, m: states.get(u.id) ?? empty() })),
+      audit: owner ? events.map(({ r, ...e }) => ({ ...e, rate: r.rate })) : [],
+    });
+  }
+  if (req.headers.get("origin") !== req.nextUrl.origin) return json({}, 403);
+  if (
+    admin &&
+    req.headers.get("content-type")?.startsWith("multipart/form-data") &&
+    Number(req.headers.get("content-length")) <= 4300000
+  ) {
+    const file = (await req.formData()).get("logo");
+    check(
+      file instanceof File &&
+        file.size <= 4194304 &&
+        ["image/jpeg", "image/png", "image/webp"].includes(file.type),
+    );
+    const src = sharp(Buffer.from(await file.arrayBuffer()), {
+      limitInputPixels: 18000000,
+    });
+    check(
+      ["jpeg", "png", "webp"].includes((await src.metadata()).format ?? ""),
+    );
+    const blob = await put(
+      "cafes/" + id + "/" + crypto.randomUUID() + ".png",
+      await src.resize(720, 400, { fit: "inside" }).png().toBuffer(),
+      { access: "public" },
+    );
+    return json({ url: blob.url });
+  }
+  if (!req.headers.get("content-type")?.startsWith("application/json"))
+    return json({}, 415);
+  if (Number(req.headers.get("content-length")) > 65536) return json({}, 413);
+  const reader = req.body?.getReader();
+  if (!reader) return json({}, 400);
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  while (true) {
+    const part = await reader.read();
+    if (part.done) break;
+    length += part.value.byteLength;
+    if (length > 65536) {
+      await reader.cancel();
+      return json({}, 413);
+    }
+    chunks.push(part.value);
+  }
+  const raw = Buffer.concat(chunks).toString("utf8");
+  const parsed = body.safeParse(JSON.parse(raw));
+  if (!parsed.success)
+    return json(
+      { error: "Check values, duplicate milestones and thresholds" },
+      400,
+    );
+  const b = parsed.data;
+  if (b.action === "save") {
+    check(admin && version === b.version, "Unauthorized or stale settings");
+    await prisma.cafe.update({
+      where: { id },
+      data: {
+        hybrid: {
+          update: {
+            where: { version },
+            data: {
+              rules: b.rules,
+              version: { increment: 1 },
+              changes: { create: { actor: user.id, version, rules: b.rules } },
+            },
+          },
+        },
+        logoUrl: b.rules.standard.logo || null,
+        rewardTarget: b.rules.target,
+        primaryColor: b.rules.standard.ink,
+        secondaryColor: b.rules.standard.accent,
+        backgroundColor: b.rules.standard.paper,
+      },
+    });
+  } else {
+    check(
+      !studio &&
+        locations.some((l) => l.id === b.branch) &&
+        !["join", "notice"].includes(b.op.kind),
+      "Unauthorized action",
+    );
+    check(
+      owner || !["reverse", "adjust"].includes(b.op.kind),
+      "Owner required",
+    );
+    if (!owner)
+      check(
+        token &&
+          (await prisma.customer.findFirst({
+            where: { id: b.id, cafeId: id, publicToken: token },
+          })),
+        "Rescan member",
+      );
+    const ids = await prisma.$transaction((tx) =>
+      record(
+        tx,
+        id,
+        b.id,
+        user.name + " · " + user.id,
+        b.branch,
+        b.key,
+        b.op,
+        b.version,
+        b.code,
+      ),
+    );
+    ids.forEach(scheduleWalletUpdate);
+  }
+  return json({ ok: true });
+}
+export async function GET(req: NextRequest) {
+  try {
+    return await handle(req);
+  } catch (e) {
+    return json(
+      {
+        error:
+          e instanceof Conflict ? e.message : "Unable to load Hybrid account",
+      },
+      409,
+    );
+  }
+}
+export const POST = GET;

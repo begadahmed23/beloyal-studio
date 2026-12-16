@@ -1,0 +1,428 @@
+import type { Rules, Command } from "./rules";
+export const day = 86400000;
+export function local(t: number, zone: string) {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(t);
+}
+function expires(t: number, months: number) {
+  const d = new Date(t),
+    n = d.getUTCDate();
+  d.setUTCMonth(d.getUTCMonth() + months + 1, 0);
+  d.setUTCDate(Math.min(n, d.getUTCDate()));
+  return +d;
+}
+export class Conflict extends Error {}
+export function check(
+  condition: unknown,
+  message = "Invalid request",
+): asserts condition {
+  if (!condition) throw new Conflict(message);
+}
+type Pack = Rules["packages"][number] & {
+  key: string;
+  at: number;
+  used: number;
+  start: number;
+  end: number;
+  onVisit: boolean;
+  paid: number;
+  points: number;
+  bonus: number;
+};
+type Gift = Omit<Rules["milestones"][number], "stamp"> & {
+  key: string;
+  cycle: string;
+  at: number;
+  end: number;
+  used: string;
+  cost: number;
+};
+export type Entry = {
+  key: string;
+  who: string;
+  at: number;
+  branch: string;
+  actor: string;
+  op: Command;
+  r: Rules;
+  zone: string;
+};
+type Visit = { at: number; key: string; pack: string; date: string };
+export type Member = {
+  tier: "standard" | "gold";
+  cycle: string;
+  stamps: number;
+  end: number;
+  target: number;
+  milestones: Rules["milestones"];
+  packs: Pack[];
+  visits: Visit[];
+  gifts: Gift[];
+  ref: string;
+  lots: {
+    key: string;
+    source: string;
+    at: number;
+    end: number;
+    total: number;
+    left: number;
+  }[];
+  debits: { key: string; lot: string; amount: number }[];
+  message: string;
+  history: {
+    key: string;
+    at: number;
+    kind: string;
+    paid: number;
+    discount: number;
+    before: string;
+    after: string;
+    pack: string;
+    bonus: number;
+    actor: string;
+    branch: string;
+    reason?: string;
+  }[];
+};
+export function empty(): Member {
+  return {
+    tier: "standard",
+    stamps: 0,
+    end: 0,
+    target: 0,
+    cycle: "",
+    milestones: [],
+    packs: [],
+    visits: [],
+    gifts: [],
+    ref: "",
+    lots: [],
+    debits: [],
+    message: "",
+    history: [],
+  };
+}
+export function balance(m: Member, t: number) {
+  return m.lots.reduce((n, l) => n + (l.end > t ? l.left : 0), 0);
+}
+export function status(p: Pack, t: number) {
+  return !p.start
+    ? "Queued"
+    : p.used === p.sessions
+      ? "Completed"
+      : p.end <= t
+        ? "Expired"
+        : "Active";
+}
+function start(p: Pack, t: number) {
+  p.start = t;
+  p.end = t + p.days * day;
+}
+export function advance(m: Member, t: number) {
+  if (m.end <= t) {
+    m.stamps = 0;
+    m.end = 0;
+  }
+  for (const [i, p] of m.packs.entries()) {
+    if (!p.start && !p.onVisit && i && status(m.packs[i - 1], t) === "Expired")
+      start(p, m.packs[i - 1].end);
+  }
+}
+export function available(m: Member, t: number) {
+  return m.gifts.filter(
+    (g) => !g.used && g.end > t && (g.type !== "first" || !m.packs.length),
+  );
+}
+export function replay(events: Entry[], now: number) {
+  const people = new Map<string, Member>();
+  function member(id: string) {
+    if (!people.has(id)) people.set(id, empty());
+    return people.get(id)!;
+  }
+  const reversed = new Set<string>();
+  const seen = new Map<string, Entry>();
+  for (const e of events) {
+    check(!seen.has(e.key), "Duplicate transaction");
+    if (e.op.kind === "reverse") {
+      const k = e.op.target!,
+        old = seen.get(k);
+      check(
+        e.op.reason &&
+          old &&
+          old.who === e.who &&
+          !["join", "reverse", "notice"].includes(old.op.kind) &&
+          !reversed.has(k),
+        "Cannot reverse this transaction",
+      );
+      reversed.add(k);
+    }
+    seen.set(e.key, e);
+  }
+  for (const { key, who, op: c, r, at: t, actor, branch, zone } of events) {
+    const m = member(who);
+    advance(m, t);
+    const before = m.tier,
+      kind = c.kind,
+      date = local(t, zone),
+      msg = r.messages;
+    const row = {
+      key,
+      at: t,
+      kind,
+      paid: 0,
+      discount: 0,
+      before,
+      after: before as string,
+      pack: "",
+      bonus: 0,
+      actor,
+      branch,
+      reason: c.reason,
+    };
+    if (reversed.has(key)) {
+      m.history.push({ ...row, kind: "Reversed " + kind });
+      continue;
+    }
+    const prev = m.packs.at(-1),
+      current = m.packs.find((p) => status(p, t) === "Active"),
+      queued = m.packs.find((p) => !p.start);
+    const notices: string[] = [];
+    function earn(person: Member, source: string, n: number) {
+      if (!n) return;
+      person.lots.push({
+        key: key + ":" + source,
+        source,
+        at: t,
+        end: expires(t, r.months),
+        total: n,
+        left: n,
+      });
+      if (person !== m) person.message = msg.bonus + " +" + n;
+      else if (source !== "base") {
+        row.bonus += n;
+        notices.push(msg.bonus + " +" + n);
+      }
+    }
+    function bonus(type: string, count = 1) {
+      for (const b of r.bonuses)
+        if (
+          b.enabled &&
+          b.kind === type &&
+          (type === "monthly" ? count === b.threshold : count >= b.threshold)
+        ) {
+          if (type.startsWith("friend") && !m.ref) continue;
+          earn(
+            type.startsWith("friend") ? member(m.ref) : m,
+            type + (type === "monthly" ? b.threshold : ""),
+            b.amount,
+          );
+        }
+    }
+    function spend(n: number) {
+      check(
+        balance(m, t) >= n,
+        "Insufficient unexpired points. Reverse dependent redemptions first.",
+      );
+      for (const l of [...m.lots].sort((a, b) => a.end - b.end)) {
+        if (l.end <= t || !l.left || !n) continue;
+        const amount = Math.min(n, l.left);
+        l.left -= amount;
+        n -= amount;
+        m.debits.push({ key, lot: l.key, amount });
+      }
+    }
+    if (kind === "refer" || (kind === "join" && c.target)) {
+      check(
+        c.target && !m.ref && !m.packs.length && !m.visits.length,
+        "Referral must precede visits and purchases",
+      );
+      for (let id = c.target; id; id = member(id).ref)
+        check(id !== who, "Circular referral");
+      m.ref = c.target;
+    }
+    if (kind === "tier") {
+      check(c.tier && c.tier !== before, "Select another tier");
+      m.tier = c.tier;
+      notices.push(msg.tier + " · " + r[m.tier].title);
+    }
+    if (kind === "notice") {
+      check(c.reason);
+      notices.push(c.reason);
+    }
+    if (kind === "reverse") notices.push("Correction recorded");
+    if (kind === "adjust") {
+      check(c.amount && c.reason);
+      if (c.amount < 0) spend(-c.amount);
+      else earn(m, "adjustment", c.amount);
+    }
+    if (kind === "attend" || kind === "single")
+      check(
+        c.repeat || !m.visits.some((v) => v.date === date),
+        "Confirm another session today",
+      );
+    if (kind === "single" || kind === "purchase" || kind === "redeem") {
+      const p = r.packages[c.index ?? -1];
+      if (kind === "purchase")
+        check(
+          p?.enabled && !queued,
+          "Unavailable package or renewal already queued",
+        );
+      const price =
+        kind === "single" ? c.price : kind === "purchase" ? p.price : 0;
+      check(price !== undefined && (!c.discount || kind !== "redeem"));
+      let cut = c.discount;
+      const gifts = c.gifts.map((id) =>
+        available(m, t).find((g) => g.key === id),
+      );
+      for (const [i, index] of c.shop.entries()) {
+        const s = r.shop[index];
+        check(s?.enabled, "Reward unavailable");
+        spend(s.cost);
+        const g = {
+          ...s,
+          key: key + ":store" + i,
+          cycle: "",
+          at: t,
+          end: 0,
+          used: "",
+        };
+        m.gifts.push(g);
+        gifts.push(g);
+      }
+      if (kind === "redeem") check(gifts.length, "Select a reward");
+      let first = false;
+      for (const g of gifts) {
+        check(g && !g.used, "Reward already used or expired");
+        if (g.type === "first") {
+          check(!first && !prev && kind === "purchase", "First package only");
+          first = true;
+        }
+        if (g.type === "single")
+          check(kind === "single", "Use with a paid single");
+        if (g.type === "package")
+          check(kind === "purchase", "Use at package checkout");
+        if (["first", "single"].includes(g.type))
+          cut += Math.round((price * g.value) / 100);
+        else if (g.type === "package") cut += g.value;
+        else check(kind === "redeem", "Redeem separately");
+        g.used = key;
+      }
+      check(
+        cut <= price && (kind !== "single" || cut < price),
+        "Invalid discount",
+      );
+      row.paid = price - cut;
+      row.discount = cut;
+      if (kind === "redeem") notices.push(msg.redeem);
+      if (kind === "purchase") {
+        m.tier = "gold";
+        const points = Math.floor((p.price * r.rate) / 100);
+        earn(m, "base", points);
+        notices.push(
+          (prev ? msg.renew : msg.purchase) +
+            " · " +
+            p.sessions +
+            " sessions · +" +
+            points,
+        );
+        if (!prev) {
+          bonus("first", p.sessions);
+          bonus("friendPackage", p.sessions);
+        } else {
+          if (prev.end > t && (current || r.earlyCompleted))
+            bonus("renew", p.sessions);
+          if (p.sessions > prev.sessions)
+            bonus("upgrade", p.sessions - prev.sessions);
+        }
+        const pack = {
+          ...p,
+          key,
+          at: t,
+          used: 0,
+          start: 0,
+          end: 0,
+          onVisit: current ? r.queueOnVisit : r.firstOnVisit,
+          paid: row.paid,
+          points,
+          bonus: row.bonus,
+        };
+        if (!current && !pack.onVisit) start(pack, t);
+        m.packs.push(pack);
+        row.pack = key;
+      }
+    }
+    if (kind === "single" || (kind === "join" && r.welcomeOnJoin)) {
+      m.tier = "standard";
+      if (kind === "single") {
+        if (
+          !row.discount &&
+          !m.visits.some(
+            (v) =>
+              !v.pack && m.history.some((h) => h.key === v.key && !h.discount),
+          )
+        )
+          bonus("friendVisit");
+        m.visits.push({ key, at: t, date, pack: "" });
+      }
+      if (!m.stamps || m.stamps === m.target) {
+        m.cycle = key;
+        m.target = r.target;
+        m.stamps = 0;
+        m.end = t + day * r.cycleDays;
+        m.milestones = r.milestones;
+      }
+      m.stamps++;
+      notices.push(msg.single + " · " + m.stamps + "/" + m.target);
+      for (const reward of m.milestones)
+        if (
+          reward.enabled &&
+          reward.stamp === m.stamps &&
+          !(
+            reward.type === "first" &&
+            (prev || available(m, t).some((g) => g.type === "first"))
+          )
+        ) {
+          m.gifts.push({
+            ...reward,
+            key: key + ":stamp",
+            cycle: m.cycle,
+            at: t,
+            end: m.end,
+            used: "",
+            cost: 0,
+          });
+          notices.push(msg.gift + " · " + reward.name);
+        }
+    }
+    if (kind === "attend") {
+      const p = current || queued;
+      check(p && c.target === p.key, "Refresh package before attendance");
+      if (!p.start) start(p, t);
+      check(p.used < p.sessions && p.end > t);
+      m.tier = "gold";
+      p.used++;
+      row.pack = p.key;
+      m.visits.push({ key, at: t, date, pack: p.key });
+      notices.push(msg.attend + " · " + (p.sessions - p.used) + " left");
+      bonus(
+        "monthly",
+        m.visits.filter(
+          (v) => v.pack && v.date.slice(0, 7) === date.slice(0, 7),
+        ).length,
+      );
+      if (p.used === p.sessions && queued && queued !== p && !queued.onVisit)
+        start(queued, t);
+    }
+    if (kind !== "tier" && before !== m.tier)
+      notices.push(msg.tier + " · " + r[m.tier].title);
+    row.after = m.tier;
+    m.history.push(row);
+    if (notices.length) m.message = notices.join(" · ");
+  }
+  for (const m of people.values()) advance(m, now);
+  return people;
+}

@@ -16,7 +16,7 @@ import { GOURMEAL, gourmealStripPath, isGourmeal } from "@/lib/business/gourmeal
 export const cardFrame = "w-full overflow-hidden rounded-[26px] border shadow-[0_22px_56px_rgba(40,27,21,.16)]";
 
 type Brand = { name: string; slug: string; businessType: BusinessType; loyaltyMode?: LoyaltyMode };
-const stampIcons = { CAFE: Coffee, BARBERSHOP: Scissors, VAPE: Layers, OTHER: Store, RESTAURANT: Store, PHARMACY: Pill };
+const stampIcons = { CAFE: Coffee, BARBERSHOP: Scissors, VAPE: Layers, OTHER: Store, RESTAURANT: Store, PILATES: Store, PHARMACY: Pill };
 
 export function CardBrandHeader({ business, progress, balance, logoUrl, onLogoError, inheritColors = false }: {
   business: Brand;

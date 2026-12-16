@@ -191,7 +191,7 @@ export async function POST(
            * is still null can receive this reward.
            */
           const rewardClaim =
-            customer.cafe.loyaltyMode !== "POINTS" && customer.cafe.feedbackRewardEnabled
+            customer.cafe.loyaltyMode === "STAMPS" && customer.cafe.feedbackRewardEnabled
               ? await tx.customer.updateMany({
                   where: {
                     id: customer.id,

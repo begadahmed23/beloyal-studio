@@ -1,0 +1,224 @@
+import { isDeepStrictEqual } from "node:util";
+import { confirmCode } from "./confirmation";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { check, empty, replay, status, balance, type Entry } from "./engine";
+import { command, rulesSchema, type Command } from "./rules";
+export const enabled = (slug: string) =>
+  process.env.VERCEL_ENV !== "production" &&
+  process.env.HYBRID_REVIEW_SLUGS?.split(",").includes(slug);
+type Tx = Prisma.TransactionClient;
+export async function stream(db: Tx, cafeId: string) {
+  const rows = await db.hybridEvent.findMany({
+    where: { cafeId },
+    orderBy: { seq: "asc" },
+  });
+  return rows.map((e) => ({
+    ...(e.payload as unknown as Entry),
+    who: e.customerId,
+    at: +e.at,
+    key: e.key,
+    branch: e.branch,
+    actor: e.actor,
+  }));
+}
+export async function readMember(cafeId: string, id: string) {
+  const cfg = await prisma.hybridConfig.findUniqueOrThrow({
+    where: { cafeId },
+  });
+  const m = replay(await stream(prisma, cafeId), Date.now()).get(id) ?? empty();
+  return { m, r: rulesSchema.parse(cfg.rules) };
+}
+export async function record(
+  tx: Tx,
+  cafeId: string,
+  who: string,
+  actor: string,
+  branch: string,
+  key: string,
+  op: Command,
+  version?: number,
+  code?: string,
+) {
+  await tx.$queryRaw`SELECT "cafeId" FROM "HybridConfig" WHERE "cafeId"=${cafeId} FOR UPDATE`;
+  const cfg = await tx.hybridConfig.findUniqueOrThrow({
+    where: { cafeId },
+    include: {
+      cafe: {
+        select: {
+          timezone: true,
+          loyaltyMode: true,
+          slug: true,
+          isActive: true,
+        },
+      },
+    },
+  });
+  check(
+    cfg.cafe.loyaltyMode === "HYBRID" &&
+      enabled(cfg.cafe.slug) &&
+      cfg.cafe.isActive,
+    "Review is disabled",
+  );
+  const existing = await tx.hybridEvent.findUnique({
+    where: { cafeId_key: { cafeId, key } },
+  });
+
+  check(
+    existing ||
+      version === cfg.version ||
+      op.kind === "join" ||
+      op.kind === "notice",
+    "Activity changed. Refresh before confirming.",
+  );
+  const customer = await tx.customer.findUniqueOrThrow({
+    where: { cafeId_id: { cafeId, id: who } },
+  });
+
+  if (op.kind === "refer" || (op.kind === "join" && op.target)) {
+    const ref = await tx.customer.findUnique({
+      where: { cafeId_memberNumber: { cafeId, memberNumber: op.target ?? "" } },
+    });
+    check(
+      ref &&
+        ref.id !== who &&
+        (!ref.phone || ref.phone !== customer.phone) &&
+        (!ref.instagram || ref.instagram !== customer.instagram),
+      "Invalid referral code",
+    );
+    op = { ...op, target: ref.id };
+  }
+  if (existing) {
+    check(
+      existing.actor === actor &&
+        existing.customerId === who &&
+        existing.branch === branch &&
+        isDeepStrictEqual(
+          (existing.payload as unknown as Entry).op,
+          JSON.parse(JSON.stringify(op)),
+        ),
+      "Key already used",
+    );
+    return [];
+  }
+  if (op.shop.length || op.gifts.length)
+    check(
+      confirmCode(code ?? "", who, customer.updatedAt),
+      "Invalid or expired reward code",
+    );
+  const events = await stream(tx, cafeId),
+    at = Date.now();
+  const entry = {
+    key,
+    who,
+    at,
+    actor,
+    branch,
+    op,
+    r: rulesSchema.parse(cfg.rules),
+    zone: cfg.cafe.timezone,
+  };
+  const previous = replay(events, at),
+    next = replay([...events, entry], at);
+  const m = next.get(who)!;
+  if (op.kind === "reverse") {
+    // Never silently move later visits, change prices or lose a subsequent paid transaction.
+    for (const h of previous.get(who)?.history ?? []) {
+      if (h.key === op.target) continue;
+      const n = m.history.find((a) => a.key === h.key);
+      check(
+        n && n.paid === h.paid && n.pack === h.pack,
+        "Reverse dependent activity first",
+      );
+    }
+  }
+  // Keep original effects on the journal even after a later correction changes the projection.
+  const effects = {
+    history: m.history.at(-1),
+    purchases: m.packs.filter((p) => p.key === key),
+    visits: m.visits.filter((v) => v.key === key),
+    gifts: m.gifts.filter((g) => g.at === at || g.used === key),
+    points: m.lots.filter((l) => l.key.startsWith(key + ":")),
+    spent: m.debits.filter((d) => d.key === key),
+    referral: m.ref
+      ? next.get(m.ref)?.lots.filter((l) => l.key.startsWith(key + ":"))
+      : [],
+  };
+  await tx.hybridEvent.create({
+    data: {
+      key,
+      customerId: who,
+      cafeId,
+      actor,
+      branch,
+      kind: op.kind,
+      at: new Date(at),
+      payload: {
+        op,
+        r: entry.r,
+        zone: entry.zone,
+        effects: JSON.parse(JSON.stringify(effects)),
+      },
+    },
+  });
+  await tx.hybridConfig.update({
+    where: { cafeId },
+    data: { version: { increment: 1 } },
+  });
+  const affected = new Set([who]);
+  for (const ref of [m.ref, previous.get(who)?.ref])
+    if (ref && !isDeepStrictEqual(previous.get(ref)?.lots, next.get(ref)?.lots))
+      affected.add(ref);
+  for (const id of affected) {
+    const state = next.get(id) ?? empty();
+    await tx.customer.update({
+      where: { cafeId_id: { cafeId, id } },
+      data: {
+        stamps: state.stamps,
+        pointsBalance: balance(state, at),
+        updatedAt: new Date(at),
+      },
+    });
+    await tx.hybridActive.deleteMany({ where: { cafeId, customerId: id } });
+    for (const p of state.packs.filter((p) => status(p, at) === "Active"))
+      await tx.hybridActive.create({
+        data: {
+          cafeId,
+          customerId: id,
+          purchase: p.key,
+          expires: new Date(p.end),
+        },
+      });
+  }
+  return [...affected];
+}
+export async function enroll(
+  tx: Tx,
+  cafeId: string,
+  who: string,
+  branch: string,
+  code?: string,
+) {
+  return record(
+    tx,
+    cafeId,
+    who,
+    "Self registration",
+    branch,
+    crypto.randomUUID(),
+    command.parse({ kind: "join", target: code }),
+  );
+}
+export async function walletData(id: string) {
+  const u = await prisma.customer.findUniqueOrThrow({
+    where: { id },
+    select: { cafeId: true, cafe: { select: { timezone: true } } },
+  });
+  const { m, r } = await readMember(u.cafeId, id);
+  const { display } = await import("./display");
+  return {
+    ...display(m, r, Date.now(), u.cafe.timezone),
+    message: m.message,
+    stamps: m.stamps,
+  };
+}

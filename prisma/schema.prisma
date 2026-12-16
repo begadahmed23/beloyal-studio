@@ -8,6 +8,7 @@ datasource db {
 }
 
 model Cafe {
+  hybrid HybridConfig?
   id                            String                     @id @default(cuid())
   name                          String
   slug                          String                     @unique
@@ -122,6 +123,8 @@ model Employee {
 }
 
 model Customer {
+  hybridEvents HybridEvent[]
+  hybridActive HybridActive?
   id                   String                     @id @default(cuid())
   memberNumber         String
   name                 String
@@ -344,6 +347,7 @@ model RateLimit {
 }
 
 enum BusinessType {
+  PILATES
   CAFE
   BARBERSHOP
   VAPE
@@ -388,6 +392,7 @@ enum BillingPeriod {
 }
 
 enum LoyaltyMode {
+  HYBRID
   STAMPS
   POINTS
 }
@@ -609,4 +614,48 @@ model MedicationCatalogueLimit {
   count    Int
 
   @@id([cafeId, purpose])
+}
+
+// Immutable business events. Each event snapshots its effective rules and staff identity.
+// A single locked config row serializes referral and member changes within a tenant.
+model HybridConfigChange {
+  cafeId String
+  config HybridConfig @relation(fields:[cafeId],references:[cafeId],onDelete:Restrict)
+  version Int
+  at DateTime @default(now())
+  actor String
+  rules Json
+  @@id([cafeId,version])
+}
+
+model HybridConfig {
+  changes HybridConfigChange[]
+  cafeId String @id
+  cafe Cafe @relation(fields:[cafeId],references:[id],onDelete:Restrict)
+  rules Json
+  version Int @default(0)
+}
+
+model HybridEvent {
+  seq Int @id @default(autoincrement())
+  cafeId String
+  customerId String
+  customer Customer @relation(fields:[cafeId,customerId],references:[cafeId,id],onDelete:Restrict)
+  key String
+  kind String
+  branch String
+  actor String
+  at DateTime @default(now())
+  payload Json
+  @@unique([cafeId,key])
+  @@index([cafeId,customerId,seq])
+}
+
+model HybridActive {
+  cafeId String
+  customerId String
+  customer Customer @relation(fields:[cafeId,customerId],references:[cafeId,id],onDelete:Restrict)
+  purchase String
+  expires DateTime
+  @@id([cafeId,customerId])
 }

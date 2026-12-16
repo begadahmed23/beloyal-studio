@@ -158,6 +158,7 @@ export async function POST(request: NextRequest) {
   }
 
   const { authData } = access;
+  if (authData.cafe?.loyaltyMode === "HYBRID") return Response.json({error:"Use Hybrid checkout"},{status:403});
   if (authData.cafe?.loyaltyMode === "POINTS") {
     return NextResponse.json({ message: "Use points loyalty for this business." }, { status: 409 });
   }

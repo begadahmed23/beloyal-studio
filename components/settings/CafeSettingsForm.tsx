@@ -103,7 +103,7 @@ export default function CafeSettingsForm({ panel }: { panel?: string }) {
   const isKato = isCafe && (cafe.slug.toLowerCase().includes("kato") || normalizedCafeName.includes("kato"));
   const isKeka = isCafe && (cafe.slug.toLowerCase().includes("keka") || normalizedCafeName.includes("keka"));
 
-  const PreviewIcon = { CAFE: Coffee, BARBERSHOP: Scissors, VAPE: MbVapeStamp, OTHER: Store, RESTAURANT: Store, PHARMACY: Pill }[cafe.businessType];
+  const PreviewIcon = { CAFE: Coffee, BARBERSHOP: Scissors, VAPE: MbVapeStamp, OTHER: Store, RESTAURANT: Store, PILATES: Store, PHARMACY: Pill }[cafe.businessType];
 
   const createInitialState = (): FormState => ({
     name: cafe.name,

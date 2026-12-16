@@ -1,0 +1,182 @@
+"use client";
+import QRCode from "react-qr-code";
+import { available, balance, status, type Member } from "@/lib/hybrid/engine";
+import { date, display } from "@/lib/hybrid/display";
+import type { Rules } from "@/lib/hybrid/rules";
+import "./club.css";
+export function ClubCard({
+  m,
+  r,
+  name,
+  token,
+  referral,
+  platform = "Web",
+  now,
+  zone,
+  code,
+}: {
+  m: Member;
+  r: Rules;
+  name: string;
+  token: string;
+  referral?: string;
+  platform?: string;
+  now: number;
+  zone?: string;
+  code?: string;
+}) {
+  const d = display(m, r, now, zone);
+  if (platform === "Google Wallet") {
+    d.paper = r.standard.paper;
+    d.ink = r.standard.ink;
+    d.logo = r.standard.logo;
+    d.accent = r.standard.accent;
+  }
+  return (
+    <div className="club">
+      <article style={{ background: d.paper, color: d.ink }}>
+        <header>
+          {d.logo ? (
+            <div
+              role="img"
+              aria-label="Club logo"
+              style={{
+                background: "center / contain no-repeat url(" + d.logo + ")",
+                width: 120,
+                height: 65,
+                borderRadius: 9,
+              }}
+            />
+          ) : (
+            <span>{d.title}</span>
+          )}
+          <small>
+            {platform === "Web" ? "Membership" : platform + " preview"}
+          </small>
+        </header>
+        <h2>{d.title}</h2>
+        <p>{name}</p>
+        <section style={{ borderColor: d.accent }}>
+          <small>{d.label}</small>
+          <strong>{d.value}</strong>
+          {platform !== "Google Wallet" && !d.gold && (
+            <div className="poses">
+              {Array.from(
+                { length: Math.min(30, Math.max(0, d.target)) },
+                (_, i) => {
+                  const reward = d.rewards.some((g) => g.stamp === i + 1),
+                    done = i < m.stamps;
+                  return (
+                    <div
+                      key={i}
+                      style={{
+                        color: done ? d.paper : d.ink,
+                        background: done ? d.ink : d.accent + "39",
+                        borderRadius: "50% 50% 8px 8px",
+                      }}
+                    >
+                      <svg
+                        viewBox="0 0 40 36"
+                        width="34"
+                        height="32"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        aria-hidden
+                      >
+                        {reward ? (
+                          <path
+                            d="M20 5Q21 17 34 18Q21 19 20 32Q19 19 6 18Q19 17 20 5Z"
+                            fill="currentColor"
+                          />
+                        ) : (
+                          <>
+                            <circle cx="10" cy="11" r="3" />
+                            <path d="M6 28H35M11 17Q22 40 32 6M13 18L26 16" />
+                          </>
+                        )}
+                      </svg>
+                      {i + 1}
+                    </div>
+                  );
+                },
+              )}
+            </div>
+          )}
+          <p>{d.detail}</p>
+          <p>Expires · {d.expiry}</p>
+        </section>
+        <div className="code">
+          <QRCode size={136} value={"BL:" + token} />
+        </div>
+      </article>
+      {referral && (
+        <div className="clubinfo">
+          <b>
+            {balance(m, now)} points · {m.stamps} stamps
+          </b>
+          {available(m, now).map((g) => (
+            <p key={g.key}>
+              {g.name} · until {date(g.end, zone)}
+            </p>
+          ))}
+          {m.packs.map((p) => (
+            <p key={p.key}>
+              {status(p, now)} · {p.sessions - p.used}/{p.sessions} sessions ·{" "}
+              {date(p.end, zone)}
+            </p>
+          ))}
+          {code && (
+            <details>
+              <summary>Show redemption code</summary>
+              <b>{code}</b>
+              <p>
+                Show only at checkout. Refresh for a new code if it expires.
+              </p>
+            </details>
+          )}
+          <details>
+            <summary>Points & expiry</summary>
+            {m.lots
+              .filter((l) => l.end > now && l.left)
+              .sort((a, b) => a.end - b.end)
+              .map((l) => (
+                <p key={l.key}>
+                  {l.left} points · {date(l.end, zone)}
+                </p>
+              ))}
+          </details>
+          <details>
+            <summary>Rewards store</summary>
+            {r.shop
+              .filter((s) => s.enabled)
+              .map((s, i) => (
+                <p key={i}>
+                  {s.cost} pts · {s.name}
+                </p>
+              ))}
+          </details>
+          <details>
+            <summary>Visit & purchase history</summary>
+            {[...m.history].reverse().map((h) => (
+              <p key={h.key}>
+                {date(h.at, zone)} · {h.kind} {h.paid > 0 && h.paid + " EGP"}
+              </p>
+            ))}
+          </details>
+          <button
+            type="button"
+            onClick={() =>
+              navigator.clipboard
+                .writeText(location.origin + referral)
+                .then(() => alert("Referral link copied"))
+            }
+          >
+            Copy referral link
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

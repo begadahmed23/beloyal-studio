@@ -122,7 +122,8 @@ test("cashier refunds without reason, retries once, then refunds the remainder",
   const first = {...refund, requestId:randomUUID()};
   assert.equal((await run(first)).balance.toString(),"100");
   assert.ok((await run(first)).replay);
-  assert.equal(entries[1].reason,null);
+  // The SQL refund constraint requires a non-null reason even when the form is blank.
+  assert.equal(entries[1].reason,"No reason provided");
   await assert.rejects(run({...refund, amount:"1000.01"}), /exceeds/);
   assert.equal((await run({...refund, amount:"1000",reason:"  returned  "})).balance.toString(),"0");
   assert.equal(entries[2].reason,"returned");

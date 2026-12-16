@@ -1,4 +1,5 @@
 "use client";
+import Hybrid from "@/components/hybrid/Hybrid";
 
 import { branchQuote } from "@/lib/business/points";
 import type { BusinessType } from "@prisma/client";
@@ -44,7 +45,7 @@ type Cafe = {
   slug: string;
   businessType: BusinessType;
   storeLimit: number;
-  loyaltyMode?: "STAMPS" | "POINTS";
+  loyaltyMode?: "STAMPS" | "POINTS" | "HYBRID";
   proposedBillingPeriod?: "MONTHLY" | "YEARLY" | null;
   logoUrl: string | null;
 
@@ -798,6 +799,7 @@ export default function ManageCafeEditor() {
         </div>
       </FormSection>
 
+      {cafe.loyaltyMode === "HYBRID" && <Hybrid studio={cafeId}/>}
       {cafe.loyaltyMode === "POINTS" && <a className="block text-sm font-semibold underline" href={`/studio/loyalty-preview/${cafe.slug}`}>Preview loyalty card and branch QR codes</a>}
       {cafe.user ? (
         <PasswordSection key={cafe.user.id} cafeId={cafeId} ownerEmail={cafe.user.email} />

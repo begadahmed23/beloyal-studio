@@ -1,4 +1,5 @@
 "use client";
+import Hybrid from "@/components/hybrid/Hybrid";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
 import {
@@ -101,7 +102,8 @@ function playSuccessSound() {
   }
 }
 
-export default function PhoneScannerPage() {
+export default function PhoneScannerPage() {return useCafeTheme().cafe.loyaltyMode==="HYBRID"?<Hybrid scanner/>:<LegacyScanner/>}
+function LegacyScanner(){
   const { t, arabic } = useBeLoyalLanguage();
   const { cafe, theme, pharmacyEnabled } = useCafeTheme();
   const pointsMode = cafe.loyaltyMode === "POINTS";

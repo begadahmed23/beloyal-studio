@@ -26,6 +26,7 @@ vm.runInNewContext(source, { exports: moduleObject.exports, require: id => {
   if (id === '@/lib/business/walid-saad') return loadPureModule('lib/business/walid-saad.ts');
   if (id === '@/lib/business/black-gold') return loadPureModule('lib/business/black-gold.ts');
   if (id === './notification-settings') return { getWalletNotificationSettings: async () => undefined };
+  if (id === "@/lib/hybrid/store") return {walletData:async()=>({title:savedMember.title,label:"Balance",value:savedMember.value,detail:"Sessions",expiry:"Tomorrow",message:"Visit"})};
   if (id === '@/lib/prisma') return { prisma: { customer: { findUnique: async () => savedMember } } };
   if (id.includes('loyalty-target')) return loadPureModule('lib/business/loyalty-target.ts');
   if (id === '../pharmacy/branding') return loadPureModule('lib/pharmacy/branding.ts');
@@ -216,3 +217,18 @@ test("pharmacy Google art uses capsule slots and pharmacy updates contain generi
    id: "sample-job", header: cafe.name, body: "Please contact the pharmacy for a private update about your visit.", messageType: "TEXT_AND_NOTIFY",
  });
 });
+test('Hybrid PATCH keeps class, object and barcode across tiers',async()=>{
+ const old=savedMember
+ try{
+ const objects=[]
+ for(const title of ['Standard','Gold']){
+ savedMember={...member,title,value:title==='Gold'?'680':'6',cafe:{...member.cafe,loyaltyMode:'HYBRID',businessType:'PILATES'}}
+ patchStatus=200
+ await wallet.syncGoogleWalletMember(member.id)
+ const call=calls.at(-1);assert.equal(call.method,'PATCH')
+ const body=JSON.parse(call.body);assert.ok(body.loyaltyPoints.label.startsWith(title))
+ objects.push([body.id,body.classId,body.barcode.value])
+ }
+ assert.deepEqual(objects[0],objects[1])
+ }finally{savedMember=old}
+})

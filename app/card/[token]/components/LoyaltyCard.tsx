@@ -1,4 +1,5 @@
 "use client";
+import {ClubCard} from "@/components/hybrid/Card";
 import { LOURAN_NAME, LOURAN_CREST_PATH, LOURAN_SURFACE, louranStripPath } from "@/lib/business/black-gold";
 import LanguageToggle, { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
@@ -46,6 +47,7 @@ export type Cafe = {
 };
 
 export type Customer = {
+  hybrid?:{now:number,code:string,r:import("@/lib/hybrid/rules").Rules,m:import("@/lib/hybrid/engine").Member};
   id: string;
   memberNumber: string;
   publicToken: string;
@@ -105,6 +107,8 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
     cardBackground, cardBorder, cardIsLight, textPrimary, textSecondary, textMuted,
   } = props;
   const { cafe } = customer;
+  if(customer.hybrid)return <div className="mx-auto max-w-md"><ClubCard zone={cafe.timezone} {...customer.hybrid} name={customer.name} token={customer.publicToken} referral={"/join/"+cafe.slug+"?ref="+customer.memberNumber} />
+  <AppleWalletButton token={customer.publicToken} enabled={Boolean(walletEnabled)} /><GoogleWalletButton token={customer.publicToken} enabled={Boolean(googleEnabled)} /></div>
   const demoBrand = getDemoCafeCard(cafe);
   const mbVape = cafe.businessType === "VAPE";
   const minimumPurchase = Number(cafe.minimumPurchaseAmount);
