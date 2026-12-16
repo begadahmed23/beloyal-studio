@@ -37,11 +37,12 @@ export function ClubCard({
   const band = goldBand && (
     <div role="img" aria-label={[d.detail,d.studioNote].join(". ")} style={{
       position:"relative",aspectRatio:"1125 / 369",containerType:"inline-size",
-      background:`center / cover url("data:image/svg+xml,${encodeURIComponent(ribbon(true))}")`,
+      background:d.offer ? `center / cover url("data:image/svg+xml,${encodeURIComponent(ribbon(true))}")` : "#163F34",
       margin:platform==="Apple Wallet"?"18px -24px":"16px 0",borderRadius:platform==="Apple Wallet"?0:14,
     }}>
-      <span style={{position:"absolute",insetInline:0,top:"43%",transform:"translateY(-50%)",textAlign:"center",fontSize:"6.2cqw",color:"#FFE3A2"}}>{d.detail}</span>
-      <span style={{position:"absolute",insetInline:0,top:"70%",transform:"translateY(-50%)",textAlign:"center",fontSize:"3.8cqw",color:"#FFF4D7"}}>{d.studioNote}</span>
+      {[d.detail,d.offer?.caption,d.offer?.name].map((text,i)=>text && (
+        <span key={i} style={{position:"absolute",insetInline:"3%",top:d.offer?["19%","54%","74%"][i]:"50%",transform:"translateY(-50%)",textAlign:"center",fontSize:i===1?"3.8cqw":i===2?"5cqw":"4.7cqw",color:i===1?"#EED39B":"#FFF7E1",lineHeight:1.1,overflowWrap:"anywhere"}}>{text}</span>
+      ))}
     </div>
   );
   if (platform === "Apple Wallet") {
@@ -91,9 +92,9 @@ export function ClubCard({
                 ? "Package balance"
                 : m.stamps === total
                   ? "Stamp card"
-                  : "Next reward"}
+                  : d.stampGoal?.caption ?? "Next reward"}
             </small>
-            <p style={{ fontSize: oja ? 16 : 19, marginBlock: 12 }}>{d.detail}</p>
+            <p style={{ fontSize: oja ? 16 : 19, marginBlock: 12 }}>{d.stampGoal?.name ?? d.detail}</p>
             {grid && d.skippedFirst && <small>{d.skippedFirst}</small>}
             <div style={grid ? {
               order:-1, display:"grid", gridTemplateColumns:`repeat(${Math.ceil(total/2)},1fr)`,

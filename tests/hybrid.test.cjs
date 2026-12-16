@@ -212,7 +212,7 @@ test("All OJA terms snapshot at sale, no clock or reminder until first attendanc
     a.equal(n.packs[0].used, 1);
     a.equal(n.packs[0].end, start + p.days * day);
     a.equal(display(n,oja,start).detail,(p.sessions-1)+" sessions left");
-    a.notEqual(display(n,oja,start).studioNote,display(m,oja,t).studioNote);
+    a.ok(display(n,oja,start).offer);
     a.equal(display(n,oja,start).expiry,moduleAt("display").date(start+p.days*day));
     a.equal(n.packs[0].start, start);
     a.equal(n.stamps, 0);
@@ -262,7 +262,7 @@ test("Paused packages hold their slot beyond expiry. Extensions and exact resume
   const frozen = s.read(later);
   a.equal(status(frozen.packs[0], later), "Frozen");
   a.equal(status(frozen.packs[1], later), "Queued");
-  a.equal(display(frozen,oja,later).studioNote,"Take your time. We’ll be here.");
+  a.ok(display(frozen,oja,later).offer);
   a.match(display(frozen, oja, later).expiry, /Paused/);
   a.equal(reminders(frozen, oja, later, "Africa/Cairo").length, 0);
   for (const key of [target, "e2"])
@@ -409,7 +409,8 @@ test("Zero stamps shows first-package reward only before a purchase", () => {
   a.equal(returning.stamps, 0);
   const card = display(returning, oja, t);
   a.match(card.detail, /Stamp 5/);
-  a.match(card.skippedFirst, /Stamp 3.*first package/);
+  a.equal(card.stampGoal.caption,"5 more stamps to unlock");
+  a.match(card.skippedFirst, /Stamp 3.*First package/);
 });
 
 test("Pasted referrals must match in full, with phone lookup reserved for staff",()=>{
@@ -432,6 +433,18 @@ test("Gold counts down without stamp markers and keeps the note stable between v
     const card=display(m,oja,at);
     a.equal(card.studioNote,display(m,oja,at+1).studioNote);
     if(i===2) a.equal(card.detail,"1 session left");
-    if(i===3) a.equal(card.studioNote,"You did it. Take a bow!");
+    if(i===3) a.equal(card.detail,"No active package");
   }
+});
+
+test("Gold shows the highest affordable enabled reward and shortfalls",()=>{
+ const {bestReward}=moduleAt("display");
+ a.equal(bestReward(oja.shop,680).name,"Free pair of grip socks");
+ a.equal(bestReward(oja.shop,199).caption,"1 more point to unlock");
+ a.equal(bestReward(oja.shop,400).caption,"Yours for 400 pts");
+ a.equal(bestReward(oja.shop.filter(x=>x.enabled).map(x=>({...x,enabled:x.cost!==650})),680).name,"EGP 300 off next package");
+ a.equal(bestReward([],500),undefined);
+ const s=setup(),m=s.add("purchase",{index:2});
+ a.equal(display(m,oja,t).offer.name,"EGP 200 off next package");
+ a.match(display(m,oja,t+370*day).offer.caption,/200 more points/);
 });

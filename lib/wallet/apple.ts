@@ -162,10 +162,13 @@ export async function createAppleWalletPass(
     const crest=ojaLogo&&gold;
     const standard=ojaLogo&&!gold;
     if(crest){
-      const band=ribbon(true);
-      return sharp(Buffer.from(band)).composite([
-        {input:await textImage(line,822,63,"#FFE4A3"),left:151,top:128},
-        {input:await textImage(club.studioNote ?? "See you at the studio.",835,37,"#FFF4D7"),left:145,top:238},
+      const offer=club.offer;
+      if(!offer) return sharp({create:{width:1125,height:369,channels:4,background:"#163F34"}})
+        .composite([{input:await textImage(line,920,56,"#FFF7E1"),left:102,top:156}]).png().toBuffer();
+      return sharp(Buffer.from(ribbon(true))).composite([
+        {input:await textImage(line,890,46,"#FFF7E1"),left:117,top:47},
+        {input:await textImage(offer.caption,920,35,"#EED39B"),left:102,top:182},
+        {input:await textImage(offer.name,995,54,"#FFF7E1"),left:65,top:244},
       ]).png().toBuffer();
     }
     const grid=standard&&total>=7&&total<=12;
@@ -190,8 +193,9 @@ export async function createAppleWalletPass(
       return canvas.composite([
         {input:band,left:0,top:0},
         {input:Buffer.from(marks),left:82,top:19},
-        {input:await textImage(Array.from(caption).join(" "),650,26),left:237,top:243},
-        {input:await textImage(line,940,46),left:92,top:290},
+        {input:await textImage(club.stampGoal?.caption ?? caption,900,30),left:112,top:club.skippedFirst?234:245},
+        {input:await textImage(club.stampGoal?.name ?? line,980,43),left:72,top:club.skippedFirst?274:293},
+        ...(club.skippedFirst?[{input:await textImage(club.skippedFirst,960,28),left:82,top:328}]:[]),
       ]).png().toBuffer();
     }
     return canvas.composite([
