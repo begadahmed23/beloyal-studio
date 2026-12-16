@@ -1,3 +1,4 @@
+import { ribbon } from "@/lib/hybrid/ribbon";
 import { renderWalidStrip } from "@/lib/wallet/walid-artwork";
 import { ALMA_CAFE_ID } from "../pharmacy/alma";
 import { LOURAN_HEADER_HEIGHT, LOURAN_HEADER_WIDTH, renderLouranCrest, renderLouranHeader, renderLouranStrip } from "./louran-artwork";
@@ -109,11 +110,11 @@ export async function createAppleWalletPass(
   const louran = cafe.slug === "mr-louran" && cafe.theme === BLACK_GOLD_THEME;
   const hybrid = cafe.loyaltyMode==="HYBRID"?await (await import("@/lib/hybrid/store")).walletData(member.id):null;
   const ojaLogo = hybrid?.logo==="/brands/oja/logo.jpg";
-  const bronze = ojaLogo && hybrid?.gold && hybrid.paper.toUpperCase()==="#EBD5A5" && hybrid.ink.toUpperCase()==="#213F35";
-  const background = bronze?"#382F23":hybrid?hybrid.paper:louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? color(cafe.backgroundColor, "#111111");
+  const champagne = ojaLogo && hybrid?.gold && hybrid.paper.toUpperCase()==="#EBD5A5" && hybrid.ink.toUpperCase()==="#213F35";
+  const background = champagne?"#EBD199":hybrid?hybrid.paper:louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? color(cafe.backgroundColor, "#111111");
   const channels = [1, 3, 5].map((offset) => parseInt(background.slice(offset, offset + 2), 16));
   const light = channels[0] * 0.299 + channels[1] * 0.587 + channels[2] * 0.114 > 150;
-  const foreground = bronze?"#F5DEAB":hybrid?hybrid.ink:louran ? "#F3EEE4" : gourmeal ? GOURMEAL.stone : walid ? "#F2EEE7" : demoBrand?.ink ?? (light ? "#111111" : "#FFFFFF");
+  const foreground = champagne?"#12392F":hybrid?hybrid.ink:louran ? "#F3EEE4" : gourmeal ? GOURMEAL.stone : walid ? "#F2EEE7" : demoBrand?.ink ?? (light ? "#111111" : "#FFFFFF");
   const target = getLoyaltyProgressTarget(member.cafe);
   const stamps = Math.max(0, Math.min(member.stamps, target));
   const ready = Boolean(member.rewardEarnedAt) || member.stamps >= target;
@@ -123,8 +124,8 @@ export async function createAppleWalletPass(
   );
   const escape = (value: string) => value.replace(/[&<>"\']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "\'": "&apos;" })[c]!);
   const fontfile = path.join(process.cwd(), "lib/wallet/fonts/DejaVuSans.ttf");
-  const textImage = async (value: string, width: number, height: number) => sharp({
-    text: { text: `<span foreground="${foreground}">${escape(value)}</span>`,
+  const textImage = async (value: string, width: number, height: number, ink=foreground) => sharp({
+    text: { text: `<span foreground="${ink}">${escape(value)}</span>`,
       font: hybrid?"DejaVu Sans 164":"DejaVu Sans 48", fontfile, rgba: true },
   }).resize(width, height, { fit: "contain", background: "#00000000" }).png().toBuffer();
   const count = Math.min(target, 12);
@@ -158,18 +159,22 @@ export async function createAppleWalletPass(
     const count=gold?total-(pack?.used??0):stamps;
     const caption=gold?(pack?.frozenAt!==undefined?"PACKAGE PAUSED":pack&&!pack.start?"AWAITING ACTIVATION":"PACKAGE BALANCE"):stamps===target?"STAMP CARD":"NEXT REWARD";
     const line=detail.replace(/^(Frozen|Awaiting activation) · /,"");
+    const crest=ojaLogo&&gold;
+    const ink=ojaLogo?(gold?"#F8D996":"#FFFFEB"):foreground;
+    const surface=ojaLogo?(gold?"#12392F":"#20473B"):background;
     const steps=Array.from({length:Math.min(total,30)},(_,i)=>{
       const gift=!gold&&rewards.some(g=>g.stamp===i+1);
       const filled=i<count;
-      if(gold)return `<rect x="${40*i+2}" y="14" width="36" height="8" rx="4" fill="${foreground}" opacity="${filled?1:.22}"/>`;
-      return `<g transform="translate(${40*i} 0)" stroke="${foreground}" stroke-width="1.8">
-      <rect x="4" y="2" width="32" height="32" rx="12" opacity="${filled?1:gift?.8:.22}" fill="${filled?foreground:"none"}"/>
-      <path stroke-linecap="round" stroke-linejoin="round" stroke="${filled?background:foreground}" opacity="${filled||gift?1:.32}" fill="none" d="${gift?"M20 7Q21 17 31 18Q21 19 20 29Q19 19 9 18Q19 17 20 7Z":filled?"M12 18L18 24L28 12":"M15 18H25"}"/></g>`;
+      if(gold)return `<rect x="${40*i+2}" y="14" width="36" height="8" rx="4" fill="${ink}" opacity="${filled?1:.22}"/>`;
+      return `<g transform="translate(${40*i} 0)" stroke="${ink}" stroke-width="1.8">
+      <rect x="4" y="2" width="32" height="32" rx="12" opacity="${filled?1:gift?.8:.22}" fill="${filled?ink:"none"}"/>
+      <path stroke-linecap="round" stroke-linejoin="round" stroke="${filled?surface:ink}" opacity="${filled||gift?1:.32}" fill="none" d="${gift?"M20 7Q21 17 31 18Q21 19 20 29Q19 19 9 18Q19 17 20 7Z":filled?"M12 18L18 24L28 12":"M15 18H25"}"/></g>`;
     }).join("");
-    const progress=total>30?`<rect width="920" y="10" height="14" fill="${foreground}" opacity=".2"/><rect width="${920*count/total}" y="10" height="14" fill="${foreground}"/>`:steps;
-    return sharp({create:{width:1125,height:369,channels:4,background}}).composite([
-      {input:await textImage(caption,850,32),left:137,top:total?46:94},
-      {input:await textImage(line,900,gold?76:54),left:112,top:total?117:174},
+    const progress=total>30?`<rect width="920" y="10" height="14" fill="${ink}" opacity=".2"/><rect width="${920*count/total}" y="10" height="14" fill="${ink}"/>`:steps;
+    const canvas=ojaLogo?sharp(Buffer.from(ribbon(gold))):sharp({create:{width:1125,height:369,channels:4,background}});
+    return canvas.composite([
+      ...(!crest?[{input:await textImage(ojaLogo?Array.from(caption).join(" "):caption,650,29,ink),left:237,top:total?57:94}]:[]),
+      {input:await textImage(crest?detail:line,900,ojaLogo?51:gold?76:54,ink),left:112,top:crest?(total?131:158):total?119:174},
       ...(total?[{input:Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="920" height="86" viewBox="0 0 ${total>30?920:total*40} 36">${progress}</svg>`),left:102,top:225}]:[])
     ]).png().toBuffer();
   };

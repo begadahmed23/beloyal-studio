@@ -1,4 +1,5 @@
 "use client";
+import { ribbon } from "@/lib/hybrid/ribbon";
 import { pointSource, condition } from "@/lib/hybrid/bonus";
 import { useState } from "react";
 import QRCode from "react-qr-code";
@@ -33,13 +34,14 @@ export function ClubCard({
   const d = display(m, r, now, zone);
   if (platform === "Apple Wallet") {
     const oja = d.logo === "/brands/oja/logo.jpg";
-    const bronze =
+    const champagne =
       oja &&
       d.gold &&
       d.paper.toUpperCase() === "#EBD5A5" &&
       d.ink.toUpperCase() === "#213F35";
-    const background = bronze ? "#382F23" : d.paper,
-      color = bronze ? "#F5DEAB" : d.ink;
+    const background = champagne ? "#EBD199" : d.paper,
+      color = champagne ? "#12392F" : d.ink;
+    const ink = oja ? (d.gold ? "#F8D996" : "#FFFFEB") : color;
     const total = d.gold ? (d.pack?.sessions ?? 0) : d.target,
       filled = d.gold ? total - (d.pack?.used ?? 0) : m.stamps;
     return (
@@ -56,9 +58,9 @@ export function ClubCard({
                   background: "center / contain no-repeat url(" + d.logo + ")",
                   ...(oja
                     ? {
-                        mixBlendMode: bronze ? "screen" : "multiply",
-                        filter: bronze
-                          ? "grayscale(1) invert(1) contrast(1.6) sepia(.5)"
+                        mixBlendMode: "multiply",
+                        filter: champagne
+                          ? "grayscale(1) contrast(1.6)"
                           : "none",
                       }
                     : {}),
@@ -74,19 +76,19 @@ export function ClubCard({
               </p>
             </div>
           </header>
-          <div style={{ textAlign: "center", paddingBlock: 28 }}>
-            <small>
+          <div style={{ textAlign: "center", paddingBlock: 28, ...(oja ? {margin:"18px -24px", padding:"18px 32px 25px", color:ink, backgroundImage:`url("data:image/svg+xml,${encodeURIComponent(ribbon(d.gold))}")`,backgroundSize:"100% 100%"} : {}) }}>
+            <small style={{visibility:oja && d.gold ? "hidden":"visible"}}>
               {d.gold
                 ? "Package balance"
                 : m.stamps === total
                   ? "Stamp card"
                   : "Next reward"}
             </small>
-            <p style={{ fontSize: 19, marginBlock: 12 }}>{d.detail}</p>
+            <p style={{ fontSize: oja ? 16 : 19, marginBlock: 12 }}>{d.detail}</p>
             <div style={{ display: "flex", gap: 4 }}>
               {total > 12 ? (
                 <progress
-                  style={{ width: "100%", accentColor: color }}
+                  style={{ width: "100%", accentColor: ink }}
                   value={filled}
                   max={total}
                 />
@@ -99,8 +101,8 @@ export function ClubCard({
                       borderRadius: 8,
                       fontSize: 13,
                       height: d.gold ? 6 : 22,
-                      background: i < filled ? color : color + "33",
-                      color: i < filled ? background : color,
+                      background: i < filled ? ink : ink + "33",
+                      color: i < filled ? (oja ? "#20473B":background) : ink,
                     }}
                   >
                     {!d.gold &&
