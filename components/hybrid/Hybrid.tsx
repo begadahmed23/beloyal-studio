@@ -417,7 +417,6 @@ export default function Hybrid({
           "Attendance",
           "Rewards",
           ...(!transport ? ["Join QR"] : []),
-          "Campaigns",
           "Activity",
           "Settings",
         ];
@@ -792,36 +791,6 @@ export default function Hybrid({
                 }
               </div>
             ))}
-          {tab === "Campaigns" && (
-            <>
-              <a href="/dashboard/settings">
-                Edit reminder timing and messages
-              </a>
-              <p>Upcoming reminders · next {r.leadDays} days</p>
-              {d.members.map((x) => {
-                const m = x.m,
-                  soon = (end: number) =>
-                    end > t && end <= t + r.leadDays * day;
-                const reminders = [
-                  m.packs.some(
-                    (p) => status(p, t) === "Active" && soon(p.end),
-                  ) && "Package renewal",
-                  m.lots.some((l) => l.left && soon(l.end)) && "Points expiry",
-                  soon(m.end) && "Stamp expiry",
-                  !m.packs.some((p) => p.frozenAt !== undefined) &&
-                    (m.visits.at(-1)?.at ?? t) < t - r.inactiveDays * day &&
-                    "Inactive",
-                ]
-                  .filter(Boolean)
-                  .join(" · ");
-                return reminders ? (
-                  <div key={x.id} className="box">
-                    <b>{x.name}</b> · {reminders}
-                  </div>
-                ) : null;
-              })}
-            </>
-          )}
           {u && (
             <>
               {!scanner && (
@@ -1415,11 +1384,13 @@ function Checkout({
                                   }
                                 />
                                 {s.name} · {s.cost} pts ·{" "}
-                                {usage(s.type) === "purchase"
-                                  ? "With a package"
-                                  : usage(s.type) === "single"
-                                    ? "With a single"
-                                    : "Redeem now"}
+                                {s.type === "friend"
+                                  ? "Apply " + s.value + "% at the desk"
+                                  : usage(s.type) === "purchase"
+                                    ? "With a package"
+                                    : usage(s.type) === "single"
+                                      ? "With a single"
+                                      : "Redeem now"}
                               </label>
                             ),
                         )}

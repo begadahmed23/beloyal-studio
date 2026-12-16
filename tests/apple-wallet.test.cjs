@@ -835,11 +835,17 @@ test("Alma updates the count silently when a missing-medication alert takes prio
 });
 test('Hybrid signs both tiers with same serial, QR, update service and custom message',async()=>{
  for(const gold of [false,true]){
- const h={title:gold?'OJA Gold Club':'OJA Standard Club',paper:gold?'#826636':'#FFFFEB',ink:gold?'#FFFFEB':'#486A59',logo:'/brands/oja/logo.jpg',gold,value:gold?'680':'4 / 10',label:gold?'Points':'Stamps',target:10,stamps:4,rewards:[{stamp:3}],detail:'Studio',message:'Visit recorded',expiryLabel:gold?'Validity':'Expires',expiry:gold?'Paused':'1 Jan'}
+ const h={title:gold?'OJA Gold Club':'OJA Standard Club',paper:gold?'#EBD5A5':'#FFFFEB',ink:gold?'#213F35':'#486A59',logo:'/brands/oja/logo.jpg',gold,value:gold?'680':'4 / 10',label:gold?'Points':'Stamps',target:10,stamps:4,rewards:[{stamp:3}],pack:gold?{sessions:8,used:1,start:1}:undefined,detail:gold?'7 of 8 sessions left':'Free grip socks · Stamp 5',message:'Visit recorded',expiryLabel:gold?'Validity':'Expires',expiry:gold?'Paused':'1 Jan'}
  const {createAppleWalletPass}=loader({'@/lib/hybrid/store':{walletData:async()=>h}})('lib/wallet/apple.ts')
  const files=unzipSync(await createAppleWalletPass({...member,cafe:{...member.cafe,slug:'oja-demo',businessType:'PILATES',loyaltyMode:'HYBRID'}}))
  const pass=JSON.parse(files['pass.json'])
  assert.equal(pass.serialNumber,member.id);assert.equal(pass.barcodes[0].message,'BL:'+member.publicToken)
+ const mask=await require("sharp")(files["logo@3x.png"]).stats()
+ assert.equal(mask.channels[3].min,0)
+ assert.equal(mask.channels[3].max,255)
+ assert.equal(pass.logoText,undefined)
+ assert.equal(pass.storeCard.headerFields[0].label,gold?'GOLD CLUB':'STANDARD CLUB')
+ assert.equal(pass.storeCard.headerFields[0].value,gold?'680 pts':'4 / 10 stamps')
  assert.equal(pass.storeCard.secondaryFields[1].value,h.expiry)
  assert.equal(pass.storeCard.secondaryFields[1].label,h.expiryLabel.toUpperCase())
  assert.equal(pass.storeCard.backFields[0].changeMessage,'%@');assert.equal(pass.storeCard.backFields[0].value,h.message)

@@ -1,5 +1,4 @@
 "use client";
-import Hybrid from "@/components/hybrid/Hybrid";
 import { Skeleton, SkeletonGroup, SkeletonRows } from "@/components/ui/skeleton";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
@@ -145,10 +144,10 @@ export default function WalletCampaigns({ hybridMode=false,businesses, initialCa
     {split && <nav aria-label={arabic ? "الحملات" : "Campaign sections"} className="grid grid-cols-2 gap-2 lg:grid-cols-4">
       {([
         ["send", arabic ? "رسالة جديدة" : "New message", Send],
-        ["auto", hybridMode ? (arabic?"التذكيرات":"Upcoming reminders") : pharmacy ? (arabic ? "تنبيهات الأدوية" : "Medication alerts") : (arabic ? "تحديث الرصيد" : "Balance alerts"), Bell],
+        ["auto", pharmacy ? (arabic ? "تنبيهات الأدوية" : "Medication alerts") : (arabic ? "تحديث الرصيد" : "Balance alerts"), Bell],
         ["nearby", arabic ? "قرب الفرع" : "Nearby reminders", MapPin],
         ["history", arabic ? "سجل الإرسال" : "Sent messages", Clock3],
-      ] as const).map(([id, label, Icon]) => <button key={id} type="button" aria-pressed={panel === id}
+      ] as const).filter(([id])=>!hybridMode||id==="send"||id==="history").map(([id, label, Icon]) => <button key={id} type="button" aria-pressed={panel === id}
         onClick={() => setPanel(id)}
         className={`flex min-h-14 min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-start text-sm font-semibold leading-tight ${panel === id
           ? "border-[var(--wallet-accent)] bg-[var(--wallet-accent)] text-[var(--wallet-accent-text)]"
@@ -304,8 +303,7 @@ export default function WalletCampaigns({ hybridMode=false,businesses, initialCa
       </DialogContent>
     </Dialog>
     </>}
-    {hybridMode&&panel==="auto"&&<Hybrid initial="Campaigns"/>}
-    {!pharmacy && <div hidden={split && panel !== "nearby" && (hybridMode || panel !== "auto")}><WalletNotificationSettings section={split ? panel : undefined} key={cafeId} cafeId={cafeId} manageLocation={studio} editNearbyMessages={!studio} pointsMode={pointsMode} /></div>}
+    {!hybridMode && !pharmacy && <div hidden={split && panel !== "nearby" && panel !== "auto"}><WalletNotificationSettings section={split ? panel : undefined} key={cafeId} cafeId={cafeId} manageLocation={studio} editNearbyMessages={!studio} pointsMode={pointsMode} /></div>}
     <section hidden={split && panel !== "history"} className="mt-7">
       <h2 className="flex items-center gap-2 text-lg font-semibold"><Bell size={18} aria-hidden="true" /> {t("Message history")}</h2>
       <p className="mt-2 text-xs text-[var(--wallet-muted,#71717a)]">{t("See your last 10 sends from the past 30 days.")}</p>

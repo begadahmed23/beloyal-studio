@@ -2,6 +2,14 @@
 
 Review build · 16 December 2026 · feature/hybrid-oja-review · Studio setup, dashboard, join page and QR update from 0c96f5d
 
+## Simplified rewards and Apple Wallet · 16 December 2026
+
+This revision supersedes the reminder controls described below. Hybrid campaigns retain manual sends and history. Wallet messages follow actions. Scheduled notices are retired (the former jobs endpoint returns HTTP 410), and new Hybrid pass payloads omit nearby locations. Historical settings and events remain readable. Expiry checks remain in the ledger on reads and transactions. An idle saved pass can show old information until refreshed.
+
+Expand one reward to edit it. Package savings use EGP, session and first-package savings use percentages, and gifts have no discount field. For a friend, staff apply the percentage at the desk and confirm the redemption separately. Editing the discount does not rewrite the custom reward name.
+
+OJA Standard shows stamp progress and reward markers. Gold uses dark bronze and champagne with session progress. Both use native Apple header balances and transparent logo artwork. Identity and QR are unchanged. Studio previews approximate the actual device. Tests passed for both signed pass payloads, all six package activation periods, and reward units. The full isolated run passed 104/104 with no skips, plus production build and changed TypeScript file lint. Local DOM checks covered all nine reward rows and changing and saving a reward type. No physical device test or mass update. No migration. Roll back to af43268 if necessary.
+
 ## Dashboard and Wallet revision · 16 December 2026
 
 Overview shows four summaries, recent visits and expandable metrics. Members includes tier filters, search and ordering by join date, last stamp, visit or points. Settings groups programme changes and reserves card design for Studio. Campaigns separates reminders, compose, nearby and history. Phone requests camera access on entry and after clearing. USB accepts keyboard input followed by Enter. The member opens Show redemption code on the web card and staff enter the eight digits to confirm a gift or discount.

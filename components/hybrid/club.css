@@ -561,3 +561,9 @@
 .hy dialog.confirm-club h3{font-size:20px;line-height:1.35;margin-bottom:16px}
 .hy dialog.confirm-club button{margin-top:14px}
 .hy details[name=hybrid-editor] summary{cursor:pointer;padding-block:6px}
+.hy details.reward-entry{padding:14px 0;border-bottom:1px solid #dbe5df;margin:0}
+.hy .reward-entry summary{display:flex;align-items:center;gap:10px;font-size:15px;cursor:pointer;overflow-wrap:anywhere}
+.hy .reward-entry summary b{margin-left:auto;white-space:nowrap;color:#486a59;font-size:13px}
+.hy .reward-entry summary:after{content:"+";font-size:20px}
+.hy .reward-entry[open] summary:after{content:"−"}
+.hy .reward-entry .gridx{margin-top:14px}

@@ -1,7 +1,13 @@
 "use client";
 import { bonusTitles, condition } from "@/lib/hybrid/bonus";
 import { useState } from "react";
-import { oja, type Rules } from "@/lib/hybrid/rules";
+import {
+  oja,
+  discountUnit,
+  rewardTypes,
+  validDiscounts,
+  type Rules,
+} from "@/lib/hybrid/rules";
 import { empty, day } from "@/lib/hybrid/engine";
 import { ClubCard } from "./Card";
 const labels: Record<string, string> = {
@@ -12,84 +18,105 @@ const labels: Record<string, string> = {
   cycleDays: "Stamp validity (days)",
   firstOnVisit: "Start a new package on first attendance",
   queueOnVisit: "Start a queued package on first attendance",
-  packageExceptions: "Owner-only freeze and extension exceptions",
+  packageExceptions: "Allow staff to freeze packages and owners to extend them",
   days: "Validity (days)",
   welcomeOnJoin: "Welcome stamp at signup",
-  leadDays: "Reminder lead (days)",
-  inactiveDays: "Inactive after (days)",
-  value: "Discount (% single / first, EGP package)",
+  activationMessage: "First package session",
+  freezeMessage: "Package frozen",
+  resumeMessage: "Package resumed",
+  extendMessage: "Validity extended",
+  single: "Paid single session",
+  purchase: "Package purchased",
+  renew: "Package renewed",
+  attend: "Package session recorded",
+  tier: "Membership changed",
+  redeem: "Reward redeemed",
+  bonus: "Bonus points earned",
+  gift: "Stamp reward unlocked",
+  type: "Reward type",
+  stamp: "Unlock at stamp",
+  price: "Price (EGP)",
   cost: "Points required",
   paper: "Background",
   ink: "Text",
   accent: "Accent",
 };
 function fields(obj: object, set: (key: string, value: unknown) => void) {
-  return Object.entries(obj).map(([k, v]) => {
-    const name = labels[k] || k[0].toUpperCase() + k.slice(1);
-    if (k === "receptionDailyLimit") return null;
-    if (typeof v === "object") return null;
-    if (typeof v === "boolean")
+  const unit = discountUnit("type" in obj ? String(obj.type) : "");
+  return Object.entries(obj)
+    .sort(([a], [b]) => Number(a === "value") - Number(b === "value"))
+    .map(([k, v]) => {
+      if (k === "value" && !unit) return null;
+      const name =
+        k === "value"
+          ? "Discount (" + unit + ")"
+          : labels[k] || k[0].toUpperCase() + k.slice(1);
+      if (k === "receptionDailyLimit") return null;
+      if (typeof v === "object") return null;
+      if (typeof v === "boolean")
+        return (
+          <label key={k}>
+            <input
+              type="checkbox"
+              checked={v}
+              onChange={(e) => set(k, e.target.checked)}
+            />
+            {name}
+          </label>
+        );
+      if (k === "type" || k === "kind")
+        return (
+          <label key={k}>
+            {name}
+            <select value={v} onChange={(e) => set(k, e.target.value)}>
+              {(k === "type"
+                ? [
+                    "first",
+                    "package",
+                    "single",
+                    "socks",
+                    "friend",
+                    "session",
+                    "gift",
+                  ]
+                : [
+                    "first",
+                    "renew",
+                    "upgrade",
+                    "monthly",
+                    "friendVisit",
+                    "friendPackage",
+                  ]
+              ).map((t) => (
+                <option key={t} value={t}>
+                  {rewardTypes[t as keyof typeof rewardTypes] ?? t}
+                </option>
+              ))}
+            </select>
+          </label>
+        );
       return (
         <label key={k}>
+          {name}
           <input
-            type="checkbox"
-            checked={v}
-            onChange={(e) => set(k, e.target.checked)}
+            type={
+              typeof v === "number"
+                ? "number"
+                : ["paper", "ink", "accent"].includes(k)
+                  ? "color"
+                  : "text"
+            }
+            value={v}
+            onChange={(e) =>
+              set(
+                k,
+                typeof v === "number" ? Number(e.target.value) : e.target.value,
+              )
+            }
           />
-          {name}
         </label>
       );
-    if (k === "type" || k === "kind")
-      return (
-        <label key={k}>
-          {name}
-          <select value={v} onChange={(e) => set(k, e.target.value)}>
-            {(k === "type"
-              ? [
-                  "first",
-                  "package",
-                  "single",
-                  "socks",
-                  "friend",
-                  "session",
-                  "gift",
-                ]
-              : [
-                  "first",
-                  "renew",
-                  "upgrade",
-                  "monthly",
-                  "friendVisit",
-                  "friendPackage",
-                ]
-            ).map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </label>
-      );
-    return (
-      <label key={k}>
-        {name}
-        <input
-          type={
-            typeof v === "number"
-              ? "number"
-              : ["paper", "ink", "accent"].includes(k)
-                ? "color"
-                : "text"
-          }
-          value={v}
-          onChange={(e) =>
-            set(
-              k,
-              typeof v === "number" ? Number(e.target.value) : e.target.value,
-            )
-          }
-        />
-      </label>
-    );
-  });
+    });
 }
 export function Editor({
   rules,
@@ -111,6 +138,17 @@ export function Editor({
     [error, showError] = useState(""),
     [platform, show] = useState("Web"),
     [now] = useState(() => Date.now());
+  function commit() {
+    if (!validDiscounts(r)) {
+      showError(
+        "Check reward discounts. Enter a positive EGP amount or 1–100% (up to 99% for a paid single).",
+      );
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    showError("");
+    save(r);
+  }
   return (
     <div>
       <div className="line">
@@ -157,7 +195,7 @@ export function Editor({
             }
           />
         </label>
-        <button className="active" type="button" onClick={() => save(r)}>
+        <button className="active" type="button" onClick={commit}>
           Save programme
         </button>
       </details>
@@ -271,7 +309,7 @@ export function Editor({
               ))}
           </select>
         </label>
-        <button className="active" type="button" onClick={() => save(r)}>
+        <button className="active" type="button" onClick={commit}>
           Save programme
         </button>
       </details>
@@ -282,14 +320,6 @@ export function Editor({
           "firstOnVisit",
           "queueOnVisit",
           "packageExceptions",
-        ],
-        "Reminder timing and messages": [
-          "leadDays",
-          "inactiveDays",
-          "freezeMessage",
-          "resumeMessage",
-          "extendMessage",
-          "activationMessage",
         ],
       }).map(([title, keys]) => (
         <details className="box" name="hybrid-editor" key={title}>
@@ -419,16 +449,48 @@ export function Editor({
             · {r[k].length}
           </summary>
           {r[k].map((item, i) => (
-            <div className="row" key={i}>
-              {fields(item, (field, value) =>
-                set({
-                  ...r,
-                  [k]: r[k].map((x, j) =>
-                    j === i ? { ...x, [field]: value } : x,
-                  ),
-                }),
+            <details className="reward-entry" key={i}>
+              <summary>
+                <span>
+                  {"name" in item ? item.name : item.sessions + " sessions"}
+                </span>
+                <b>
+                  {!item.enabled
+                    ? "Off"
+                    : "cost" in item
+                      ? item.cost + " pts"
+                      : "stamp" in item
+                        ? "Stamp " + item.stamp
+                        : item.days + " days"}
+                </b>
+              </summary>
+              <div className="gridx">
+                {fields(item, (field, value) =>
+                  set({
+                    ...r,
+                    [k]: r[k].map((x, j) =>
+                      j === i
+                        ? {
+                            ...x,
+                            [field]: value,
+                            ...(field === "type" &&
+                            "type" in x &&
+                            discountUnit(x.type) !== discountUnit(String(value))
+                              ? { value: 0 }
+                              : {}),
+                          }
+                        : x,
+                    ),
+                  }),
+                )}
+              </div>
+              {"type" in item && item.type === "friend" && (
+                <p>
+                  Staff apply this percentage to the friend’s first session at
+                  the desk.
+                </p>
               )}
-            </div>
+            </details>
           ))}
           <button
             type="button"
@@ -436,19 +498,37 @@ export function Editor({
               set({ ...r, [k]: [...r[k], { ...oja[k][0], enabled: false }] })
             }
           >
-            Add entry
+            {k === "packages"
+              ? "Add package"
+              : k === "shop"
+                ? "Add reward"
+                : "Add milestone"}
           </button>
         </details>
       ))}
       <details className="box" name="hybrid-editor">
         <summary>Wallet messages</summary>
         <div className="gridx">
-          {fields(r.messages, (k, v) =>
-            set({ ...r, messages: { ...r.messages, [k]: v } }),
+          {fields(
+            {
+              activationMessage: r.activationMessage,
+              freezeMessage: r.freezeMessage,
+              resumeMessage: r.resumeMessage,
+              extendMessage: r.extendMessage,
+            },
+            (k, v) => set({ ...r, [k]: v }),
+          )}
+          {fields(
+            Object.fromEntries(
+              Object.entries(r.messages).filter(
+                ([key]) => !["expiry", "inactive"].includes(key),
+              ),
+            ),
+            (k, v) => set({ ...r, messages: { ...r.messages, [k]: v } }),
           )}
         </div>
       </details>
-      <button className="active" type="button" onClick={() => save(r)}>
+      <button className="active" type="button" onClick={commit}>
         Save programme
       </button>
     </div>

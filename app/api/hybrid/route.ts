@@ -8,7 +8,7 @@ import { requireSuperAdmin } from "@/lib/require-super-admin";
 import { applyPublicRateLimit } from "@/lib/public-api-security";
 import { scheduleWalletUpdate } from "@/lib/wallet/updates";
 import { check, Conflict, empty, replay } from "@/lib/hybrid/engine";
-import { rulesSchema, command } from "@/lib/hybrid/rules";
+import { rulesSchema, validDiscounts, command } from "@/lib/hybrid/rules";
 import { record, stream, enabled } from "@/lib/hybrid/store";
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, {
@@ -18,7 +18,7 @@ const json = (data: unknown, status = 200) =>
 const body = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("save"),
-    rules: rulesSchema,
+    rules: rulesSchema.refine(validDiscounts),
     version: z.number().int(),
   }),
   z.object({

@@ -31,6 +31,106 @@ export function ClubCard({
 }) {
   const [copy, setCopy] = useState("Copy referral link");
   const d = display(m, r, now, zone);
+  if (platform === "Apple Wallet") {
+    const oja = d.logo === "/brands/oja/logo.jpg";
+    const bronze =
+      oja &&
+      d.gold &&
+      d.paper.toUpperCase() === "#EBD5A5" &&
+      d.ink.toUpperCase() === "#213F35";
+    const background = bronze ? "#382F23" : d.paper,
+      color = bronze ? "#F5DEAB" : d.ink;
+    const total = d.gold ? (d.pack?.sessions ?? 0) : d.target,
+      filled = d.gold ? total - (d.pack?.used ?? 0) : m.stamps;
+    return (
+      <div className="club">
+        <article style={{ background, color }}>
+          <header>
+            {d.logo ? (
+              <div
+                role="img"
+                aria-label="Club logo"
+                style={{
+                  width: 80,
+                  height: 42,
+                  background: "center / contain no-repeat url(" + d.logo + ")",
+                  ...(oja
+                    ? {
+                        mixBlendMode: bronze ? "screen" : "multiply",
+                        filter: bronze
+                          ? "grayscale(1) invert(1) contrast(1.6) sepia(.5)"
+                          : "none",
+                      }
+                    : {}),
+                }}
+              />
+            ) : (
+              <span />
+            )}
+            <div style={{ textAlign: "right" }}>
+              <small>{oja ? d.title.replace(/^OJA\s+/i, "") : d.title}</small>
+              <p>
+                {d.value} {d.gold ? "pts" : "stamps"}
+              </p>
+            </div>
+          </header>
+          <div style={{ textAlign: "center", paddingBlock: 28 }}>
+            <small>
+              {d.gold
+                ? "Package balance"
+                : m.stamps === total
+                  ? "Stamp card"
+                  : "Next reward"}
+            </small>
+            <p style={{ fontSize: 19, marginBlock: 12 }}>{d.detail}</p>
+            <div style={{ display: "flex", gap: 4 }}>
+              {total > 12 ? (
+                <progress
+                  style={{ width: "100%", accentColor: color }}
+                  value={filled}
+                  max={total}
+                />
+              ) : (
+                Array.from({ length: total }, (_, i) => (
+                  <span
+                    key={i}
+                    style={{
+                      flex: 1,
+                      borderRadius: 8,
+                      fontSize: 13,
+                      height: d.gold ? 6 : 22,
+                      background: i < filled ? color : color + "33",
+                      color: i < filled ? background : color,
+                    }}
+                  >
+                    {!d.gold &&
+                      (d.rewards.some((g) => g.stamp === i + 1)
+                        ? "✧"
+                        : i < filled
+                          ? "✓"
+                          : "–")}
+                  </span>
+                ))
+              )}
+            </div>
+          </div>
+          <header>
+            <div>
+              <small>Member</small>
+              <p>{name}</p>
+            </div>
+            <div style={{ textAlign: "right" }}>
+              <small>{d.expiryLabel}</small>
+              <p>{d.expiry}</p>
+            </div>
+          </header>
+          <div className="code">
+            <QRCode size={136} value={"BL:" + token} />
+          </div>
+        </article>
+      </div>
+    );
+  }
   const google = platform === "Google Wallet";
   return (
     <div className="club">

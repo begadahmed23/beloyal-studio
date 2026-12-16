@@ -374,3 +374,22 @@ test("Reception awards require a reason and share one daily cap per member acros
  a.throws(()=>setup({...oja,receptionDailyLimit:0}).add("award",{amount:1,reason:"Off"}))
  a.equal(moduleAt("rules").starter.receptionDailyLimit,0)
 })
+
+test("Discount units and limits follow the reward type",()=>{
+ const {discountUnit, validDiscounts}=moduleAt("rules");
+ a.deepEqual(oja.shop.map(x=>discountUnit(x.type)),["EGP","EGP","%","EGP","","","EGP","",""]);
+ a.ok(validDiscounts(oja));
+ for(const [type,value,expected] of [["friend",101,false],["single",100,false],["first",10,true],["package",750,true],["package",0,false],["socks",0,true]]){
+   a.equal(validDiscounts({...oja,shop:[{type,value,enabled:true}]}),expected);
+ }
+});
+test("Each OJA package first activates on attendance even after a long wait",()=>{
+ oja.packages.forEach((p,index)=>{
+ const s=setup(),start=t+80*day;
+ const before=s.add("purchase",{index}).packs[0];
+ a.equal(before.start,0);
+ const after=s.add("attend",{target:before.key},start).packs[0];
+ a.equal(after.start,start);a.equal(after.used,1);
+ a.equal(after.end,start+[30,30,30,45,60,60][index]*day);
+ });
+});

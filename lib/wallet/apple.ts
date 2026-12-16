@@ -108,10 +108,12 @@ export async function createAppleWalletPass(
   const walid = barber && member.cafe.slug === "walid-saad";
   const louran = cafe.slug === "mr-louran" && cafe.theme === BLACK_GOLD_THEME;
   const hybrid = cafe.loyaltyMode==="HYBRID"?await (await import("@/lib/hybrid/store")).walletData(member.id):null;
-  const background = hybrid?hybrid.paper:louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? color(cafe.backgroundColor, "#111111");
+  const ojaLogo = hybrid?.logo==="/brands/oja/logo.jpg";
+  const bronze = ojaLogo && hybrid?.gold && hybrid.paper.toUpperCase()==="#EBD5A5" && hybrid.ink.toUpperCase()==="#213F35";
+  const background = bronze?"#382F23":hybrid?hybrid.paper:louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? color(cafe.backgroundColor, "#111111");
   const channels = [1, 3, 5].map((offset) => parseInt(background.slice(offset, offset + 2), 16));
   const light = channels[0] * 0.299 + channels[1] * 0.587 + channels[2] * 0.114 > 150;
-  const foreground = hybrid?hybrid.ink:louran ? "#F3EEE4" : gourmeal ? GOURMEAL.stone : walid ? "#F2EEE7" : demoBrand?.ink ?? (light ? "#111111" : "#FFFFFF");
+  const foreground = bronze?"#F5DEAB":hybrid?hybrid.ink:louran ? "#F3EEE4" : gourmeal ? GOURMEAL.stone : walid ? "#F2EEE7" : demoBrand?.ink ?? (light ? "#111111" : "#FFFFFF");
   const target = getLoyaltyProgressTarget(member.cafe);
   const stamps = Math.max(0, Math.min(member.stamps, target));
   const ready = Boolean(member.rewardEarnedAt) || member.stamps >= target;
@@ -123,7 +125,7 @@ export async function createAppleWalletPass(
   const fontfile = path.join(process.cwd(), "lib/wallet/fonts/DejaVuSans.ttf");
   const textImage = async (value: string, width: number, height: number) => sharp({
     text: { text: `<span foreground="${foreground}">${escape(value)}</span>`,
-      font: "DejaVu Sans 48", fontfile, rgba: true },
+      font: hybrid?"DejaVu Sans 164":"DejaVu Sans 48", fontfile, rgba: true },
   }).resize(width, height, { fit: "contain", background: "#00000000" }).png().toBuffer();
   const count = Math.min(target, 12);
   const circles = Array.from({ length: count }, (_, i) => {
@@ -150,29 +152,40 @@ export async function createAppleWalletPass(
   const medicationOnFront = Boolean(pharmacy && monthlyMedications && (alma || monthlyMedications.length) && !replacedAt);
   const medicationGrid = medicationOnFront;
   // Wallet crops the sides of store-card strips; keep stamps within the safe centre.
-  const strip = hybrid ? await sharp({create:{width:1125,height:369,channels:4,background}}).composite([
-    {input:await textImage(hybrid.title.toUpperCase(),860,42),left:132,top:28},
-    {input:await textImage(hybrid.value+" "+hybrid.label,844,hybrid.gold?114:68),left:140,top:hybrid.gold?118:94},
-    ...(hybrid.gold ? [] : [{
-      input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="920" height="82" viewBox="0 0 ${hybrid.target*40} 36">
-        ${Array.from({length:hybrid.target},(_,i)=>{
-          const earned=i<hybrid.stamps;
-          const gift=hybrid.rewards.some(g=>g.stamp===i+1);
-          return `<g transform="translate(${i*40} 0)" stroke="${foreground}" stroke-width="1.6">
-            <rect x="4" y="2" width="32" height="32" rx="10" opacity="${earned?1:gift?.75:.22}" fill="${earned?foreground:"none"}"/>
-            <path stroke-linecap="round" stroke-linejoin="round" stroke="${earned?background:foreground}" opacity="${earned||gift?1:.32}" fill="none" d="${gift?"M20 7Q21 17 31 18Q21 19 20 29Q19 19 9 18Q19 17 20 7Z":earned?"M12 18L18 24L28 12":"M15 18H25"}"/>
-          </g>`;
-        }).join("")}</svg>`),left:102,top:186
-    }]),
-    {input:await textImage(hybrid.detail,884,44),left:120,top:291}
-  ]).png().toBuffer():walid && !points ? await renderWalidStrip(ready ? target : stamps, target) : louran && !points ? await renderLouranStrip(ready ? target : stamps, target, "apple") : medicationGrid ? await renderPharmacyMedicationStrip(monthlyMedications!, background, foreground, ready ? target : stamps, target, alma) : pharmacy ? await renderPharmacyWalletStrip(ready ? target : stamps, target, "apple") : points || firey ? await renderPointsStrip(background, firey) : gourmeal ? await renderGourmealStrip(ready ? target : stamps, target) : demoBrand ? await renderDemoCafeStrip(demoBrand, ready ? target : stamps, target) : vapeShop ? await renderMbVapeAppleStrip(ready ? target : stamps, target) : await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369" viewBox="0 0 375 123"><rect width="375" height="123" fill="${background}"/>${artwork}${circles}</svg>`))
+  const renderClub = async (club:NonNullable<typeof hybrid>) => {
+    const {gold,pack,detail,stamps,target,rewards}=club;
+    const total=gold?pack?.sessions??0:target;
+    const count=gold?total-(pack?.used??0):stamps;
+    const caption=gold?(pack?.frozenAt!==undefined?"PACKAGE PAUSED":pack&&!pack.start?"AWAITING ACTIVATION":"PACKAGE BALANCE"):stamps===target?"STAMP CARD":"NEXT REWARD";
+    const line=detail.replace(/^(Frozen|Awaiting activation) · /,"");
+    const steps=Array.from({length:Math.min(total,30)},(_,i)=>{
+      const gift=!gold&&rewards.some(g=>g.stamp===i+1);
+      const filled=i<count;
+      if(gold)return `<rect x="${40*i+2}" y="14" width="36" height="8" rx="4" fill="${foreground}" opacity="${filled?1:.22}"/>`;
+      return `<g transform="translate(${40*i} 0)" stroke="${foreground}" stroke-width="1.8">
+      <rect x="4" y="2" width="32" height="32" rx="12" opacity="${filled?1:gift?.8:.22}" fill="${filled?foreground:"none"}"/>
+      <path stroke-linecap="round" stroke-linejoin="round" stroke="${filled?background:foreground}" opacity="${filled||gift?1:.32}" fill="none" d="${gift?"M20 7Q21 17 31 18Q21 19 20 29Q19 19 9 18Q19 17 20 7Z":filled?"M12 18L18 24L28 12":"M15 18H25"}"/></g>`;
+    }).join("");
+    const progress=total>30?`<rect width="920" y="10" height="14" fill="${foreground}" opacity=".2"/><rect width="${920*count/total}" y="10" height="14" fill="${foreground}"/>`:steps;
+    return sharp({create:{width:1125,height:369,channels:4,background}}).composite([
+      {input:await textImage(caption,850,32),left:137,top:total?46:94},
+      {input:await textImage(line,900,gold?76:54),left:112,top:total?117:174},
+      ...(total?[{input:Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="920" height="86" viewBox="0 0 ${total>30?920:total*40} 36">${progress}</svg>`),left:102,top:225}]:[])
+    ]).png().toBuffer();
+  };
+  const strip = hybrid ? await renderClub(hybrid):walid && !points ? await renderWalidStrip(ready ? target : stamps, target) : louran && !points ? await renderLouranStrip(ready ? target : stamps, target, "apple") : medicationGrid ? await renderPharmacyMedicationStrip(monthlyMedications!, background, foreground, ready ? target : stamps, target, alma) : pharmacy ? await renderPharmacyWalletStrip(ready ? target : stamps, target, "apple") : points || firey ? await renderPointsStrip(background, firey) : gourmeal ? await renderGourmealStrip(ready ? target : stamps, target) : demoBrand ? await renderDemoCafeStrip(demoBrand, ready ? target : stamps, target) : vapeShop ? await renderMbVapeAppleStrip(ready ? target : stamps, target) : await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369" viewBox="0 0 375 123"><rect width="375" height="123" fill="${background}"/>${artwork}${circles}</svg>`))
     .composite([
       { input: await textImage(ready ? "YOUR REWARD IS READY" : "A LITTLE CLOSER TO YOUR REWARD", 840, 35), left: 142, top: 30 },
       { input: await textImage(ready ? rewardName : `${stamps} of ${target} ${barber ? "visits" : "stamps"}`, 800, 44), left: 162, top: 292 },
     ]).png().toBuffer();
   const initials = member.cafe.name.trim().split(/\s+/).slice(0, 2)
     .map(word => Array.from(word)[0]).join("").toUpperCase() || "B";
-  const customLogo = hybrid?.logo==="/brands/oja/logo.jpg"?await sharp(path.join(process.cwd(),"public/brands/oja/logo.jpg")).resize(240,126).png().toBuffer():hybrid?await uploadedLogo(hybrid.logo):louran || mbVape || demoBrand || gourmeal ? null : await uploadedLogo(member.cafe.logoUrl);
+  // Use the original mark as an alpha mask so the paper shows through.
+  const clubLogo = async () => {
+    const mask = await sharp(path.join(process.cwd(),"public/brands/oja/logo.jpg")).resize(240,126).greyscale().linear(-1.85,442).raw().toBuffer();
+    return sharp({create:{width:240,height:126,channels:3,background:foreground}}).joinChannel(mask,{raw:{width:240,height:126,channels:1}}).png().toBuffer();
+  };
+  const customLogo = ojaLogo?await clubLogo():hybrid?await uploadedLogo(hybrid.logo):louran || mbVape || demoBrand || gourmeal ? null : await uploadedLogo(member.cafe.logoUrl);
   const iconSize = gourmeal ? 38 : 29;
   const icon = louran ? await renderLouranCrest(87, 87) : pharmacy ? await renderPharmacyWalletIcon(87) : firey ? await renderFireyWalletMark("wallet-icon", 87, 87) : gourmeal ? await renderGourmealIcon(iconSize * 3) : demoBrand ? await renderDemoCafeIcon(demoBrand, iconSize * 3) : mbVape ? await renderMbVapeLogo(87, 87, "#ffffff", 8) : await sharp({ create: { width: 87, height: 87, channels: 4, background } })
     .composite([{ input: await textImage(initials, 66, 60), left: 10, top: 13 }]).png().toBuffer();
@@ -181,7 +194,7 @@ export async function createAppleWalletPass(
   const logo = louran ? await renderLouranHeader() : firey ? await renderFireyWalletMark("wordmark", logoWidth * 3, logoHeight * 3) : gourmeal ? await renderGourmealWordmark(logoWidth * 3, logoHeight * 3, "left") : demoBrand ? await renderDemoCafeIcon(demoBrand, logoWidth * 3) : mbVape ? await renderMbVapeLogo(logoWidth * 3, logoHeight * 3, background) : customLogo ?? await sharp(icon)
     .resize(logoWidth * 3, logoHeight * 3).png().toBuffer();
   const stripHeight = medicationOnFront || (!points && vapeShop) ? 144 : 123;
-  const locations = member.marketingConsentAt === null ? [] : walletLocations(notificationSettings);
+  const locations = hybrid || member.marketingConsentAt === null ? [] : walletLocations(notificationSettings);
   const nearby = locations.length ? notificationSettings : null;
   const [icon1x, icon2x, logo1x, logo2x, strip1x, strip2x, signerCert, signerKey, wwdr] = await Promise.all([
     sharp(icon).resize(iconSize, iconSize).png().toBuffer(),
@@ -202,7 +215,7 @@ export async function createAppleWalletPass(
       teamIdentifier: process.env.APPLE_WALLET_TEAM_ID!,
       ...(nearby ? { maxDistance: nearby.nearbyMaxDistance ?? 150 } : walid ? { maxDistance: 150 } : {}),
       organizationName: displayName,
-      ...(gourmeal || firey || louran ? {} : { logoText: displayName }),
+      ...(gourmeal || firey || louran || ojaLogo ? {} : { logoText: displayName }),
       description: `${displayName} loyalty card`,
       ...(replacedAt ? { voided: true } : {}),
       ...(privatePharmacy ? { sharingProhibited: true } : {}),
@@ -214,6 +227,7 @@ export async function createAppleWalletPass(
     pass.setLocations(...locations.map(({latitude, longitude, message}) => ({latitude, longitude, relevantText: message})));
   }
   if(hybrid){
+    pass.headerFields.push({key:"membership",label:(ojaLogo?hybrid.title.replace(/^OJA\s+/i,""):hybrid.title).toUpperCase(),value:hybrid.value+(hybrid.gold?" pts":" stamps")});
     pass.secondaryFields.push({key:"name",label:"MEMBER",value:member.name},{key:"expiry",label:(hybrid.expiryLabel??"Expires").toUpperCase(),value:hybrid.expiry})
     pass.backFields.push({key:"club",label:"CLUB UPDATE",value:hybrid.message||hybrid.title,changeMessage:"%@"},{key:"online",label:"Rewards and history",value:cardUrl},{key:"news",label:"NEWS",value:walletCampaignFieldValue(message),changeMessage:"%@"})
     pass.setBarcodes({format:"PKBarcodeFormatQR",message:"BL:"+member.publicToken,messageEncoding:"iso-8859-1",altText:member.memberNumber})

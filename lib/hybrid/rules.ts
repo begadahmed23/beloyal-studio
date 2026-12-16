@@ -33,6 +33,33 @@ const reward = z.object({
     "socks",
   ]),
 });
+export const rewardTypes = {
+  package: "Package discount",
+  first: "First package discount",
+  single: "Single session discount",
+  friend: "Friend’s first session",
+  socks: "Grip socks",
+  session: "Free session",
+  gift: "Other gift",
+};
+export function discountUnit(type: string) {
+  return type === "package"
+    ? "EGP"
+    : ["single", "first", "friend"].includes(type)
+      ? "%"
+      : "";
+}
+export function validDiscounts(r: Rules) {
+  return [...r.shop, ...r.milestones].every((x) => {
+    const unit = discountUnit(x.type);
+    return (
+      !x.enabled ||
+      !unit ||
+      (x.value > 0 &&
+        (unit === "EGP" || x.value <= (x.type === "single" ? 99 : 100)))
+    );
+  });
+}
 export const rulesSchema = z
   .object({
     standard: design,
