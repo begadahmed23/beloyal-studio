@@ -16,7 +16,7 @@ export const maxDuration = 300;
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers });
 const previewSchema = z.object({ action: z.literal("preview"), cafeId: z.string().min(1).max(100),
-  segment: z.enum(["all", "birthday_today", "birthday_week", "reward_ready", "inactive_14", "inactive_30"]),
+  segment: z.enum(["gold", "standard", "expiring", "all", "birthday_today", "birthday_week", "reward_ready", "inactive_14", "inactive_30"]),
   message: z.string().trim().min(1).max(180).refine(value => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)),
   customerIds: z.array(z.string().min(1).max(100)).min(1).max(MAX_CAMPAIGN_RECIPIENTS).refine(ids => new Set(ids).size === ids.length),
 });

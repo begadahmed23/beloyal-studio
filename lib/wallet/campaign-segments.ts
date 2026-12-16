@@ -1,5 +1,8 @@
 export const campaignSegments = [
   { id: "all", label: "All Wallet members", description: "Members with a detected Wallet card." },
+  { id: "gold", label: "Gold", description: "Members currently in Gold." },
+  { id: "standard", label: "Standard", description: "Members currently collecting stamps." },
+  { id: "expiring", label: "Expiring · 7 days", description: "Active packages ending within seven days, excluding frozen and completed packages." },
   { id: "birthday_today", label: "Birthdays today", description: "Celebrate today, in your business’s timezone." },
   { id: "birthday_week", label: "Birthdays · next 7 days", description: "Today and the following six days." },
   { id: "reward_ready", label: "Reward ready", description: "Members with a currently available, unredeemed loyalty reward." },

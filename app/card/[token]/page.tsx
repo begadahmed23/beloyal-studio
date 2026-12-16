@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Dialog } from "@base-ui/react/dialog";
 import {
   calculateBirthdayCountdown,
@@ -14,11 +15,11 @@ import {
 } from "./card-theme-utils";
 
 import LoyaltyCardSkeleton, { loyaltyCardPageClass } from "./components/LoyaltyCardSkeleton";
-import QrCodeModal from "./components/QrCodeModal";
-import RewardCelebrationModal from "./components/RewardCelebrationModal";
-import GoogleReviewModal from "./components/GoogleReviewModal";
-import RatingModal from "./components/RatingModal";
-import FeedbackDialog from "./components/FeedbackDialog";
+const QrCodeModal = dynamic(() => import("./components/QrCodeModal"));
+const RewardCelebrationModal = dynamic(() => import("./components/RewardCelebrationModal"));
+const GoogleReviewModal = dynamic(() => import("./components/GoogleReviewModal"));
+const RatingModal = dynamic(() => import("./components/RatingModal"));
+const FeedbackDialog = dynamic(() => import("./components/FeedbackDialog"));
 import GourmealWordmark from "@/components/brand/GourmealWordmark";
 import MbVapeLogo from "@/components/brand/MbVapeLogo";
 import LoyaltyCard, {
@@ -550,12 +551,15 @@ export default function DigitalCardPage() {
         backgroundIsSafe &&
         foreground
       ) {
-        setLoaderTheme({
-          background:
-            background as string,
-          foreground,
-          points: parsedTheme.points === true,
+        let cancelled = false;
+        queueMicrotask(() => {
+          if (!cancelled) setLoaderTheme({
+            background: background as string,
+            foreground,
+            points: parsedTheme.points === true,
+          });
         });
+        return () => { cancelled = true; };
       }
     } catch {
       window.localStorage.removeItem(
@@ -589,10 +593,12 @@ export default function DigitalCardPage() {
         }, liveCard.current?.token===token ? 1250 : 5000);
     };
 
-    void loadCard().finally(scheduleNextRefresh);
+    queueMicrotask(() => {
+      if (!stopped) void loadCard().finally(scheduleNextRefresh);
+    });
 
     const refreshAfterResume = () => {
-      void loadCard(false, true);
+      if (!requestInProgress.current) void loadCard(false, true);
     };
 
     const handleVisibilityChange =
@@ -605,8 +611,8 @@ export default function DigitalCardPage() {
         }
       };
 
-    const handlePageShow = () => {
-      refreshAfterResume();
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) refreshAfterResume();
     };
 
     document.addEventListener(
@@ -808,14 +814,15 @@ export default function DigitalCardPage() {
     showGooglePrompt,
   ]);
 
+  const birthday = customer?.birthday;
   const birthdayText = useMemo(() => {
-    if (!customer?.birthday) return "";
-    const date = new Date(customer.birthday);
+    if (!birthday) return "";
+    const date = new Date(birthday);
     if (Number.isNaN(date.getTime())) return "";
     return new Intl.DateTimeFormat("en-GB", {
       day: "2-digit", month: "long", timeZone: "UTC",
     }).format(date);
-  }, [customer?.birthday]);
+  }, [birthday]);
 
   const memberSince = useMemo(() => {
     if (!customer) {
@@ -1306,11 +1313,6 @@ const visibleStamps = rewardReady
   const primaryBorder = withAlpha(
     primaryColor,
     cardIsLight ? 0.32 : 0.42,
-  );
-
-  const primaryGlow = withAlpha(
-    primaryColor,
-    0.32,
   );
 
   const feedbackCardBackground = mbVape ? MB_VAPE_IVORY : isLoretto

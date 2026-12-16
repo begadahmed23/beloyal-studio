@@ -28,7 +28,7 @@ export function condition(b: Bonus) {
     case "first":
       return "First purchase of a package with at least " + n + " sessions.";
     case "renew":
-      return "Buy the next package before expiry with unused sessions left.";
+      return "Buy a new package of at least " + n + " sessions before the current one expires, with sessions left.";
     case "upgrade":
       return (
         "Buy a package with at least " +

@@ -32,8 +32,9 @@ import { date, validity } from "@/lib/hybrid/display";
 import { ReferralField } from "./ReferralField";
 import { referralTarget } from "@/lib/hybrid/referral";
 import { pointSource, bonusTitles, condition } from "@/lib/hybrid/bonus";
-import { Editor } from "./Editor";
+
 import "./club.css";
+const Editor = dynamic(() => import("./Editor").then(m => m.Editor));
 const SignupPoster = dynamic(
   () => import("@/components/dashboard/StoreJoinQRCodes"),
   { ssr: false },
@@ -275,7 +276,8 @@ export default function Hybrid({
     [t, time] = useState(0);
   const request = transport ?? fetch;
   const endpoint =
-    "/api/hybrid" + (studio ? "?studio=" + encodeURIComponent(studio) : "");
+    "/api/hybrid" + (studio ? "?studio=" + encodeURIComponent(studio) :
+      initial === "Settings" && !transport ? "?view=settings" : "");
   const load = useCallback(
     async (signal?: AbortSignal) => {
       const res = await request(endpoint, {
@@ -458,14 +460,14 @@ export default function Hybrid({
   }
   return (
     <div className="hy">
-      <div className="line">
+      {initial !== "Settings" && <div className="line">
         <div
           className={!studio && !scanner && !u ? "overview-title" : undefined}
         >
           <small>BeLoyal / {scanner ? "Reception" : "Hybrid loyalty"}</small>
           <h2>{u && !scanner ? "Member details" : tab}</h2>
         </div>
-      </div>
+      </div>}
       {!studio && !scanner && (transport || initial === "Members") && (
         <nav aria-label="Hybrid loyalty">
           {nav

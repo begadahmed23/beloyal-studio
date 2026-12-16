@@ -17,6 +17,19 @@ export type WalletCampaign = {
   message: string; createdAt: number; sentAt?: number; status: "draft" | "sending" | "complete";
   recipients: CampaignRecipient[];
 };
+async function hybridMembers(cafeId: string, now: number) {
+  const [{ stream }, { empty, replay }, { rulesSchema }, { hybridAudience }] = await Promise.all([
+    import("@/lib/hybrid/store"), import("@/lib/hybrid/engine"),
+    import("@/lib/hybrid/rules"), import("@/lib/hybrid/audience"),
+  ]);
+  const [config, events] = await Promise.all([
+    prisma.hybridConfig.findUniqueOrThrow({ where: { cafeId }, select: { rules: true } }),
+    stream(prisma, cafeId),
+  ]);
+  const rules = rulesSchema.parse(config.rules);
+  const states = replay(events, now);
+  return (id: string) => hybridAudience(states.get(id) ?? empty(), rules, now);
+}
 export async function walletAudience(cafeId: string, timezone: string, now = new Date(), selectedIds?: string[]) {
   const members = await prisma.customer.findMany({
     where: { cafeId, ...(selectedIds ? { id: { in: selectedIds } } : {}) },
@@ -29,6 +42,8 @@ export async function walletAudience(cafeId: string, timezone: string, now = new
   if (members.length > 10000) throw new Error("AUDIENCE_TOO_LARGE");
   if (!members.length) return { totalMembers: 0, walletMembers: 0, members: [], googleUnavailable: false };
   const cafe = await prisma.cafe.findUnique({ where: { id: cafeId }, select: { slug: true } });
+  const hybrid = members[0].cafe.loyaltyMode === "HYBRID"
+    ? await hybridMembers(cafeId, +now) : null;
   const points = members[0].cafe.loyaltyMode === "POINTS";
   const lowestCost = points ? await prisma.pointsReward.findFirst({
     where: { cafeId, enabled: true, archivedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
@@ -67,12 +82,18 @@ export async function walletAudience(cafeId: string, timezone: string, now = new
       const apple = passTypes.reduce((total, _, offset) => total + (counts[i * passTypes.length + offset] || 0), 0);
       if (!apple && !google) continue;
       const offersStatus = member.marketingWithdrawnAt ? "withdrawn" : member.marketingConsentAt ? "enabled" : "missing";
-      const lastVisit = (points ? member.pointsTransactions[0] : member.transactions[0])?.createdAt ?? null;
-      const ready = points ? Boolean(lowestCost && member.pointsBalance.gte(lowestCost.cost))
+      const club = hybrid?.(member.id);
+      const lastVisit = club ? club.lastVisit : (points ? member.pointsTransactions[0] : member.transactions[0])?.createdAt ?? null;
+      const ready = club ? club.ready : points ? Boolean(lowestCost && member.pointsBalance.gte(lowestCost.cost))
         : Boolean(member.rewardEarnedAt) || member.stamps >= getLoyaltyProgressTarget(member.cafe);
+      const activity = memberSegments(member.birthday, member.createdAt, lastVisit, now, timezone, ready, member.cafe.businessType === "PHARMACY");
+      if (club) {
+        activity.segments.push(club.tier);
+        if (club.expiring) activity.segments.push("expiring");
+      }
       audience.push({ id: member.id, name: member.name, memberNumber: member.memberNumber, devices: apple + Number(google), offersStatus,
         joinLocationName: member.joinLocation?.name ?? null,
-        lastVisitAt: lastVisit?.toISOString() ?? null, ...memberSegments(member.birthday, member.createdAt, lastVisit, now, timezone, ready, member.cafe.businessType === "PHARMACY") });
+        lastVisitAt: lastVisit?.toISOString() ?? null, ...activity });
     }
   }
   return { totalMembers: members.length, walletMembers: audience.length, members: audience, googleUnavailable };

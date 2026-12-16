@@ -34,10 +34,11 @@ export async function stream(db: Tx, cafeId: string) {
   }));
 }
 export async function readMember(cafeId: string, id: string) {
-  const cfg = await prisma.hybridConfig.findUniqueOrThrow({
-    where: { cafeId },
-  });
-  const m = replay(await stream(prisma, cafeId), Date.now()).get(id) ?? empty();
+  const [cfg, events] = await Promise.all([
+    prisma.hybridConfig.findUniqueOrThrow({where: { cafeId }, select: { rules: true }}),
+    stream(prisma, cafeId),
+  ]);
+  const m = replay(events, Date.now()).get(id) ?? empty();
   return { m, r: rulesSchema.parse(cfg.rules) };
 }
 export async function record(

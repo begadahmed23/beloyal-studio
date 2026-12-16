@@ -78,7 +78,7 @@ async function handle(req: NextRequest) {
   const scan = rewardScan(token ?? "");
   if (req.method === "GET") {
     const members =
-      studio || (!owner && !token)
+      studio || (owner && !token && req.nextUrl.searchParams.get("view") === "settings") || (!owner && !token)
         ? []
         : await prisma.customer.findMany({
             where: { cafeId: id, ...(scan ? { memberNumber: scan.memberNumber } : token ? { publicToken: token } : {}) },

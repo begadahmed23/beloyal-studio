@@ -506,3 +506,26 @@ test("Member QR binds one reward to the shop, member, balance revision and check
     else process.env.BETTER_AUTH_SECRET = before;
   }
 });
+
+test("Hybrid campaigns use visits, unspent rewards and active package expiry", () => {
+  const { hybridAudience } = moduleAt("audience");
+  const m = moduleAt("engine").empty();
+  const read = () => hybridAudience(m, oja, t);
+  a.deepEqual(read(), {lastVisit:null,tier:"standard",ready:false,expiring:false});
+  m.visits.push({at:t-1234});
+  m.tier="gold";
+  m.packs.push({start:t-1,end:t+7*day,sessions:4,used:2});
+  m.lots.push({left:200,end:t+1});
+  a.deepEqual(read(), {lastVisit:new Date(t-1234),tier:"gold",ready:true,expiring:true});
+  m.lots[0].end=t;
+  m.packs[0].frozenAt=t;
+  a.equal(read().ready,false);
+  a.equal(read().expiring,false);
+  delete m.packs[0].frozenAt;
+  m.packs[0].used=4;
+  a.equal(read().expiring,false);
+  m.gifts.push({type:"socks",used:"",end:t+1});
+  a.equal(read().ready,true);
+  m.gifts[0].used="claimed";
+  a.equal(read().ready,false);
+});

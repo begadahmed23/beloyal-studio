@@ -783,3 +783,25 @@ html:has(.oja-modal[open]) {overflow:hidden}
   .member-rewards[open],.perk-claim,.perk-list {animation:perk-rise .22s ease-out}
   @keyframes perk-rise {from{opacity:0;transform:translateY(10px)}}
 }
+
+.club-wallets {display:flex;align-items:center;justify-content:center;gap:8px;max-width:405px;margin:0 auto 12px}
+.club-wallets:empty {display:none}
+.club-wallets > div {flex:1;min-width:0}
+.club-wallets button,.club-wallets img {max-width:100%;object-fit:contain}
+.hy .programme-intro {background:linear-gradient(120deg,#143a30,#275646);border-radius:20px;padding:20px;color:#fff9df}
+.hy .programme-intro h3 {font:normal 26px Georgia,serif;margin:0;color:#ffe3a3}
+.hy .programme-intro p {margin:6px 0 0;font-size:14px;color:#fff9df}
+.hy .programme-editor h4 {margin:24px 3px 9px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#466457}
+.hy .programme-editor > details {padding:0 16px;border:1px solid #dce3da}
+.hy .programme-editor > details[open] {padding-bottom:16px;border-color:#82a18e}
+.hy .programme-editor > details > summary {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 0;list-style:none;font-weight:600}
+.hy .programme-editor summary::-webkit-details-marker {display:none}
+.hy .programme-editor > details > summary:after {content:"+";font-size:19px;color:#496c5a}
+.hy .programme-editor > details[open] > summary:after {content:"−"}
+.hy .programme-editor summary em {display:block;font:400 13px/1.5 system-ui;color:#526c60;margin-top:3px}
+.hy .bonus-rule summary {display:flex;align-items:center;gap:8px;list-style:none;font-size:14px}
+.hy .bonus-rule summary b {margin-inline-start:auto;color:#25523f;white-space:nowrap}
+.hy .bonus-rule summary:after {content:"+"}
+.hy .bonus-rule[open] summary:after {content:"−"}
+.hy .programme-save.dirty {position:sticky;bottom:8px}
+.hy .programme-save {z-index:2;display:flex;justify-content:space-between;align-items:center;gap:6px;border:1px solid #d6ded5;border-radius:18px;padding:10px 12px;background:#fffdf4;box-shadow:0 6px 22px #143a3012;font-size:13px}

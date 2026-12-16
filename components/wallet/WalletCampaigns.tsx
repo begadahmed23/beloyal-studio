@@ -124,6 +124,7 @@ export default function WalletCampaigns({ hybridMode=false,businesses, initialCa
       setBusy(null);
     }
   }
+  const expiryReminder = arabic ? "باقي أسبوع أو أقل على انتهاء باقتك. افتحي الكارت وشوفي الجلسات المتبقية واحجزي جلستك الجاية." : "Your package ends within a week. Check your card for remaining sessions and book your next visit.";
   const chosenSegment = campaignSegments.find(value => value.id === segment)!;
   const Heading = branded ? "h2" : "h1";
   const selectedBusiness = businesses.find(value => value.id === cafeId);
@@ -141,7 +142,12 @@ export default function WalletCampaigns({ hybridMode=false,businesses, initialCa
       {studio && <div className="w-full sm:w-64"><label htmlFor="campaign-business" className="mb-2 block text-xs font-medium text-[var(--wallet-secondary,#52525b)]">Business</label>
         <select id="campaign-business" className={field} value={cafeId} disabled={!!busy} onChange={event => changeBusiness(event.target.value)}>{businesses.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>}
     </header>}
-    {split && <nav aria-label={arabic ? "الحملات" : "Campaign sections"} className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+    {hybridMode && <header className="mb-4 rounded-3xl bg-linear-to-br from-[#10382f] to-[#295849] p-5 text-[#fff9e8] sm:p-7">
+      <p className="text-xs font-medium tracking-wide text-[#ffe29d]">{business} · Wallet</p>
+      <h1 className="mt-2 font-serif text-3xl">{arabic?"الحملات":"Campaigns"}</h1>
+      <p className="mt-2 text-sm">{arabic?"اختار الأعضاء واكتب الرسالة وراجعها قبل الإرسال.":"Choose your audience, write a message and review it before sending."}</p>
+    </header>}
+    {split && <nav aria-label={arabic ? "الحملات" : "Campaign sections"} className={hybridMode ? "grid grid-cols-2 gap-2" : "grid grid-cols-2 gap-2 lg:grid-cols-4"}>
       {([
         ["send", arabic ? "رسالة جديدة" : "New message", Send],
         ["auto", pharmacy ? (arabic ? "تنبيهات الأدوية" : "Medication alerts") : (arabic ? "تحديث الرصيد" : "Balance alerts"), Bell],
@@ -166,18 +172,18 @@ export default function WalletCampaigns({ hybridMode=false,businesses, initialCa
       { label: t("Wallet members"), value: data?.walletMembers, icon: Wallet },
       { label: t("Agreed to offers"), value: data?.counts?.all, icon: Check },
     ].map(stat => <div key={stat.label} className="min-w-0 wrap-anywhere rounded-2xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] p-2 sm:p-5"><stat.icon size={17} className="mb-3 text-[var(--wallet-muted,#71717a)]"/><p className="text-2xl font-semibold tracking-tight sm:text-3xl">{!data && !audienceError ? <Skeleton className="h-8 w-10" /> : stat.value ?? "—"}</p><p className="mt-1 text-[11px] text-[var(--wallet-muted,#71717a)] sm:text-xs">{stat.label}</p></div>)}</div>
-    <section className="mt-7 rounded-3xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] p-4 shadow-sm sm:p-6">
+    <section className="mt-5 min-w-0 rounded-3xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] p-4 shadow-sm sm:p-6">
       <h2 className="font-semibold">{split && "1. "}{t("Who should get the message?")}</h2>
       <p className="mt-1 text-xs leading-5 text-[var(--wallet-muted,#71717a)]">{t("You can message members who saved a Wallet card and agreed to receive offers.")}</p>
       <div className="mt-4 min-w-0 pb-1">
         <SlidingSelection
           value={segment}
           indicatorColor="var(--wallet-accent,#18181b)"
-          className="grid min-w-0 grid-cols-1 gap-1 min-[380px]:grid-cols-2 lg:grid-cols-3 rounded-2xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-raised,#f4f4f5)] p-1"
+          className={`grid min-w-0 ${hybridMode ? "grid-cols-2" : "grid-cols-1 min-[380px]:grid-cols-2"} gap-1 lg:grid-cols-3 rounded-2xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-raised,#f4f4f5)] p-1`}
           role="group"
           aria-label={t("Campaign audience filters")}
         >
-          {campaignSegments.filter(({ id }) => !pharmacy || !id.startsWith("birthday_")).map(({ id, label }) => {
+          {campaignSegments.filter(({ id }) => (hybridMode || !["gold","standard","expiring"].includes(id)) && (!pharmacy || !id.startsWith("birthday_"))).map(({ id, label }) => {
             const active = segment === id;
             return (
               <button
@@ -188,6 +194,7 @@ export default function WalletCampaigns({ hybridMode=false,businesses, initialCa
                 data-selection={active ? "active" : undefined}
                 onClick={() => {
                   if (active) return;
+                  if (hybridMode && message === expiryReminder) setMessage("");
                   setSegment(id);
                   setSelected([]);
                   setSearch("");
@@ -202,13 +209,13 @@ export default function WalletCampaigns({ hybridMode=false,businesses, initialCa
           })}
         </SlidingSelection>
       </div>
-      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs text-[var(--wallet-muted,#71717a)]">{t(chosenSegment.description)}</p>
+      <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs text-[var(--wallet-muted,#71717a)]">{hybridMode && segment==="reward_ready" ? (arabic?"الأعضاء اللي عندهم هدية أو نقاط كفاية لمكافأة.":"Members with an unused gift or enough points for a reward.") : t(chosenSegment.description)}</p>
         <button type="button" disabled={!!busy} onClick={() => { setAudienceError(""); setSelected([]); resetReview(); setRevision(value => value + 1); }} className="min-h-11 text-xs font-medium underline underline-offset-4">{t("Refresh members and history")}</button></div>
       {data?.googleUnavailable && <p role="status" className="mt-3 text-sm text-[var(--wallet-secondary,#52525b)]">Google Wallet members are temporarily unavailable. Apple Wallet members are shown below.</p>}
       <div className="mt-3 flex flex-col gap-3 sm:flex-row"><div className="relative flex-1"><Search size={16} className="absolute start-3 top-3.5 text-[var(--wallet-muted,#71717a)]"/><input type="search" name="beloyal-wallet-member-query" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" aria-label={t("Search Wallet members")} className={`${field} ps-10`} placeholder={t("Search by name, member number or store")} value={search} disabled={!!busy} onChange={event => setSearch(event.target.value)}/></div>
         <button disabled={!!busy || !selectable.length} className={secondary} onClick={() => { resetReview(); setSelected(selectable.slice(0, MAX_CAMPAIGN_RECIPIENTS).map(member => member.id)); }}>Select {Math.min(selectable.length, MAX_CAMPAIGN_RECIPIENTS)} shown</button>
         {!!selected.length && <button disabled={!!busy} className={secondary} onClick={() => { setSelected([]); resetReview(); }}>{t("Clear")}</button>}</div>
-      <p className="mt-3 text-xs text-[var(--wallet-muted,#71717a)]">{eligible.length} eligible · {selected.length}/{MAX_CAMPAIGN_RECIPIENTS} selected per campaign. The 30+ day group is also included in 14+ days.</p>
+      <p className="mt-3 text-xs text-[var(--wallet-muted,#71717a)]">{eligible.length} eligible · {selected.length}/{MAX_CAMPAIGN_RECIPIENTS} selected per campaign.{segment==="inactive_14" && " Includes members inactive for 30+ days."}</p>
       {audienceError && <p role="alert" className="mt-3 text-sm text-red-700">Could not refresh the member list. {t(audienceError)}</p>}
       <div className="mt-3 max-h-80 overflow-y-auto rounded-2xl border border-[var(--wallet-border,#e4e4e7)]">
         {!data && !audienceError && <SkeletonGroup label={t("Loading Wallet members…")}><SkeletonRows /></SkeletonGroup>}
@@ -233,11 +240,19 @@ export default function WalletCampaigns({ hybridMode=false,businesses, initialCa
         <label htmlFor="wallet-message" className="mb-2 mt-5 block text-xs font-medium">{t("Message")}</label><textarea id="wallet-message" dir="auto" className={`${field} min-h-32 resize-y leading-6`} maxLength={180} disabled={!!busy} value={message} placeholder={pharmacy ? (arabic ? "مثال: الصيدلية مفتوحة حتى منتصف الليل اليوم." : "Example: We’re open until midnight today.") : t("Example: We miss you! Stop by this week for a treat.")} onChange={event => { setMessage(event.target.value); resetReview(); }}/>
         <div className="mt-2 flex justify-between gap-4 text-xs text-[var(--wallet-muted,#71717a)]"><span>{t("Members can see this on their Wallet card. Their phone may show an alert.")}</span><span className="shrink-0">{message.length}/180</span></div>
         <div className="mt-4 flex flex-wrap gap-2">
+          {hybridMode && <>
+            {segment==="expiring" && <button type="button" className={secondary} disabled={!!busy} onClick={()=>{setMessage(expiryReminder);resetReview()}}>{arabic?"تذكير بانتهاء الباقة":"Package expiry"}</button>}
+            <button type="button" className={secondary} disabled={!!busy} onClick={()=>{setMessage(arabic?"افتحي كارتك وشوفي مكافآتك وكود دعوة أصحابك.":"Open your member card to explore rewards and share your invitation code with a friend.");resetReview()}}>{arabic?"المكافآت والدعوات":"Rewards & referrals"}</button>
+          </>}
           {pointsMode && [
             [arabic ? "تذكير بالرصيد" : "Balance reminder", arabic ? `افتح كارت ${business} وشوف رصيدك والمكافآت المتاحة.` : `Open your ${business} card to check your balance and explore rewards.`],
             [arabic ? "الطلب القادم" : "Next order", arabic ? `ورّي الكاشير كارتك مع طلبك الجاي في ${business} عشان تزود رصيدك.` : `Show your card when you order at ${business} to earn points on your next purchase.`],
           ].map(([label, text]) => <button key={label} className={secondary} disabled={!!busy} onClick={() => { setMessage(text.slice(0, 180)); resetReview(); }}>{label}</button>)}
-          {segment === "reward_ready" && data && <button className={secondary} disabled={!!busy} onClick={() => { setMessage((pointsMode ? (arabic ? `عندك مكافأة متاحة في ${business}! افتح كارتك واختار مكافأتك.` : `You have a reward available at ${business}! Open your card to choose it.`) : arabic ? `مكافأتك جاهزة: ${data.cafe.rewardName}! عدّي على ${business} عشان تستلمها.` : `Your reward is ready: ${data.cafe.rewardName}! Visit ${business} to redeem it.`).slice(0, 180)); resetReview(); }}><Gift size={15}/>{" " + t("Reward reminder")}</button>}{!pharmacy && <button className={secondary} disabled={!!busy} onClick={() => { setMessage(birthdayWishMessage(business, arabic)); resetReview(); }}><Cake size={15}/>{" " + t("Birthday wish")}</button>}<button className={secondary} disabled={!!busy} onClick={() => { setMessage((arabic ? `وحشتنا! كارت الولاء بتاع ${business} جاهز لزيارتك الجاية.` : `We miss you! Your ${business} loyalty card is ready for your next visit.`).slice(0, 180)); resetReview(); }}><Clock3 size={15}/>{" " + t("Welcome back")}</button></div>
+          {segment === "reward_ready" && data && <button className={secondary} disabled={!!busy} onClick={() => { setMessage((hybridMode ? (arabic?"عندك مكافأة متاحة! راجعي الكارت واسألي الاستقبال عن شروط استخدامها.":"You have a reward available. Check your card and ask reception about redemption conditions.") : pointsMode ? (arabic ? `عندك مكافأة متاحة في ${business}! افتح كارتك واختار مكافأتك.` : `You have a reward available at ${business}! Open your card to choose it.`) : arabic ? `مكافأتك جاهزة: ${data.cafe.rewardName}! عدّي على ${business} عشان تستلمها.` : `Your reward is ready: ${data.cafe.rewardName}! Visit ${business} to redeem it.`).slice(0, 180)); resetReview(); }}><Gift size={15}/>{" " + t("Reward reminder")}</button>}{!pharmacy && <button className={secondary} disabled={!!busy} onClick={() => { setMessage(birthdayWishMessage(business, arabic)); resetReview(); }}><Cake size={15}/>{" " + t("Birthday wish")}</button>}<button className={secondary} disabled={!!busy} onClick={() => { setMessage((arabic ? `وحشتنا! كارت الولاء بتاع ${business} جاهز لزيارتك الجاية.` : `We miss you! Your ${business} loyalty card is ready for your next visit.`).slice(0, 180)); resetReview(); }}><Clock3 size={15}/>{" " + t("Welcome back")}</button></div>
+        {hybridMode && <div className="mt-5 rounded-2xl border border-[#d5e2d6] bg-[#f0f5ed] p-4 text-[#193e33]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold"><span>{arabic?"معاينة":"Message preview"}</span><span>{selected.length} / {MAX_CAMPAIGN_RECIPIENTS} · {t(chosenSegment.label)}</span></div>
+          <p dir="auto" className="mt-3 whitespace-pre-wrap wrap-anywhere text-sm">{message.trim() || (arabic?"اكتب رسالتك لمعاينتها هنا.":"Your message will appear here.")}</p>
+        </div>}
         <p className="mt-3 text-xs leading-5 text-[var(--wallet-muted,#71717a)]">{t("Select at least one member and write a message to review it.")}</p>
         <ActionButton
           className={`${primary} mt-5 w-full sm:w-auto`}

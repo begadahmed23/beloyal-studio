@@ -138,6 +138,7 @@ export function Editor({
     [error, showError] = useState(""),
     [platform, show] = useState("Web"),
     [now] = useState(() => Date.now());
+  const changed = JSON.stringify(r) !== JSON.stringify(rules);
   function commit() {
     if (!validDiscounts(r)) {
       showError(
@@ -150,9 +151,10 @@ export function Editor({
     save(r);
   }
   return (
-    <div>
-      <div className="line">
-        <h3>Programme settings</h3>
+    <div className="programme-editor">
+      <div className="line programme-intro">
+        <div><h3>Loyalty programme</h3>
+        <p>Standard members collect stamps. Gold members earn points on packages.</p></div>
         {error && <p role="alert">{error}</p>}
         {studioAccess &&
           pilates &&
@@ -174,38 +176,104 @@ export function Editor({
             <button onClick={() => setPreset(true)}>Load OJA preset</button>
           ))}
       </div>
-      <details className="box" name="hybrid-editor">
-        <summary>
-          Reception bonus limit · {r.receptionDailyLimit || "Off"}
-        </summary>
-        <p>
-          Extra points per member per day across all branches. Set to zero to
-          turn off. Automatic bonuses are separate. Only owners can deduct
-          points.
-        </p>
-        <label>
-          Daily points per member
-          <input
-            type="number"
-            min={0}
-            max={10000}
-            value={r.receptionDailyLimit}
-            onChange={(e) =>
-              set({ ...r, receptionDailyLimit: Number(e.target.value) })
+      <h4>Membership rules</h4>
+      {Object.entries({
+        "Stamp rules": ["target", "cycleDays", "welcomeOnJoin"],
+        "Points earning & expiry": ["rate", "months", "pointValue"],
+        "Package activation": [
+          "firstOnVisit",
+          "queueOnVisit",
+          "packageExceptions",
+        ],
+      }).map(([title, keys]) => (
+        <details className="box" name="hybrid-editor" key={title}>
+          <summary><span>{title}<em>{title==="Stamp rules" ? r.target+" stamps · "+r.cycleDays+" days" : title==="Points earning & expiry" ? r.rate+" pts per EGP 100 · "+r.months+" months" : "Start dates, renewals and exceptions"}</em></span></summary>
+          <div className="gridx">
+            {fields(
+              Object.fromEntries(keys.map((k) => [k, r[k as keyof Rules]])),
+              (k, v) => set({ ...r, [k]: v }),
+            )}
+          </div>
+        </details>
+      ))}
+      <h4>Packages & rewards</h4>
+      {(["packages", "milestones", "shop"] as const).map((k) => (
+        <details className="box" name="hybrid-editor" key={k}>
+          <summary>
+            {
+              {
+                packages: "Package catalogue",
+                milestones: "Stamp milestones",
+                shop: "Points store",
+              }[k]
+            }{" "}
+            · {r[k].filter(item=>item.enabled).length} active
+          </summary>
+          {r[k].map((item, i) => (
+            <details className="reward-entry" key={i}>
+              <summary>
+                <span>
+                  {"name" in item ? item.name : item.sessions + " sessions"}
+                </span>
+                <b>
+                  {!item.enabled
+                    ? "Off"
+                    : "cost" in item
+                      ? item.cost + " pts"
+                      : "stamp" in item
+                        ? "Stamp " + item.stamp
+                        : item.days + " days"}
+                </b>
+              </summary>
+              <div className="gridx">
+                {fields(item, (field, value) =>
+                  set({
+                    ...r,
+                    [k]: r[k].map((x, j) =>
+                      j === i
+                        ? {
+                            ...x,
+                            [field]: value,
+                            ...(field === "type" &&
+                            "type" in x &&
+                            discountUnit(x.type) !== discountUnit(String(value))
+                              ? { value: 0 }
+                              : {}),
+                          }
+                        : x,
+                    ),
+                  }),
+                )}
+              </div>
+              {"type" in item && item.type === "friend" && (
+                <p>
+                  Staff apply this percentage to the friend’s first session at
+                  the desk.
+                </p>
+              )}
+            </details>
+          ))}
+          <button
+            type="button"
+            onClick={() =>
+              set({ ...r, [k]: [...r[k], { ...oja[k][0], enabled: false }] })
             }
-          />
-        </label>
-        <button className="active" type="button" onClick={commit}>
-          Save programme
-        </button>
-      </details>
+          >
+            {k === "packages"
+              ? "Add package"
+              : k === "shop"
+                ? "Add reward"
+                : "Add milestone"}
+          </button>
+        </details>
+      ))}
+      <h4>Bonus points</h4>
       <details className="box" name="hybrid-editor">
         <summary>
           Automatic bonuses · {r.bonuses.filter((b) => b.enabled).length} on
         </summary>
         <p>
-          Members earn {r.rate} points per EGP 100 of the original price.
-          Bonuses below stack. No manual entry is needed.
+          New rules start off. Turn a rule on and save. From then on, each qualifying purchase or visit adds points automatically. Bonuses can stack. Signing up with a referral code alone earns no points.
         </p>
         {r.bonuses.map((b, i) => {
           const update = (patch: Partial<typeof b>) =>
@@ -216,12 +284,10 @@ export function Editor({
               ),
             });
           return (
-            <div key={i} className="package-row">
+            <details key={i} className="package-row bonus-rule" open={i>=rules.bonuses.length}>
+              <summary>{bonusTitles[b.kind]} {b.kind==="monthly" && "· "+b.threshold+" sessions"} <b>{b.enabled ? "+"+b.amount+" pts" : "Off"}</b></summary>
               <div className="line">
-                <b>
-                  {bonusTitles[b.kind]}{" "}
-                  {b.kind === "monthly" && "· " + b.threshold + " sessions"}
-                </b>
+                <span>Apply automatically</span>
                 <label>
                   <input
                     type="checkbox"
@@ -267,7 +333,7 @@ export function Editor({
               >
                 Remove rule
               </button>
-            </div>
+            </details>
           );
         })}
         <label>
@@ -309,29 +375,52 @@ export function Editor({
               ))}
           </select>
         </label>
-        <button className="active" type="button" onClick={commit}>
-          Save programme
-        </button>
       </details>
-      {Object.entries({
-        "Stamp rules": ["target", "cycleDays", "welcomeOnJoin"],
-        "Points earning & expiry": ["rate", "months", "pointValue"],
-        "Package activation": [
-          "firstOnVisit",
-          "queueOnVisit",
-          "packageExceptions",
-        ],
-      }).map(([title, keys]) => (
-        <details className="box" name="hybrid-editor" key={title}>
-          <summary>{title}</summary>
-          <div className="gridx">
-            {fields(
-              Object.fromEntries(keys.map((k) => [k, r[k as keyof Rules]])),
-              (k, v) => set({ ...r, [k]: v }),
-            )}
-          </div>
-        </details>
-      ))}
+      <details className="box" name="hybrid-editor">
+        <summary>
+          Reception bonus limit · {r.receptionDailyLimit || "Off"}
+        </summary>
+        <p>
+          Extra points per member per day across all branches. Set to zero to
+          turn off. Automatic bonuses are separate. Only owners can deduct
+          points.
+        </p>
+        <label>
+          Daily points per member
+          <input
+            type="number"
+            min={0}
+            max={10000}
+            value={r.receptionDailyLimit}
+            onChange={(e) =>
+              set({ ...r, receptionDailyLimit: Number(e.target.value) })
+            }
+          />
+        </label>
+      </details>
+      <h4>Member updates</h4>
+      <details className="box" name="hybrid-editor">
+        <summary><span>Wallet messages<em>Text for purchases, visits and rewards</em></span></summary>
+        <div className="gridx">
+          {fields(
+            {
+              activationMessage: r.activationMessage,
+              freezeMessage: r.freezeMessage,
+              resumeMessage: r.resumeMessage,
+              extendMessage: r.extendMessage,
+            },
+            (k, v) => set({ ...r, [k]: v }),
+          )}
+          {fields(
+            Object.fromEntries(
+              Object.entries(r.messages).filter(
+                ([key]) => !["expiry", "inactive"].includes(key),
+              ),
+            ),
+            (k, v) => set({ ...r, messages: { ...r.messages, [k]: v } }),
+          )}
+        </div>
+      </details>
       {studioAccess && (
         <>
           {["Web", "Apple Wallet", "Google Wallet"].map((p) => (
@@ -436,101 +525,10 @@ export function Editor({
           </div>
         </>
       )}{" "}
-      {(["packages", "milestones", "shop"] as const).map((k) => (
-        <details className="box" name="hybrid-editor" key={k}>
-          <summary>
-            {
-              {
-                packages: "Package catalogue",
-                milestones: "Stamp milestones",
-                shop: "Points store",
-              }[k]
-            }{" "}
-            · {r[k].length}
-          </summary>
-          {r[k].map((item, i) => (
-            <details className="reward-entry" key={i}>
-              <summary>
-                <span>
-                  {"name" in item ? item.name : item.sessions + " sessions"}
-                </span>
-                <b>
-                  {!item.enabled
-                    ? "Off"
-                    : "cost" in item
-                      ? item.cost + " pts"
-                      : "stamp" in item
-                        ? "Stamp " + item.stamp
-                        : item.days + " days"}
-                </b>
-              </summary>
-              <div className="gridx">
-                {fields(item, (field, value) =>
-                  set({
-                    ...r,
-                    [k]: r[k].map((x, j) =>
-                      j === i
-                        ? {
-                            ...x,
-                            [field]: value,
-                            ...(field === "type" &&
-                            "type" in x &&
-                            discountUnit(x.type) !== discountUnit(String(value))
-                              ? { value: 0 }
-                              : {}),
-                          }
-                        : x,
-                    ),
-                  }),
-                )}
-              </div>
-              {"type" in item && item.type === "friend" && (
-                <p>
-                  Staff apply this percentage to the friend’s first session at
-                  the desk.
-                </p>
-              )}
-            </details>
-          ))}
-          <button
-            type="button"
-            onClick={() =>
-              set({ ...r, [k]: [...r[k], { ...oja[k][0], enabled: false }] })
-            }
-          >
-            {k === "packages"
-              ? "Add package"
-              : k === "shop"
-                ? "Add reward"
-                : "Add milestone"}
-          </button>
-        </details>
-      ))}
-      <details className="box" name="hybrid-editor">
-        <summary>Wallet messages</summary>
-        <div className="gridx">
-          {fields(
-            {
-              activationMessage: r.activationMessage,
-              freezeMessage: r.freezeMessage,
-              resumeMessage: r.resumeMessage,
-              extendMessage: r.extendMessage,
-            },
-            (k, v) => set({ ...r, [k]: v }),
-          )}
-          {fields(
-            Object.fromEntries(
-              Object.entries(r.messages).filter(
-                ([key]) => !["expiry", "inactive"].includes(key),
-              ),
-            ),
-            (k, v) => set({ ...r, messages: { ...r.messages, [k]: v } }),
-          )}
-        </div>
-      </details>
-      <button className="active" type="button" onClick={commit}>
-        Save programme
-      </button>
+      <div className={changed ? "programme-save dirty" : "programme-save"}>
+        <span>{changed ? "Unsaved changes" : "Up to date"}</span>
+        <button className="active" type="button" disabled={!changed} onClick={commit}>Save programme</button>
+      </div>
     </div>
   );
 }
