@@ -1,3 +1,5 @@
+import { rewardScan } from "@/lib/hybrid/reward-scan";
+import { verifyReward } from "@/lib/hybrid/reward-qr";
 import { put } from "@vercel/blob";
 import sharp from "sharp";
 import { NextRequest, NextResponse } from "next/server";
@@ -73,19 +75,23 @@ async function handle(req: NextRequest) {
   );
   if (!admin && !locations.length)
     return json({ error: "Assigned branch required" }, 403);
+  const scan = rewardScan(token ?? "");
   if (req.method === "GET") {
     const members =
       studio || (!owner && !token)
         ? []
         : await prisma.customer.findMany({
-            where: { cafeId: id, ...(token ? { publicToken: token } : {}) },
-            select: { id: true, name: true, memberNumber: true, createdAt:true,phone:true,instagram:true },
+            where: { cafeId: id, ...(scan ? { memberNumber: scan.memberNumber } : token ? { publicToken: token } : {}) },
+            select: { updatedAt: true, id: true, name: true, memberNumber: true, createdAt:true,phone:true,instagram:true },
           });
+    if (scan && (!members[0] || !verifyReward(token!, id, members[0], rulesSchema.parse(rules))))
+      return json({ error: "Reward QR expired or changed. Ask for a fresh QR." }, 409);
     if (token && !members.length)
       return json({ error: "Member not found" }, 404);
     const events = members.length ? await stream(prisma, id) : [],
       states = replay(events, Date.now());
     return json({
+      rewardIndex: scan?.index,
       rules: rulesSchema.parse(rules),
       version,
       locations,
@@ -193,7 +199,7 @@ async function handle(req: NextRequest) {
         ),
       "Owner required",
     );
-    if (!owner)
+    if (!owner && !scan)
       check(
         token &&
           (await prisma.customer.findFirst({
@@ -214,6 +220,7 @@ async function handle(req: NextRequest) {
         b.code,
         owner ? user.id : undefined,
         !owner ? user.id : undefined,
+        scan ? token! : undefined,
       ),
     );
     ids.forEach(scheduleWalletUpdate);

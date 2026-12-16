@@ -475,3 +475,34 @@ test("OJA explains each reward in a compact sentence, including the 580-point ba
    a.ok(card.studioNote.length<=60);
  }
 });
+
+test("Member QR binds one reward to the shop, member, balance revision and checkout", () => {
+  const { issueReward, verifyReward } = moduleAt("reward-qr");
+  const before = process.env.BETTER_AUTH_SECRET;
+  process.env.BETTER_AUTH_SECRET = "fixture-only";
+  try {
+    const card = { id: "a", memberNumber: "BL-ABCD0123", updatedAt: new Date(t) };
+    for (const [index,kind] of [[0,"purchase"],[2,"redeem"],[4,"redeem"]]) {
+      const qr = issueReward("oja", card, oja, index, t);
+      const op = command.parse({ kind, shop: [index] });
+      const verify = (changes = {}) => verifyReward(qr,"oja",card,oja,{...op,...changes},t+1);
+      a.ok(verifyReward(qr,"oja",card,oja,undefined,t));
+      a.ok(verify());
+      a.equal(verify({shop:[index,1]}),false);
+      a.equal(verify({shop:[1]}),false);
+      a.equal(verify({kind:"single"}),false);
+      a.equal(verify({gifts:["extra"]}),false);
+      a.equal(verifyReward(qr,"other",card,oja,op,t),false);
+      a.equal(verifyReward(qr,"oja",{...card,updatedAt:new Date(t+1)},oja,op,t),false);
+      a.equal(verifyReward(qr,"oja",{...card,id:"b"},oja,op,t),false);
+      a.equal(verifyReward(qr,"oja",card,oja,op,t+300000),false);
+      a.equal(verifyReward(qr.replace(String(t+300000),String(t+299999)),"oja",card,oja,op,t),false);
+      const changed = structuredClone(oja);
+      changed.shop[index].cost++;
+      a.equal(verifyReward(qr,"oja",card,changed,op,t),false);
+    }
+  } finally {
+    if (before === undefined) delete process.env.BETTER_AUTH_SECRET;
+    else process.env.BETTER_AUTH_SECRET = before;
+  }
+});

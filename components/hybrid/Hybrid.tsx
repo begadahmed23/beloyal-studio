@@ -1,4 +1,5 @@
 "use client";
+import { rewardScan, rewardTask as usage } from "@/lib/hybrid/reward-scan";
 import { useRef, useEffect, useState, useCallback } from "react";
 import {
   Users,
@@ -51,6 +52,7 @@ type Person = {
   m: Member;
 };
 type Data = {
+  rewardIndex?: number;
   members: Person[];
   locations: { id: string; name: string }[];
   enabled: boolean;
@@ -334,6 +336,14 @@ export default function Hybrid({
       const result = await res.json();
       tell(res.ok ? "Saved successfully" : result.error || "Unable to save");
       if (res.ok || res.status === 409) {
+        if (rewardScan(token)) {
+          scan("");
+          pick("");
+          set(undefined);
+          if (res.ok) tell("Reward confirmed · Points updated");
+          window.scrollTo({ top: 0 });
+          return;
+        }
         const fresh = await load();
         if (res.ok && fresh && "key" in body) {
           const current = fresh.members.find((x) => x.id === selected)?.m;
@@ -374,16 +384,17 @@ export default function Hybrid({
   }
   function scanned(value: string) {
     const code = parseLoyaltyScan(value);
-    if (code?.kind !== "member") {
-      tell("Scan a membership QR");
+    const input = rewardScan(value.trim()) ? value.trim() : code?.kind === "member" ? code.token : "";
+    if (!input) {
+      tell("Scan a membership or reward QR");
       return;
     }
 
     tell("");
     pick("");
     set(undefined);
-    if (token === code.token) void load();
-    else scan(code.token);
+    if (token === input) void load();
+    else scan(input);
   }
   const d = data,
     r = d?.rules,
@@ -504,7 +515,7 @@ export default function Hybrid({
                 autoFocus
                 name="qr"
                 aria-label="Scan member"
-                placeholder="Scan membership QR and press Enter"
+                placeholder="Scan member or reward QR"
               />
             </form>
           )}
@@ -854,9 +865,10 @@ function Checkout({
     r = d.rules,
     active = m.packs.find((p) => occupiesSlot(p, t)),
     queued = m.packs.find((p) => !p.start),
-    pack = active ?? queued;
+    pack = active ?? queued,
+    chosen = d.rewardIndex === undefined ? undefined : r.shop[d.rewardIndex];
   const [gifts, select] = useState<string[]>([]),
-    [shop, buy] = useState<number[]>([]),
+    [shop, buy] = useState<number[]>(d.rewardIndex === undefined ? [] : [d.rewardIndex]),
     [price, amount] = useState(""),
     [discount, cut] = useState(""),
     [index, change] = useState(r.packages.findIndex((p) => p.enabled)),
@@ -877,12 +889,6 @@ function Checkout({
     ...shop.map((i) => r.shop[i]),
   ];
   const spending = shop.reduce((n, i) => n + r.shop[i].cost, 0);
-  const usage = (type: string) =>
-    ["first", "package"].includes(type)
-      ? "purchase"
-      : type === "single"
-        ? "single"
-        : "redeem";
   const matches = (kind: string) =>
     selectedRewards.every((g) => usage(g.type) === kind) &&
     spending <= balance(m, t);
@@ -901,7 +907,7 @@ function Checkout({
     );
   const referral = referralTarget(code, true);
   const gold = m.tier === "gold";
-  const [view, setTask] = useState("");
+  const [view, setTask] = useState<string>(chosen ? (usage(chosen.type) === "redeem" ? "store" : usage(chosen.type)) : "");
   const panel = useRef<HTMLDivElement>(null);
   const previousView = useRef("");
   useEffect(() => {
@@ -1000,7 +1006,7 @@ function Checkout({
             {pending.op.repeat && (
               <p>Another visit today. Count this as a separate session?</p>
             )}
-            {!!(pending.op.shop?.length || pending.op.gifts?.length) && (
+            {!chosen && !!(pending.op.shop?.length || pending.op.gifts?.length) && (
               <label>
                 Ask the member to open their web card and tap “Show redemption
                 code”. Enter the 8 digits to confirm this gift.
@@ -1209,9 +1215,10 @@ function Checkout({
       {!!task && (
         <section key={view} className="checkout-action">
           <div className="action-heading" data-panel-title tabIndex={-1}>
+            {chosen ? <strong>Member selected · {chosen.name} · {chosen.cost} pts</strong> :
             <button disabled={busy} onClick={() => openAction("")}>
               <ArrowLeft size={16}/> All actions
-            </button>
+            </button>}
             <small>{u.name} · {u.memberNumber} · {balance(m,t)} pts</small>
             <h3>{task === "single" ? "Add stamp" : task === "purchase"
               ? (m.packs.length ? "Renew package" : "Sell package")
@@ -1337,7 +1344,7 @@ function Checkout({
                     />
                   </label>
               )}
-              {((!gold && task === "redeem") ||
+              {!chosen && ((!gold && task === "redeem") ||
                 valid.some(
                   (g) => task === "redeem" || task === usage(g.type),
                 )) && (
@@ -1422,7 +1429,7 @@ function Checkout({
               )}
               {
                 <>
-                  {(gold || view === "store" || task === "purchase") &&
+                  {!chosen && (gold || view === "store" || task === "purchase") &&
                     r.shop.some((s) => s.enabled && usage(s.type) === task) && (
                       <details open={task === "redeem"}>
                         <summary>Spend points · {shop.length} selected</summary>

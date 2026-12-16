@@ -1,3 +1,5 @@
+import { issueReward } from "@/lib/hybrid/reward-qr";
+import { balance } from "@/lib/hybrid/engine";
 import { signWatch, verifyWatch } from "@/lib/hybrid/live";
 import { createHash } from "node:crypto";
 import { getRewardName } from "@/lib/business/terminology";
@@ -138,6 +140,18 @@ export async function GET(
         customer.cafe.feedbackEnabled ??
         customer.cafe.businessType === "CAFE",
     };
+
+    const selection = request.nextUrl.searchParams.get("reward");
+    if (selection !== null) {
+      if (cafe.loyaltyMode !== "HYBRID" || !/^\d{1,2}$/.test(selection))
+        return jsonResponse({ message: "Invalid reward" }, 400);
+      const { m, r } = await (await import("@/lib/hybrid/store")).readMember(cafe.id, customer.id);
+      const index = Number(selection), reward = r.shop[index], now = Date.now();
+      if (!reward?.enabled || reward.cost > balance(m, now) ||
+          (reward.type === "first" && m.packs.length))
+        return jsonResponse({ message: "Reward unavailable. Refresh your card." }, 409);
+      return jsonResponse({ qr: issueReward(cafe.id, customer, r, index, now), reward, points: balance(m, now) });
+    }
 
     const birthdayRewardYear = currentYearInTimezone(
       cafe.timezone?.trim() || "Africa/Cairo",

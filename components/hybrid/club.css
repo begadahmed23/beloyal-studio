@@ -743,3 +743,18 @@ html:has(.oja-modal[open]) {overflow:hidden}
 }
 @keyframes oja-arrive {from {opacity:0;transform:translateY(18px) scale(.97)}}
 @keyframes oja-slide {from {opacity:0;transform:translateX(var(--shift)) scale(.98)}}
+
+.clubinfo .choose-reward {display:block;width:100%;margin:14px 0;border-radius:30px;padding:14px}
+.clubinfo .member-rewards {
+  margin:auto;width:min(92vw,410px);max-height:85dvh;overflow:auto;
+  border:0;border-radius:26px;background:#faf9ef;color:#193f34;
+  text-align:center;padding:20px;overscroll-behavior:contain;
+}
+.member-rewards::backdrop {background:#0d291fc2}
+.member-rewards header {display:flex;justify-content:space-between;align-items:center}
+.member-rewards h2 {font:normal 26px/1.15 Georgia,serif;margin:18px 0 8px}
+.member-rewards > svg {display:block;margin:16px auto;height:auto;background:white;padding:26px;box-sizing:content-box;max-width:calc(100% - 52px)}
+.clubinfo .reward-option {width:100%;text-align:start;margin:6px 0;padding:15px;border-radius:17px}
+.reward-option small,.reward-option strong {display:block;margin-top:5px}
+.club .reward-option strong {color:#ffe2a6;font:600 14px system-ui;margin:6px 0 0}
+.clubinfo .reward-option:disabled,.clubinfo .reward-option:disabled strong {background:white;color:#53665e;cursor:default}

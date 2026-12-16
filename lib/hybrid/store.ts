@@ -1,5 +1,6 @@
 import { referralTarget } from "./referral";
 import { isDeepStrictEqual } from "node:util";
+import { verifyReward } from "./reward-qr";
 import { confirmCode } from "./confirmation";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -51,6 +52,7 @@ export async function record(
   code?: string,
   ownerId?: string,
   cashierId?: string,
+  rewardQr?: string,
 ) {
   await tx.$queryRaw`SELECT "cafeId" FROM "HybridConfig" WHERE "cafeId"=${cafeId} FOR UPDATE`;
   const cfg = await tx.hybridConfig.findUniqueOrThrow({
@@ -142,7 +144,10 @@ export async function record(
     );
     return [];
   }
-  if (op.shop.length || op.gifts.length)
+  if (rewardQr) {
+    check(verifyReward(rewardQr, cafeId, customer, rulesSchema.parse(cfg.rules), op),
+      "Reward QR expired or changed. Ask for a fresh QR.");
+  } else if (op.shop.length || op.gifts.length)
     check(
       confirmCode(code ?? "", who, customer.updatedAt),
       "Invalid or expired reward code",
@@ -221,7 +226,7 @@ export async function record(
       data: {
         stamps: state.stamps,
         pointsBalance: balance(state, at),
-        updatedAt: new Date(at),
+        updatedAt: new Date(id === who ? Math.max(at, +customer.updatedAt + 1) : at),
       },
     });
     await tx.hybridActive.deleteMany({ where: { cafeId, customerId: id } });

@@ -1,4 +1,5 @@
 "use client";
+import { MemberRewards } from "./MemberRewards";
 import { ribbon, champagnePaper, champagneSilk } from "@/lib/hybrid/ribbon";
 import { pointSource, condition } from "@/lib/hybrid/bonus";
 import { useState } from "react";
@@ -285,6 +286,8 @@ export function ClubCard({
           <b>
             {balance(m, now)} points · {m.stamps} stamps
           </b>
+          <MemberRewards key={m.history.length + "-" + balance(m, now)} token={token}
+            shop={r.shop} points={balance(m, now)} hasPackage={!!m.packs.length} />
           {available(m, now).map((g) => (
             <p key={g.key}>
               {g.name} · until {date(g.end, zone)}
@@ -314,16 +317,6 @@ export function ClubCard({
                 <p key={l.key}>
                   {pointSource(l.source)} · {l.left} points ·{" "}
                   {date(l.end, zone)}
-                </p>
-              ))}
-          </details>
-          <details>
-            <summary>Rewards store</summary>
-            {r.shop
-              .filter((s) => s.enabled)
-              .map((s, i) => (
-                <p key={i}>
-                  {s.cost} pts · {s.name}
                 </p>
               ))}
           </details>
