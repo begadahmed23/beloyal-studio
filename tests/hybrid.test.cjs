@@ -192,7 +192,9 @@ test("All OJA terms snapshot at sale, no clock or reminder until first attendanc
     const m = s.add("purchase", { index });
     a.equal(status(m.packs[0], t), "Awaiting activation");
     a.equal(m.packs[0].end, 0);
-    a.equal(display(m, oja, t).expiry, p.days + " days from first session");
+    a.equal(display(m, oja, t).expiry, "Awaiting activation");
+    a.equal(display(m, oja, t).expiryLabel, "Expires");
+    a.equal(display(m, oja, t).detail, "0 attended · "+p.sessions+" left");
     a.equal(reminders(m, oja, t, "Africa/Cairo").length, 0);
     a.equal(s.read(t + 200 * day).packs[0].used, 0);
     const start = t + 200 * day;
@@ -209,6 +211,8 @@ test("All OJA terms snapshot at sale, no clock or reminder until first attendanc
     const n = replay(rows, start).get("a");
     a.equal(n.packs[0].used, 1);
     a.equal(n.packs[0].end, start + p.days * day);
+    a.equal(display(n,oja,start).detail,"1 attended · "+(p.sessions-1)+" left");
+    a.equal(display(n,oja,start).expiry,moduleAt("display").date(start+p.days*day));
     a.equal(n.packs[0].start, start);
     a.equal(n.stamps, 0);
     a.match(n.message, /activated/);

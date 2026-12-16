@@ -32,6 +32,17 @@ export function ClubCard({
 }) {
   const [copy, setCopy] = useState("Copy referral link");
   const d = display(m, r, now, zone);
+  const goldBand = d.gold && d.logo === "/brands/oja/logo.jpg";
+  const sessions = d.pack?.sessions ?? 0;
+  const band = goldBand && (
+    <div role="img" aria-label={d.detail} style={{
+      position:"relative",aspectRatio:"1125 / 369",containerType:"inline-size",
+      background:`center / cover url("data:image/svg+xml,${encodeURIComponent(ribbon(true,sessions,d.pack?.used??0))}")`,
+      margin:platform==="Apple Wallet"?"18px -24px":"16px 0",borderRadius:platform==="Apple Wallet"?0:14,
+    }}>
+      <span style={{position:"absolute",insetInline:0,top:!sessions?"50%":sessions>12?"37%":"41%",transform:"translateY(-50%)",textAlign:"center",fontSize:sessions>12?"4.7cqw":"5.4cqw",color:"#FFE3A2"}}>{d.detail}</span>
+    </div>
+  );
   if (platform === "Apple Wallet") {
     const oja = d.logo === "/brands/oja/logo.jpg";
     const champagne =
@@ -77,7 +88,7 @@ export function ClubCard({
               </p>
             </div>
           </header>
-          <div style={{ textAlign: "center", paddingBlock: 28, ...(grid ? {display:"flex",flexDirection:"column" as const} : {}), ...(oja && d.gold ? {margin:"18px -24px", padding:"18px 32px 25px", color:ink, backgroundImage:`url("data:image/svg+xml,${encodeURIComponent(ribbon(d.gold))}")`,backgroundSize:"100% 100%"} : {}) }}>
+          {band || <div style={{ textAlign: "center", paddingBlock: 28, ...(grid ? {display:"flex",flexDirection:"column" as const} : {}) }}>
             <small style={{visibility:oja && d.gold ? "hidden":"visible"}}>
               {d.gold
                 ? "Package balance"
@@ -123,7 +134,7 @@ export function ClubCard({
                 ))
               )}
             </div>
-          </div>
+          </div>}
           <header>
             <div>
               <small>Member</small>
@@ -257,12 +268,13 @@ export function ClubCard({
             </div>
           )}
           <div className="terms">
-            <p>{d.detail}</p>
+            {(!band || google) && <p>{d.detail}</p>}
             <p>
               {d.expiryLabel} · {d.expiry}
             </p>
           </div>
         </section>
+        {!google && band}
         <div className="code">
           <QRCode
             fgColor={d.logo === "/brands/oja/logo.jpg" ? "#183A30" : "#000000"}

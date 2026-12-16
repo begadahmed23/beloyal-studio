@@ -161,10 +161,16 @@ export async function createAppleWalletPass(
     const line=detail.replace(/^(Frozen|Awaiting activation) · /,"");
     const crest=ojaLogo&&gold;
     const standard=ojaLogo&&!gold;
+    if(crest){
+      const band=ribbon(true,total,pack?.used??0);
+      return sharp(Buffer.from(band)).composite([
+        {input:await textImage(line,880,total>12?43:51,"#FFE3A2"),left:122,top:!total?159:total>12?114:128},
+      ]).png().toBuffer();
+    }
     const grid=standard&&total>=7&&total<=12;
     const columns=Math.ceil(total/2);
-    const ink=crest?"#F8D996":grid?"#FFFFEB":foreground;
-    const surface=crest||grid?"#12392F":background;
+    const ink=grid?"#FFFFEB":foreground;
+    const surface=grid?"#12392F":background;
     const steps=Array.from({length:Math.min(total,30)},(_,i)=>{
       const gift=!gold&&rewards.some(g=>g.stamp===i+1);
       const filled=i<count;
@@ -176,7 +182,7 @@ export async function createAppleWalletPass(
       <path stroke-linecap="round" stroke-linejoin="round" stroke="${filled?surface:ink}" opacity="${filled||gift?1:grid?0:.32}" fill="none" d="${gift?"M20 7Q21 17 31 18Q21 19 20 29Q19 19 9 18Q19 17 20 7Z":filled?"M12 18L18 24L28 12":"M15 18H25"}"/></g>`;
     }).join("");
     const progress=total>30?`<rect width="920" y="10" height="14" fill="${ink}" opacity=".2"/><rect width="${920*count/total}" y="10" height="14" fill="${ink}"/>`:steps;
-    const canvas=crest?sharp(Buffer.from(ribbon(gold))):sharp({create:{width:1125,height:369,channels:4,background}});
+    const canvas=sharp({create:{width:1125,height:369,channels:4,background}});
     if(grid){
       const band=await sharp(Buffer.from(ribbon(false))).resize(1125,226,{fit:"fill"}).png().toBuffer();
       const marks=`<svg xmlns="http://www.w3.org/2000/svg" width="960" height="188" viewBox="-10 0 ${columns*60} 82">${steps}</svg>`;
@@ -188,8 +194,8 @@ export async function createAppleWalletPass(
       ]).png().toBuffer();
     }
     return canvas.composite([
-      ...(!crest?[{input:await textImage(ojaLogo?Array.from(caption).join(" "):caption,650,29,ink),left:237,top:total?57:94}]:[]),
-      {input:await textImage(crest?detail:line,900,ojaLogo?51:gold?76:54,ink),left:112,top:crest?(total?131:158):total?119:174},
+      {input:await textImage(ojaLogo?Array.from(caption).join(" "):caption,650,29,ink),left:237,top:total?57:94},
+      {input:await textImage(line,900,ojaLogo?51:gold?76:54,ink),left:112,top:total?119:174},
       ...(total?[{input:Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="920" height="86" viewBox="0 0 ${total>30?920:total*40} 36">${progress}</svg>`),left:102,top:225}]:[])
     ]).png().toBuffer();
   };
@@ -249,6 +255,8 @@ export async function createAppleWalletPass(
   if(hybrid){
     pass.headerFields.push({key:"membership",label:(ojaLogo?hybrid.title.replace(/^OJA\s+/i,""):hybrid.title).toUpperCase(),value:hybrid.value+(hybrid.gold?" pts":" stamps")});
     pass.secondaryFields.push({key:"name",label:"MEMBER",value:member.name},{key:"expiry",label:(hybrid.expiryLabel??"Expires").toUpperCase(),value:hybrid.expiry})
+    if(ojaLogo && hybrid.gold && hybrid.pack && !hybrid.pack.start)
+      pass.backFields.push({key:"activation",label:"PACKAGE VALIDITY",value:hybrid.pack.days+" days from first session"});
     pass.backFields.push({key:"club",label:"CLUB UPDATE",value:hybrid.message||hybrid.title,changeMessage:"%@"},{key:"online",label:"Rewards and history",value:cardUrl},{key:"news",label:"NEWS",value:walletCampaignFieldValue(message),changeMessage:"%@"})
     pass.setBarcodes({format:"PKBarcodeFormatQR",message:"BL:"+member.publicToken,messageEncoding:"iso-8859-1",altText:member.memberNumber})
     return pass.getAsBuffer()

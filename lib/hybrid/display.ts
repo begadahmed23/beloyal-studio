@@ -28,6 +28,8 @@ export function display(m: Member, r: Rules, t: number, zone?: string) {
     target = m.stamps ? m.target : r.target;
   const pack =
     m.packs.find((p) => occupiesSlot(p, t)) ?? m.packs.find((p) => !p.start);
+  const ojaGold = gold && d.logo === "/brands/oja/logo.jpg";
+  const waiting = ojaGold && pack && !pack.start && pack.frozenAt === undefined;
   const milestones = m.stamps ? m.milestones : r.milestones;
   const firstOnly = !gold && m.packs.length > 0
     ? milestones.find(g => g.enabled && g.type === "first" && g.stamp > m.stamps)
@@ -50,10 +52,12 @@ export function display(m: Member, r: Rules, t: number, zone?: string) {
       ? balance(m, t).toLocaleString("en-US")
       : m.stamps + " / " + target,
     expiryLabel:
-      gold && pack && (!pack.start || pack.frozenAt !== undefined)
+      waiting ? "Expires" : gold && pack && (!pack.start || pack.frozenAt !== undefined)
         ? "Validity"
         : "Expires",
-    detail: gold
+    detail: ojaGold && pack
+      ? pack.used + " attended · " + (pack.sessions - pack.used) + " left"
+      : gold
       ? pack
         ? (pack.frozenAt !== undefined
             ? "Frozen · "
@@ -70,6 +74,6 @@ export function display(m: Member, r: Rules, t: number, zone?: string) {
         : m.stamps === target
           ? "Cycle complete"
           : "Collect stamps",
-    expiry: gold ? (pack ? validity(pack, zone) : "—") : date(m.end, zone),
+    expiry: waiting ? "Awaiting activation" : gold ? (pack ? validity(pack, zone) : "—") : date(m.end, zone),
   };
 }

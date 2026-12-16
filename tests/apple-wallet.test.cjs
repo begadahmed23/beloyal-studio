@@ -835,7 +835,7 @@ test("Alma updates the count silently when a missing-medication alert takes prio
 });
 test('Hybrid signs both tiers with same serial, QR, update service and custom message',async()=>{
  for(const gold of [false,true]){
- const h={title:gold?'OJA Gold Club':'OJA Standard Club',paper:gold?'#EBD5A5':'#FFFFEB',ink:gold?'#213F35':'#486A59',logo:'/brands/oja/logo.jpg',gold,value:gold?'680':'4 / 10',label:gold?'Points':'Stamps',target:10,stamps:4,rewards:[{stamp:3}],pack:gold?{sessions:8,used:1,start:1}:undefined,detail:gold?'7 of 8 sessions left':'Free grip socks · Stamp 5',message:'Visit recorded',expiryLabel:gold?'Validity':'Expires',expiry:gold?'Paused':'1 Jan'}
+ const h={title:gold?'OJA Gold Club':'OJA Standard Club',paper:gold?'#EBD5A5':'#FFFFEB',ink:gold?'#213F35':'#486A59',logo:'/brands/oja/logo.jpg',gold,value:gold?'680':'4 / 10',label:gold?'Points':'Stamps',target:10,stamps:4,rewards:[{stamp:3}],pack:gold?{sessions:8,used:1,start:1}:undefined,detail:gold?'1 attended · 7 left':'Free grip socks · Stamp 5',message:'Visit recorded',expiryLabel:gold?'Validity':'Expires',expiry:gold?'Paused':'1 Jan'}
  const {createAppleWalletPass}=loader({'@/lib/hybrid/store':{walletData:async()=>h}})('lib/wallet/apple.ts')
  const files=unzipSync(await createAppleWalletPass({...member,cafe:{...member.cafe,slug:'oja-demo',businessType:'PILATES',loyaltyMode:'HYBRID'}}))
  const pass=JSON.parse(files['pass.json'])
@@ -851,5 +851,24 @@ test('Hybrid signs both tiers with same serial, QR, update service and custom me
  assert.equal(pass.storeCard.backFields[0].changeMessage,'%@');assert.equal(pass.storeCard.backFields[0].value,h.message)
  assert.ok(pass.webServiceURL)
  if(process.env.OJA_ART_DIR)fs.writeFileSync(path.join(process.env.OJA_ART_DIR,gold?'gold.png':'standard.png'),files['strip@3x.png'])
+ }
+})
+
+test('OJA Gold shows pending activation in expiry and records visits on the strip',async()=>{
+ const h={title:'OJA Gold Club',paper:'#EBD5A5',ink:'#213F35',logo:'/brands/oja/logo.jpg',gold:true,value:'440',target:10,stamps:0,rewards:[],expiryLabel:'Expires',message:'Club update'}
+ let unused
+ for(const [sessions,used] of [[8,0],[8,3],[24,13]]){
+   const state={...h,pack:{sessions,used,start:used?1:0,days:30},detail:used+' attended · '+(sessions-used)+' left',expiry:used?'16 Jan 2027':'Awaiting activation'}
+   const {createAppleWalletPass}=loader({'@/lib/hybrid/store':{walletData:async()=>state}})('lib/wallet/apple.ts')
+   const files=unzipSync(await createAppleWalletPass({...member,cafe:{...member.cafe,slug:'oja',businessType:'PILATES',loyaltyMode:'HYBRID'}}))
+   const card=JSON.parse(files['pass.json']).storeCard
+   assert.equal(card.secondaryFields[1].value,state.expiry)
+   assert.equal(card.secondaryFields[1].label,'EXPIRES')
+   const art=files['strip@3x.png']
+   if(!used){
+     assert.ok(card.backFields.some(f=>f.key==='activation' && f.value==='30 days from first session'))
+     unused=art
+   }else assert.notDeepEqual(art,unused)
+   if(process.env.OJA_ART_DIR)fs.writeFileSync(path.join(process.env.OJA_ART_DIR,'visits-'+used+'.png'),art)
  }
 })
