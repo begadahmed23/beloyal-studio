@@ -29,17 +29,15 @@ export function ClubCard({
   demo?: boolean;
 }) {
   const d = display(m, r, now, zone);
-  if (platform === "Google Wallet") {
-    d.paper = r.standard.paper;
-    d.ink = r.standard.ink;
-    d.logo = r.standard.logo;
-    d.accent = r.standard.accent;
-  }
+  const google = platform === "Google Wallet";
   return (
     <div className="club">
       <article
         className={d.gold && platform === "Web" ? "gold-card" : undefined}
-        style={{ background: d.paper, color: d.ink }}
+        style={{
+          background: google ? r.standard.paper : d.paper,
+          color: google ? r.standard.ink : d.ink,
+        }}
       >
         <header>
           {d.logo ? (
@@ -69,7 +67,32 @@ export function ClubCard({
           {d.title}
         </h2>
         <p>{name}</p>
-        <section style={{ borderColor: d.accent }}>
+        {google && d.logo === "/brands/oja/logo.jpg" && (
+          <div
+            aria-label={d.title}
+            style={{
+              marginTop: 16,
+              aspectRatio: "1032 / 336",
+              background:
+                "center / cover url(/brands/oja/" +
+                (d.gold ? "gold" : "standard") +
+                "-club.png)",
+            }}
+          />
+        )}
+        <section
+          style={{
+            borderColor: d.accent,
+            ...(google
+              ? {
+                  background: d.paper,
+                  color: d.ink,
+                  padding: 18,
+                  borderRadius: 16,
+                }
+              : {}),
+          }}
+        >
           <small>{d.label}</small>
           <strong>{d.value}</strong>
           {platform !== "Google Wallet" && (

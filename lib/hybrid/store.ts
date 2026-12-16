@@ -14,8 +14,9 @@ import {
 } from "./engine";
 import { command, rulesSchema, type Command } from "./rules";
 export const enabled = (slug: string) =>
-  process.env.VERCEL_ENV !== "production" &&
-  process.env.HYBRID_REVIEW_SLUGS?.split(",").includes(slug);
+  process.env.VERCEL_ENV === "production"
+    ? slug === "oja"
+    : process.env.HYBRID_REVIEW_SLUGS?.split(",").includes(slug);
 type Tx = Prisma.TransactionClient;
 export async function stream(db: Tx, cafeId: string) {
   const rows = await db.hybridEvent.findMany({

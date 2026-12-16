@@ -2,7 +2,13 @@
 
 Review build · 16 December 2026 · feature/hybrid-oja-review · Studio setup, dashboard, join page and QR update from 0c96f5d
 
-## Review status
+## Production pilot · 16 December 2026
+
+The user approved the OJA production pilot after review. The earlier review notes and release hold below describe the previous build. Only Pilates Studio named OJA or OJA Pilates with slug oja may be provisioned for Hybrid in production. Create it in Studio after deployment. The public join URL will be /join/oja. Automatic reminder jobs remain off. No synthetic records or demo codes are installed in production.
+
+Standard checkout shows paid singles and gifts. Gold shows purchases, attendance, points and bonuses. Other transactions permits a sale that changes tier. Earlier gifts remain accessible. Google retains its shared class and stable object with separate forest and champagne hero images. Verify actual presentation and update latency on devices. The trial limit is 100 extra reception points per member per day. The existing production schema has no Prisma migration ledger. Apply only the reviewed additive Hybrid SQL transaction, rehearsed on oja-preflight-20261216. Do not replay historical migrations. Keep the rollback and open issues below in view.
+
+## Earlier review status
 
 The branch contains a working Next.js and PostgreSQL implementation. Hold production approval. No production database operation, real enrollment, campaign, merge or production deployment was performed. The existing project's generic preview DATABASE_URL also targets production. The review branch disables automatic Git deployments.
 

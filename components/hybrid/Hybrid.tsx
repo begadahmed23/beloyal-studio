@@ -841,7 +841,9 @@ function Checkout({
       0,
     );
   const referral = referralTarget(code, true);
-  const [task, setTask] = useState("");
+  const gold = m.tier === "gold";
+  const [view, setTask] = useState("");
+  const task = view === "store" ? "redeem" : view;
   const allowance = d.admin ? 1000000 : receptionRemaining(m, r, t, d.zone);
   function send(op: Partial<Command>, title: string) {
     const repeat =
@@ -896,50 +898,50 @@ function Checkout({
       </small>
       <h3>{u.name}</h3>
       <p>
-        {m.stamps} stamps · {balance(m, t)} points ·{" "}
-        {
-          m.visits.filter(
-            (v) => v.pack && v.date.startsWith(local(t, d.zone).slice(0, 7)),
-          ).length
-        }{" "}
-        package visits this month
+        {gold
+          ? balance(m, t) +
+            " points · " +
+            monthVisits +
+            " package visits this month"
+          : m.stamps + " / " + (m.stamps ? m.target : r.target) + " stamps"}
       </p>
-      {[active, queued].map(
-        (p) =>
-          p && (
-            <div key={p.key} className="package-row line">
-              <div>
-                <b>
-                  {status(p, t)} · {p.sessions - p.used} of {p.sessions} left
-                </b>
-                <div>{validity(p, d.zone)}</div>
-              </div>
-              {d.admin &&
-                p === active &&
-                (r.packageExceptions || p.frozenAt !== undefined) && (
-                  <div>
-                    <button
-                      disabled={busy}
-                      onClick={() =>
-                        adjust(p.frozenAt !== undefined ? "Resume" : "Freeze")
-                      }
-                    >
-                      {p.frozenAt !== undefined ? "Resume" : "Freeze"}
-                    </button>
-                    {r.packageExceptions && (
+      {gold &&
+        [active, queued].map(
+          (p) =>
+            p && (
+              <div key={p.key} className="package-row line">
+                <div>
+                  <b>
+                    {status(p, t)} · {p.sessions - p.used} of {p.sessions} left
+                  </b>
+                  <div>{validity(p, d.zone)}</div>
+                </div>
+                {d.admin &&
+                  p === active &&
+                  (r.packageExceptions || p.frozenAt !== undefined) && (
+                    <div>
                       <button
-                        className="quiet"
                         disabled={busy}
-                        onClick={() => adjust("Extend")}
+                        onClick={() =>
+                          adjust(p.frozenAt !== undefined ? "Resume" : "Freeze")
+                        }
                       >
-                        Extend
+                        {p.frozenAt !== undefined ? "Resume" : "Freeze"}
                       </button>
-                    )}
-                  </div>
-                )}
-            </div>
-          ),
-      )}
+                      {r.packageExceptions && (
+                        <button
+                          className="quiet"
+                          disabled={busy}
+                          onClick={() => adjust("Extend")}
+                        >
+                          Extend
+                        </button>
+                      )}
+                    </div>
+                  )}
+              </div>
+            ),
+        )}
       {d.admin && active && action && (
         <form
           className="package-row"
@@ -983,7 +985,7 @@ function Checkout({
           </button>
         </form>
       )}
-      {pack && (
+      {gold && pack && (
         <>
           {" "}
           <button
@@ -1028,13 +1030,18 @@ function Checkout({
           },
           {
             key: "redeem",
-            label: "Give gift",
-            hint: valid.length + " unlocked",
+            label: gold ? "Points rewards" : "Give gift",
+            hint: gold ? balance(m, t) + " points" : valid.length + " unlocked",
             icon: Gift,
           },
         ]
           .filter(
-            (a) => a.key !== "award" || d.admin || r.receptionDailyLimit > 0,
+            (a) =>
+              a.key === "redeem" ||
+              (gold
+                ? a.key === "purchase" ||
+                  (a.key === "award" && (d.admin || r.receptionDailyLimit > 0))
+                : a.key === "single"),
           )
           .map(({ key, label, hint, icon: Icon }) => (
             <button
@@ -1150,110 +1157,129 @@ function Checkout({
                   Standard.
                 </p>
               )}
-              {task === "redeem" && <h3>Unlocked stamp gifts</h3>}
-              {task === "redeem" && (
-                <p>
-                  Gifts unlock automatically. Confirm with the code under “Show
-                  redemption code” on the member’s web card. Stamps stay on the
-                  card.
-                </p>
-              )}
-              {task === "redeem" && !valid.length && (
-                <p>No unused stamp gifts.</p>
-              )}
-              {valid
-                .filter((g) => task === "redeem" || task === usage(g.type))
-                .map((g) => (
-                  <div className="package-row" key={g.key}>
-                    <b>{g.name}</b>
+              {task === "redeem" && gold && <h3>Points rewards</h3>}
+              {((!gold && task === "redeem") ||
+                valid.some(
+                  (g) => task === "redeem" || task === usage(g.type),
+                )) && (
+                <details open={!gold || task !== "redeem"}>
+                  <summary>
+                    {gold && task === "redeem"
+                      ? "Earlier gifts"
+                      : "Stamp rewards"}{" "}
+                    ·{" "}
+                    {
+                      valid.filter(
+                        (g) => task === "redeem" || task === usage(g.type),
+                      ).length
+                    }
+                  </summary>
+                  {task === "redeem" && <h3>Unlocked stamp gifts</h3>}
+                  {task === "redeem" && (
                     <p>
-                      Stamp {g.stamp} · Use by {date(g.end, d.zone)}
+                      Gifts unlock automatically. Confirm with the code under
+                      “Show redemption code” on the member’s web card. Stamps
+                      stay on the card.
                     </p>
-                    {usage(g.type) === "redeem" ? (
-                      <button
-                        className="active"
-                        disabled={busy}
-                        onClick={() =>
-                          send(
-                            { kind: "redeem", gifts: [g.key] },
-                            "Give " + g.name + " and mark as used",
-                          )
-                        }
-                      >
-                        Mark as given
-                      </button>
-                    ) : task === "redeem" ? (
-                      <button
-                        onClick={() => {
-                          select([g.key]);
-                          buy([]);
-                          setTask(usage(g.type));
-                        }}
-                      >
-                        Apply to{" "}
-                        {usage(g.type) === "single"
-                          ? "single session"
-                          : "package"}
-                      </button>
-                    ) : (
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={gifts.includes(g.key)}
-                          onChange={(e) =>
-                            select(
-                              e.target.checked
-                                ? [...gifts, g.key]
-                                : gifts.filter((k) => k !== g.key),
-                            )
-                          }
-                        />
-                        Apply to{" "}
-                        {usage(g.type) === "single"
-                          ? "single session"
-                          : "package purchase"}{" "}
-                        below
-                      </label>
-                    )}
-                  </div>
-                ))}
-
+                  )}
+                  {task === "redeem" && !valid.length && (
+                    <p>No unused stamp gifts.</p>
+                  )}
+                  {valid
+                    .filter((g) => task === "redeem" || task === usage(g.type))
+                    .map((g) => (
+                      <div className="package-row" key={g.key}>
+                        <b>{g.name}</b>
+                        <p>
+                          Stamp {g.stamp} · Use by {date(g.end, d.zone)}
+                        </p>
+                        {usage(g.type) === "redeem" ? (
+                          <button
+                            className="active"
+                            disabled={busy}
+                            onClick={() =>
+                              send(
+                                { kind: "redeem", gifts: [g.key] },
+                                "Give " + g.name + " and mark as used",
+                              )
+                            }
+                          >
+                            Mark as given
+                          </button>
+                        ) : task === "redeem" ? (
+                          <button
+                            onClick={() => {
+                              select([g.key]);
+                              buy([]);
+                              setTask(usage(g.type));
+                            }}
+                          >
+                            Apply to{" "}
+                            {usage(g.type) === "single"
+                              ? "single session"
+                              : "package"}
+                          </button>
+                        ) : (
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={gifts.includes(g.key)}
+                              onChange={(e) =>
+                                select(
+                                  e.target.checked
+                                    ? [...gifts, g.key]
+                                    : gifts.filter((k) => k !== g.key),
+                                )
+                              }
+                            />
+                            Apply to{" "}
+                            {usage(g.type) === "single"
+                              ? "single session"
+                              : "package purchase"}{" "}
+                            below
+                          </label>
+                        )}
+                      </div>
+                    ))}
+                </details>
+              )}
               {
                 <>
-                  {r.shop.some((s) => s.enabled && usage(s.type) === task) && (
-                    <details>
-                      <summary>Spend points · {shop.length} selected</summary>
-                      {r.shop.map(
-                        (s, i) =>
-                          s.enabled &&
-                          usage(s.type) === task && (
-                            <label key={i}>
-                              <input
-                                type="checkbox"
-                                disabled={
-                                  !shop.includes(i) &&
-                                  s.cost + spending > balance(m, t)
-                                }
-                                checked={shop.includes(i)}
-                                onChange={(e) =>
-                                  buy(
-                                    e.target.checked
-                                      ? [...shop, i]
-                                      : shop.filter((k) => k !== i),
-                                  )
-                                }
-                              />
-                              {s.name} · {s.cost} pts ·{" "}
-                              {usage(s.type) === "purchase"
-                                ? "With a package"
-                                : usage(s.type) === "single"
-                                  ? "With a single"
-                                  : "Redeem now"}
-                            </label>
-                          ),
-                      )}
-                    </details>
-                  )}
+                  {(gold || view === "store" || task === "purchase") &&
+                    r.shop.some((s) => s.enabled && usage(s.type) === task) && (
+                      <details>
+                        <summary>Spend points · {shop.length} selected</summary>
+                        {r.shop.map(
+                          (s, i) =>
+                            s.enabled &&
+                            usage(s.type) === task && (
+                              <label key={i}>
+                                <input
+                                  type="checkbox"
+                                  disabled={
+                                    !shop.includes(i) &&
+                                    s.cost + spending > balance(m, t)
+                                  }
+                                  checked={shop.includes(i)}
+                                  onChange={(e) =>
+                                    buy(
+                                      e.target.checked
+                                        ? [...shop, i]
+                                        : shop.filter((k) => k !== i),
+                                    )
+                                  }
+                                />
+                                {s.name} · {s.cost} pts ·{" "}
+                                {usage(s.type) === "purchase"
+                                  ? "With a package"
+                                  : usage(s.type) === "single"
+                                    ? "With a single"
+                                    : "Redeem now"}
+                              </label>
+                            ),
+                        )}
+                      </details>
+                    )}
                   {selectedRewards.length > 0 && (
                     <p className="package-row">
                       {matches("purchase")
@@ -1436,6 +1462,35 @@ function Checkout({
           </>
         )}
       </details>
+      <details>
+        <summary>Other transactions</summary>
+        <button
+          disabled={busy}
+          onClick={() => {
+            buy([]);
+            select([]);
+            cut("");
+            amount("");
+            setTask(gold ? "single" : "purchase");
+          }}
+        >
+          {gold
+            ? "Paid single · switch to Standard"
+            : "Buy package · switch to Gold"}
+        </button>
+        {!gold && balance(m, t) > 0 && (
+          <button
+            disabled={busy}
+            onClick={() => {
+              buy([]);
+              select([]);
+              setTask("store");
+            }}
+          >
+            Use saved points
+          </button>
+        )}
+      </details>
       <button
         disabled={busy}
         onClick={() =>
@@ -1445,45 +1500,47 @@ function Checkout({
           )
         }
       >
-        Switch to {m.tier === "gold" ? r.standard.title : r.gold.title}
+        Switch to {gold ? r.standard.title : r.gold.title}
       </button>
-      <details>
-        <summary>Points & bonuses</summary>
-        <p>
-          <b>{balance(m, t)} points</b> · {r.months} months from each award
-        </p>
-        {r.bonuses
-          .filter((b) => b.enabled && b.kind === "monthly")
-          .map((b) => (
-            <div className="line" key={b.threshold}>
-              <span>
-                {monthVisits} / {b.threshold} package visits this month
-              </span>
-              <b>
-                {monthVisits >= b.threshold ? "Reached" : "Next"} · +{b.amount}{" "}
-                pts
-              </b>
-            </div>
-          ))}
+      {gold && (
         <details>
-          <summary>Points earned & expiry</summary>
-          {!m.lots.length && <p>No points earned yet.</p>}
-          {[...m.lots].reverse().map((l) => (
-            <div key={l.key} className="package-row">
-              <b>
-                {pointSource(l.source)} · +{l.total}
-              </b>
-              <p>
-                {date(l.at, d.zone)} ·{" "}
-                {l.end <= t
-                  ? "Expired"
-                  : l.left + " left until " + date(l.end, d.zone)}
-              </p>
-            </div>
-          ))}
+          <summary>Points & bonuses</summary>
+          <p>
+            <b>{balance(m, t)} points</b> · {r.months} months from each award
+          </p>
+          {r.bonuses
+            .filter((b) => b.enabled && b.kind === "monthly")
+            .map((b) => (
+              <div className="line" key={b.threshold}>
+                <span>
+                  {monthVisits} / {b.threshold} package visits this month
+                </span>
+                <b>
+                  {monthVisits >= b.threshold ? "Reached" : "Next"} · +
+                  {b.amount} pts
+                </b>
+              </div>
+            ))}
+          <details>
+            <summary>Points earned & expiry</summary>
+            {!m.lots.length && <p>No points earned yet.</p>}
+            {[...m.lots].reverse().map((l) => (
+              <div key={l.key} className="package-row">
+                <b>
+                  {pointSource(l.source)} · +{l.total}
+                </b>
+                <p>
+                  {date(l.at, d.zone)} ·{" "}
+                  {l.end <= t
+                    ? "Expired"
+                    : l.left + " left until " + date(l.end, d.zone)}
+                </p>
+              </div>
+            ))}
+          </details>
         </details>
-      </details>
-      {d.admin && m.history.some((h) => isException(h.kind)) && (
+      )}
+      {gold && d.admin && m.history.some((h) => isException(h.kind)) && (
         <details>
           <summary>Package adjustment history</summary>
           {m.history

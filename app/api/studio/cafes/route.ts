@@ -770,6 +770,9 @@ export async function POST(
       return NextResponse.json({ error: "Black & Gold is a barbershop theme." }, { status: 400 });
     }
     const preset = matchesOjaPreset(businessType, loyaltyMode, cafeName);
+    if (process.env.VERCEL_ENV === "production" && loyaltyMode === "HYBRID" && (slug !== "oja" || !preset)) {
+      return NextResponse.json({message:"Hybrid pilot requires Pilates Studio, name OJA and slug oja."},{status:400});
+    }
     const cardTheme = isRestaurantPalette(theme) || theme === "BLACK_GOLD" ? theme : getDefaultBusinessTheme(businessType);
     const useFireyPalette = firey && cardTheme === "RED_ORANGE_DARK";
     const [primaryColor, secondaryColor, backgroundColor] = useFireyPalette

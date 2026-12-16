@@ -27,7 +27,7 @@ vm.runInNewContext(source, { exports: moduleObject.exports, require: id => {
   if (id === '@/lib/business/walid-saad') return loadPureModule('lib/business/walid-saad.ts');
   if (id === '@/lib/business/black-gold') return loadPureModule('lib/business/black-gold.ts');
   if (id === './notification-settings') return { getWalletNotificationSettings: async () => undefined };
-  if (id === "@/lib/hybrid/store") return {walletData:async()=>({title:savedMember.title,label:"Balance",value:savedMember.value,detail:"Sessions",expiry:"Tomorrow",message:"Visit"})};
+  if (id === "@/lib/hybrid/store") return {walletData:async()=>({title:savedMember.title,logo:"/brands/oja/logo.jpg",gold:savedMember.title==="Gold",label:"Balance",value:savedMember.value,detail:"Sessions",expiry:"Tomorrow",message:"Visit"})};
   if (id === '@/lib/prisma') return { prisma: { customer: { findUnique: async () => savedMember } } };
   if (id.includes('loyalty-target')) return loadPureModule('lib/business/loyalty-target.ts');
   if (id === '../pharmacy/branding') return loadPureModule('lib/pharmacy/branding.ts');
@@ -229,6 +229,7 @@ test('Hybrid PATCH keeps class, object and barcode across tiers',async()=>{
  await wallet.syncGoogleWalletMember(member.id)
  const call=calls.at(-1);assert.equal(call.method,'PATCH')
  const body=JSON.parse(call.body);assert.ok(body.loyaltyPoints.label.startsWith(title))
+ assert.ok(body.heroImage.sourceUri.uri.endsWith("/"+title.toLowerCase()+"-club.png"))
  objects.push([body.id,body.classId,body.barcode.value])
  }
  assert.deepEqual(objects[0],objects[1])
