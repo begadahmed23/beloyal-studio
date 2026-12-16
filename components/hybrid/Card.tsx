@@ -86,15 +86,14 @@ export function ClubCard({
             </div>
           </header>
           {band || <div style={{ textAlign: "center", paddingBlock: 28, ...(grid ? {display:"flex",flexDirection:"column" as const} : {}) }}>
-            <small style={{visibility:oja && d.gold ? "hidden":"visible"}}>
+            {!oja && <small>
               {d.gold
                 ? "Package balance"
                 : m.stamps === total
                   ? "Stamp card"
-                  : d.stampGoal?.caption ?? "Next reward"}
-            </small>
-            <p style={{ fontSize: oja ? 16 : 19, marginBlock: 12 }}>{d.stampGoal?.name ?? d.detail}</p>
-            {grid && d.skippedFirst && <small>{d.skippedFirst}</small>}
+                  : "Next reward"}
+            </small>}
+            <p style={{ fontSize: oja ? 16 : 19, marginBlock: 12 }}>{d.detail}</p>
             <div style={grid ? {
               order:-1, display:"grid", gridTemplateColumns:`repeat(${Math.ceil(total/2)},1fr)`,
               gap: "10px 0", justifyItems:"center", margin:"0 -24px 16px",padding:"16px 48px",

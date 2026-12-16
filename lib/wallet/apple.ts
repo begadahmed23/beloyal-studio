@@ -203,9 +203,7 @@ export async function createAppleWalletPass(
       return canvas.composite([
         {input:band,left:0,top:0},
         {input:Buffer.from(marks),left:82,top:19},
-        {input:await textImage(club.stampGoal?.caption ?? caption,900,30),left:112,top:club.skippedFirst?234:245},
-        {input:await textImage(club.stampGoal?.name ?? line,980,43),left:72,top:club.skippedFirst?274:293},
-        ...(club.skippedFirst?[{input:await textImage(club.skippedFirst,960,28),left:82,top:328}]:[]),
+        {input:await textImage(line,812,42),left:156,top:275},
       ]).png().toBuffer();
     }
     return canvas.composite([
@@ -272,7 +270,7 @@ export async function createAppleWalletPass(
     pass.secondaryFields.push({key:"name",label:"MEMBER",value:member.name},{key:"expiry",label:(hybrid.expiryLabel??"Expires").toUpperCase(),value:hybrid.expiry})
     if(ojaLogo && hybrid.gold && hybrid.pack && !hybrid.pack.start)
       pass.backFields.push({key:"activation",label:"PACKAGE VALIDITY",value:hybrid.pack.days+" days from first session"});
-    pass.backFields.push({key:"club",label:"CLUB UPDATE",value:hybrid.message||hybrid.title,changeMessage:"%@"},{key:"online",label:"Rewards and history",value:cardUrl},{key:"news",label:"NEWS",value:walletCampaignFieldValue(message),changeMessage:"%@"})
+    pass.backFields.push({key:"club",label:"CLUB UPDATE",value:hybrid.message||hybrid.title,changeMessage:"%@"},{key:"online",label:ojaLogo?"Rewards & Referrals":"Rewards and history",value:cardUrl},{key:"news",label:"NEWS",value:walletCampaignFieldValue(message),changeMessage:"%@"})
     pass.setBarcodes({format:"PKBarcodeFormatQR",message:"BL:"+member.publicToken,messageEncoding:"iso-8859-1",altText:member.memberNumber})
     return pass.getAsBuffer()
   }

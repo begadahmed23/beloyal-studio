@@ -835,7 +835,7 @@ test("Alma updates the count silently when a missing-medication alert takes prio
 });
 test('Hybrid signs both tiers with same serial, QR, update service and custom message',async()=>{
  for(const gold of [false,true]){
- const h={studioNote:gold?'For 650 pts, get a free pair of grip socks':undefined,stampGoal:gold?undefined:{caption:'1 more stamp to unlock',name:'Free pair of grip socks'},title:gold?'OJA Gold Club':'OJA Standard Club',paper:gold?'#EBD5A5':'#FFFFEB',ink:gold?'#213F35':'#486A59',logo:'/brands/oja/logo.jpg',gold,value:gold?'680':'4 / 10',label:gold?'Points':'Stamps',target:10,stamps:4,rewards:[{stamp:3}],pack:gold?{sessions:8,used:1,start:1}:undefined,detail:gold?'7 sessions left':'Free grip socks · Stamp 5',message:'Visit recorded',expiryLabel:gold?'Validity':'Expires',expiry:gold?'Paused':'1 Jan'}
+ const h={studioNote:gold?'For 650 pts, get a free pair of grip socks':undefined,title:gold?'OJA Gold Club':'OJA Standard Club',paper:gold?'#EBD5A5':'#FFFFEB',ink:gold?'#213F35':'#486A59',logo:'/brands/oja/logo.jpg',gold,value:gold?'680':'4 / 10',label:gold?'Points':'Stamps',target:10,stamps:4,rewards:[3,5,8,10].map(stamp=>({stamp})),pack:gold?{sessions:8,used:1,start:1}:undefined,detail:gold?'7 sessions left':'Stamp 5 · Free pair of grip socks',message:'Visit recorded',expiryLabel:gold?'Validity':'Expires',expiry:gold?'Paused':'1 Jan'}
  const {createAppleWalletPass}=loader({'@/lib/hybrid/store':{walletData:async()=>h}})('lib/wallet/apple.ts')
  const files=unzipSync(await createAppleWalletPass({...member,cafe:{...member.cafe,slug:'oja-demo',businessType:'PILATES',loyaltyMode:'HYBRID'}}))
  const pass=JSON.parse(files['pass.json'])
@@ -850,13 +850,13 @@ test('Hybrid signs both tiers with same serial, QR, update service and custom me
  assert.equal(pass.storeCard.secondaryFields[1].label,h.expiryLabel.toUpperCase())
  assert.equal(pass.storeCard.backFields[0].changeMessage,'%@');assert.equal(pass.storeCard.backFields[0].value,h.message)
  assert.ok(pass.webServiceURL)
+ assert.equal(pass.storeCard.backFields.find(f=>f.key==='online').label,'Rewards & Referrals')
  if(!gold){
-   Object.assign(h,{value:"0 / 10",stamps:0,rewards:[{stamp:5},{stamp:8},{stamp:10}],detail:"Free pair of grip socks · Stamp 5",stampGoal:{caption:"5 more stamps to unlock",name:"Free pair of grip socks"}})
+   Object.assign(h,{value:"0 / 10",stamps:0,rewards:[3,5,8,10].map(stamp=>({stamp})),detail:"Stamp 3 · 10% off your first package"})
    const render=async()=>unzipSync(await createAppleWalletPass({...member,cafe:{...member.cafe,slug:'oja',businessType:'PILATES',loyaltyMode:'HYBRID'}}))["strip@3x.png"]
-   const baseline=await render()
-   h.skippedFirst="Stamp 3 · First package only"
    const returning=await render()
-   assert.notDeepEqual(returning,baseline)
+   h.rewards.shift()
+   assert.notDeepEqual(await render(),returning)
    if(process.env.OJA_ART_DIR)fs.writeFileSync(path.join(process.env.OJA_ART_DIR,'returning.png'),returning)
  }
  if(process.env.OJA_ART_DIR)fs.writeFileSync(path.join(process.env.OJA_ART_DIR,gold?'gold.png':'standard.png'),files['strip@3x.png'])

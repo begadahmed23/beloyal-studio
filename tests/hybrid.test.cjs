@@ -400,17 +400,32 @@ test("Each OJA package first activates on attendance even after a long wait",()=
  });
 });
 
-test("Zero stamps shows first-package reward only before a purchase", () => {
-  const s = setup();
-  const fresh = s.add("join");
-  a.match(display(fresh, oja, t).detail, /Stamp 3/);
-  s.add("purchase", { index: 0 });
-  const returning = s.add("tier", { tier: "standard" });
-  a.equal(returning.stamps, 0);
-  const card = display(returning, oja, t);
-  a.match(card.detail, /Stamp 5/);
-  a.equal(card.stampGoal.caption,"5 more stamps to unlock");
-  a.match(card.skippedFirst, /Stamp 3.*First package/);
+test("OJA shows all four milestones after Gold without repeating the first-package discount",()=>{
+ const s=setup();
+ s.add("purchase",{index:0});
+ let m=s.add("tier",{tier:"standard"});
+ for(let i=0;i<=10;i++){
+   const card=display(m,oja,t);
+   a.deepEqual(card.rewards.map(g=>g.stamp),[3,5,8,10]);
+   const next=oja.milestones.find(g=>g.stamp>i);
+   a.equal(card.detail,next?"Stamp "+next.stamp+" · "+next.name:"Cycle complete");
+   a.equal(m.gifts.some(g=>g.type==="first"),false);
+   if(i<10)m=s.add("single",{price:300});
+ }
+});
+
+test("Standard referrer keeps stamps and receives referral points without switching tiers",()=>{
+ const s=setup();
+ s.add("single",{price:300},t,"b");
+ s.add("join",{target:"b"});
+ a.equal(balance(s.read(t,"b"),t),0);
+ s.add("single",{price:300});
+ a.equal(balance(s.read(t,"b"),t),100);
+ s.add("purchase",{index:2});
+ const ref=s.read(t,"b");
+ a.equal(ref.tier,"standard");
+ a.equal(ref.stamps,1);
+ a.equal(balance(ref,t),400);
 });
 
 test("Pasted referrals must match in full, with phone lookup reserved for staff",()=>{

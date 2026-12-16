@@ -54,29 +54,20 @@ export function display(m: Member, r: Rules, t: number, zone?: string) {
   const ojaGold = gold && d.logo === "/brands/oja/logo.jpg";
   const waiting = ojaGold && pack && !pack.start && pack.frozenAt === undefined;
   const milestones = m.stamps ? m.milestones : r.milestones;
-  const firstOnly = !gold && m.packs.length > 0
-    ? milestones.find(g => g.enabled && g.type === "first" && g.stamp > m.stamps)
-    : undefined;
+  // OJA shows the full milestone sequence. Eligibility stays in the award ledger.
+  const standard = !gold && d.logo === "/brands/oja/logo.jpg";
   const rewards = milestones
-    .filter((g) => g.enabled && !(g.type === "first" && m.packs.length))
+    .filter((g) => g.enabled && (standard || !(g.type === "first" && m.packs.length)))
     .sort((a, b) => a.stamp - b.stamp);
   const next = rewards.find((g) => g.stamp > m.stamps);
-  const gap = next ? next.stamp - m.stamps : 0;
   const offer = ojaGold ? bestReward(r.shop,points) : undefined;
   return {
     offer,
-    stampGoal: !gold && next && d.logo === "/brands/oja/logo.jpg" ? {
-      caption: gap + (gap === 1 ? " more stamp" : " more stamps") + " to unlock",
-      name: next.name,
-    } : undefined,
     ...d,
     gold,
     target,
     pack,
     rewards,
-    skippedFirst: firstOnly && next && firstOnly.stamp < next.stamp
-      ? "Stamp " + firstOnly.stamp + " · First package only"
-      : undefined,
     label: gold ? "Points" : "Stamps",
     value: gold
       ? points.toLocaleString("en-US")
@@ -101,7 +92,7 @@ export function display(m: Member, r: Rules, t: number, zone?: string) {
           " sessions left"
         : "No active package"
       : next
-        ? next.name + " · Stamp " + next.stamp
+        ? standard ? "Stamp " + next.stamp + " · " + next.name : next.name + " · Stamp " + next.stamp
         : m.stamps === target
           ? "Cycle complete"
           : "Collect stamps",
