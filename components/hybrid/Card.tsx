@@ -3,7 +3,7 @@ import { ojaStrip } from "@/lib/business/oja";
 import { StampGifts } from "./StampGift";
 import { MemberRewards } from "./MemberRewards";
 import { ribbon, ribbonGold, champagnePaper, champagneSilk } from "@/lib/hybrid/ribbon";
-import { pointSource, condition } from "@/lib/hybrid/bonus";
+import { pointSource, condition, standardReferral } from "@/lib/hybrid/bonus";
 import { useState } from "react";
 import QRCode from "react-qr-code";
 import { available, balance, status, type Member } from "@/lib/hybrid/engine";
@@ -17,6 +17,7 @@ export function ClubCard({
   token,
   referral,
   wallets,
+  standardReferralStamps,
   platform = "Web",
   now,
   zone,
@@ -29,6 +30,7 @@ export function ClubCard({
   token: string;
   referral?: string;
   wallets?: React.ReactNode;
+  standardReferralStamps?: boolean;
   platform?: string;
   now: number;
   zone?: string;
@@ -336,9 +338,17 @@ export function ClubCard({
             .filter((b) => b.enabled && b.kind.startsWith("friend"))
             .map((b) => (
               <p key={b.kind}>
-                +{b.amount} points · {condition(b)}
+                {standardReferralStamps && !d.gold ? standardReferral(b) : "+" + b.amount + " points · " + condition(b)}
               </p>
             ))}
+          {!!m.referralStamps?.length && (
+            <details>
+              <summary>Stamps from referrals</summary>
+              {[...m.referralStamps].reverse().map(credit => (
+                <p key={credit.key}>{date(credit.at, zone)} · {credit.source === "friendVisit" ? "First single" : "First package"} · +{credit.count} {credit.count === 1 ? "stamp" : "stamps"}</p>
+              ))}
+            </details>
+          )}
           {!demo && (
             <button
               type="button"

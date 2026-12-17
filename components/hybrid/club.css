@@ -800,7 +800,7 @@ html:has(.oja-modal[open]) {overflow:hidden}
 .hy .programme-editor > details[open] > summary:after {content:"−"}
 .hy .programme-editor summary em {display:block;font:400 13px/1.5 system-ui;color:#526c60;margin-top:3px}
 .hy .bonus-rule summary {display:flex;align-items:center;gap:8px;list-style:none;font-size:14px}
-.hy .bonus-rule summary b {margin-inline-start:auto;color:#25523f;white-space:nowrap}
+.hy .bonus-rule summary b {margin-inline-start:auto;color:#25523f;text-align:end;max-width:50%}
 .hy .bonus-rule summary:after {content:"+"}
 .hy .bonus-rule[open] summary:after {content:"−"}
 .hy .programme-save.dirty {position:sticky;bottom:8px}

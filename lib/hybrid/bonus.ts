@@ -5,7 +5,7 @@ export const bonusTitles = {
   renew: "Early renewal",
   upgrade: "Larger package",
   monthly: "Monthly attendance",
-  friendVisit: "Friend’s first full-price single",
+  friendVisit: "Friend’s first single",
   friendPackage: "Friend’s first package",
 };
 export function pointSource(source: string) {
@@ -52,4 +52,20 @@ export function condition(b: Bonus) {
         " or more sessions."
       );
   }
+}
+
+export function standardReferral(b: Bonus) {
+  if (b.kind === "friendVisit") return "+1 stamp · Friend’s first paid single session";
+  if (b.kind === "friendPackage") return "+2 stamps · Friend’s first package of any size";
+  return "";
+}
+
+export function bonusValue(b: Bonus, dual?: boolean) {
+  const standard = dual && standardReferral(b);
+  return (standard ? standard.split(" · ")[0] + " / Gold " : "") + "+" + b.amount + " pts";
+}
+
+export function bonusDetails(b: Bonus, dual?: boolean) {
+  const standard = dual && standardReferral(b);
+  return standard ? "Standard " + standard + ". Gold · " + condition(b) : condition(b);
 }

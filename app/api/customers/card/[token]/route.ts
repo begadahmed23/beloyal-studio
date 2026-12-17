@@ -188,7 +188,7 @@ export async function GET(
       }) }),
       ...(cafe.loyaltyMode==="HYBRID"&&{hybrid:await (async()=>{
         const {m,r}=await (await import("@/lib/hybrid/store")).readMember(cafe.id,customer.id)
-        return {r,watch:signWatch(token,+customer.updatedAt),now:Date.now(),code:(await import("@/lib/hybrid/confirmation")).challenge(customer.id,customer.updatedAt),m:{...m,ref:"",history:m.history.map(h=>({...h,actor:"",branch:"",reason:undefined}))}}
+        return {r,standardReferralStamps:cafe.slug==="oja",watch:signWatch(token,+customer.updatedAt),now:Date.now(),code:(await import("@/lib/hybrid/confirmation")).challenge(customer.id,customer.updatedAt),m:{...m,ref:"",history:m.history.map(h=>({...h,actor:"",branch:"",reason:undefined}))}}
       })()}),
       appleWalletEnabled: appleWalletEnabled(),
       googleWalletEnabled: googleWalletEnabled(),

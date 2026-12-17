@@ -1,5 +1,5 @@
 "use client";
-import { bonusTitles, condition } from "@/lib/hybrid/bonus";
+import { bonusTitles, bonusValue, bonusDetails } from "@/lib/hybrid/bonus";
 import { useState } from "react";
 import {
   oja,
@@ -123,6 +123,7 @@ export function Editor({
   save,
   pilates,
   studioAccess,
+  standardReferralStamps,
   endpoint,
   demo,
 }: {
@@ -131,6 +132,7 @@ export function Editor({
   save: (r: Rules) => void;
   pilates: boolean;
   studioAccess: boolean;
+  standardReferralStamps?: boolean;
   endpoint: string;
 }) {
   const [r, set] = useState(rules),
@@ -273,7 +275,7 @@ export function Editor({
           Automatic bonuses · {r.bonuses.filter((b) => b.enabled).length} on
         </summary>
         <p>
-          New rules start off. Turn a rule on and save. From then on, each qualifying purchase or visit adds points automatically. Bonuses can stack. Signing up with a referral code alone earns no points.
+          New rules start off. Turn a rule on and save. From then on, each qualifying purchase or visit earns the reward automatically. Bonuses can stack. Signing up with a referral code alone earns no points.
         </p>
         {r.bonuses.map((b, i) => {
           const update = (patch: Partial<typeof b>) =>
@@ -285,7 +287,7 @@ export function Editor({
             });
           return (
             <details key={i} className="package-row bonus-rule" open={i>=rules.bonuses.length}>
-              <summary>{bonusTitles[b.kind]} {b.kind==="monthly" && "· "+b.threshold+" sessions"} <b>{b.enabled ? "+"+b.amount+" pts" : "Off"}</b></summary>
+              <summary>{bonusTitles[b.kind]} {b.kind==="monthly" && "· "+b.threshold+" sessions"} <b>{b.enabled ? bonusValue(b,standardReferralStamps) : "Off"}</b></summary>
               <div className="line">
                 <span>Apply automatically</span>
                 <label>
@@ -297,10 +299,10 @@ export function Editor({
                   {b.enabled ? "On" : "Off"}
                 </label>
               </div>
-              <p>{condition(b)}</p>
+              <p>{bonusDetails(b,standardReferralStamps)}</p>
               <div className="row">
                 <label>
-                  Bonus points
+                  {standardReferralStamps && b.kind.startsWith("friend") ? "Gold bonus points" : "Bonus points"}
                   <input
                     type="number"
                     min={1}
@@ -314,7 +316,7 @@ export function Editor({
                       ? "Sessions this month"
                       : b.kind === "upgrade"
                         ? "Extra sessions required"
-                        : "Minimum package size"}
+                        : standardReferralStamps && b.kind === "friendPackage" ? "Minimum package size for Gold" : "Minimum package size"}
                     <input
                       type="number"
                       min={1}

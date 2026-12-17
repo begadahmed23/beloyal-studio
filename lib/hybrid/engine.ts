@@ -50,6 +50,8 @@ export type Entry = {
   at: number;
   branch: string;
   actor: string;
+  // Older events have no marker and must retain their original points rules.
+  standardReferralStamps?: boolean;
   op: Command;
   r: Rules;
   zone: string;
@@ -66,6 +68,7 @@ export type Member = {
   visits: Visit[];
   gifts: Gift[];
   ref: string;
+  referralStamps: {key: string; at: number; count: number; source: "friendVisit" | "friendPackage"}[];
   lots: {
     key: string;
     source: string;
@@ -106,6 +109,7 @@ export function empty(): Member {
     visits: [],
     gifts: [],
     ref: "",
+    referralStamps: [],
     lots: [],
     debits: [],
     message: "",
@@ -202,6 +206,41 @@ export function receptionRemaining(
     .reduce((sum, h) => sum + h.bonus, 0);
   return Math.max(0, (r.receptionDailyLimit ?? 0) - used);
 }
+// Visits and referral credits use the same cycle, expiry and gift rules.
+function addStamp(m: Member, r: Rules, t: number, key: string, notices: string[], visit = true) {
+  const msg = r.messages;
+  if (!m.stamps || m.stamps === m.target) {
+    m.cycle = key;
+    m.target = r.target;
+    m.stamps = 0;
+    m.end = t + day * r.cycleDays;
+    m.milestones = r.milestones;
+  }
+  m.stamps++;
+  if (visit) notices.push(msg.single + " · " + m.stamps + "/" + m.target);
+  for (const reward of m.milestones)
+    if (
+      reward.enabled &&
+      reward.stamp === m.stamps &&
+      !(
+        reward.type === "first" &&
+        (m.packs.length || available(m, t).some((g) => g.type === "first"))
+      )
+    ) {
+      m.gifts.push({
+        ...reward,
+        key: key + ":stamp",
+        stamp: m.stamps,
+        cycle: m.cycle,
+        at: t,
+        end: m.end,
+        used: "",
+        cost: 0,
+      });
+      notices.push(msg.gift + " · " + reward.name);
+    }
+}
+
 export function replay(events: Entry[], now: number) {
   const people = new Map<string, Member>();
   function member(id: string) {
@@ -228,7 +267,8 @@ export function replay(events: Entry[], now: number) {
     }
     seen.set(e.key, e);
   }
-  for (const { key, who, op: c, r, at: t, actor, branch, zone } of events) {
+  const singleStampPaid = new Set<string>();
+  for (const { key, who, op: c, r, at: t, actor, branch, zone, standardReferralStamps } of events) {
     const m = member(who);
     advance(m, t);
     const before = m.tier,
@@ -287,6 +327,32 @@ export function replay(events: Entry[], now: number) {
             b.amount,
           );
         }
+    }
+    function referral(type: "friendVisit" | "friendPackage", sessions = 1) {
+      if (!m.ref) return;
+      const referrer = member(m.ref);
+      const single = type === "friendVisit";
+      if (single && singleStampPaid.has(who)) return;
+      if (standardReferralStamps && referrer.tier === "standard") {
+        if (single && m.visits.some(v => !v.pack)) return;
+        if (!r.bonuses.some(b => b.enabled && b.kind === type)) return;
+        if (single) singleStampPaid.add(who);
+        advance(referrer, t);
+        const count = single ? 1 : 2;
+        const updates: string[] = [];
+        for (let i = 0; i < count; i++) {
+          addStamp(referrer, r, t, key + ":ref:" + i, updates, false);
+        }
+        referrer.referralStamps.push({ key, at: t, count, source: type });
+        referrer.message = [
+          single ? "Friend’s first single · +1 stamp" : "Friend’s first package · +2 stamps",
+          ...updates,
+        ].join(" · ");
+        return;
+      }
+      if (single && (row.discount || m.visits.some(v =>
+        !v.pack && m.history.some(h => h.key === v.key && !h.discount)))) return;
+      bonus(type, sessions);
     }
     function spend(n: number) {
       check(
@@ -450,7 +516,7 @@ export function replay(events: Entry[], now: number) {
             points,
         );
         for (const b of bonuses) earn(m, b.kind, b.amount);
-        if (!prev) bonus("friendPackage", p.sessions);
+        if (!prev) referral("friendPackage", p.sessions);
         const pack = {
           ...p,
           key,
@@ -474,46 +540,10 @@ export function replay(events: Entry[], now: number) {
     if (kind === "single" || (kind === "join" && r.welcomeOnJoin)) {
       m.tier = "standard";
       if (kind === "single") {
-        if (
-          !row.discount &&
-          !m.visits.some(
-            (v) =>
-              !v.pack && m.history.some((h) => h.key === v.key && !h.discount),
-          )
-        )
-          bonus("friendVisit");
+        referral("friendVisit");
         m.visits.push({ key, at: t, date, pack: "" });
       }
-      if (!m.stamps || m.stamps === m.target) {
-        m.cycle = key;
-        m.target = r.target;
-        m.stamps = 0;
-        m.end = t + day * r.cycleDays;
-        m.milestones = r.milestones;
-      }
-      m.stamps++;
-      notices.push(msg.single + " · " + m.stamps + "/" + m.target);
-      for (const reward of m.milestones)
-        if (
-          reward.enabled &&
-          reward.stamp === m.stamps &&
-          !(
-            reward.type === "first" &&
-            (prev || available(m, t).some((g) => g.type === "first"))
-          )
-        ) {
-          m.gifts.push({
-            ...reward,
-            key: key + ":stamp",
-            stamp: m.stamps,
-            cycle: m.cycle,
-            at: t,
-            end: m.end,
-            used: "",
-            cost: 0,
-          });
-          notices.push(msg.gift + " · " + reward.name);
-        }
+      addStamp(m, r, t, key, notices);
     }
     if (kind === "attend") {
       const p = current || queued;

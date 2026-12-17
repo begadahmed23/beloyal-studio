@@ -47,7 +47,7 @@ export type Cafe = {
 };
 
 export type Customer = {
-  hybrid?:{now:number,code:string,r:import("@/lib/hybrid/rules").Rules,m:import("@/lib/hybrid/engine").Member};
+  hybrid?:{standardReferralStamps?:boolean,now:number,code:string,r:import("@/lib/hybrid/rules").Rules,m:import("@/lib/hybrid/engine").Member};
   id: string;
   memberNumber: string;
   publicToken: string;

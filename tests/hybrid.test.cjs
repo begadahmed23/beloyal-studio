@@ -19,12 +19,13 @@ function moduleAt(name) {
 const { replay, available, balance, day, status } = moduleAt("engine"),
   { oja, command, rulesSchema } = moduleAt("rules");
 const t = Date.parse("2026-01-01T10:00Z");
-function setup(r = oja) {
+function setup(r = oja, standardReferralStamps = false) {
   const rows = [];
   return {
     rows,
     add(kind, data = {}, at = t, who = "a") {
       const entry = {
+        ...(standardReferralStamps ? {standardReferralStamps} : {}),
         op: command.parse({ kind, repeat: true, ...data }),
         who,
         actor: "staff",
@@ -414,7 +415,7 @@ test("OJA shows all four milestones after Gold without repeating the first-packa
  }
 });
 
-test("Standard referrer keeps stamps and receives referral points without switching tiers",()=>{
+test("Historical Standard referrals retain their original points without switching tiers",()=>{
  const s=setup();
  s.add("single",{price:300},t,"b");
  s.add("join",{target:"b"});
@@ -585,4 +586,77 @@ test("Manual gift confirmation accepts exactly four digits", () => {
     if(previous===undefined) delete process.env.BETTER_AUTH_SECRET;
     else process.env.BETTER_AUTH_SECRET=previous;
   }
+});
+
+test("OJA Standard awards independent stamps for the first paid single and first package",()=>{
+  const s=setup(oja,true);
+  s.add("join",{target:"b"});
+  const ref=()=>s.read(t,"b");
+  a.equal(ref().stamps,0);
+  s.add("single",{price:300,discount:50});
+  a.equal(ref().stamps,1);
+  s.add("single",{price:300});
+  a.equal(ref().stamps,1);
+  s.add("purchase",{index:0});
+  a.equal(ref().stamps,3);
+  a.deepEqual(ref().referralStamps.map(x=>x.count),[1,2]);
+  a.deepEqual(available(ref(),t).map(x=>x.stamp),[3]);
+  a.equal(ref().visits.length,0);
+  a.equal(ref().packs.length,0);
+  a.equal(balance(ref(),t),0);
+  s.add("attend",{target:"e3"});
+  s.add("purchase",{index:2});
+  a.equal(ref().stamps,3);
+});
+
+test("OJA Standard package first gives exactly two, reversal removes them and milestones",()=>{
+  const s=setup(oja,true);
+  s.add("single",{price:300},t,"b");
+  s.add("join",{target:"b"});
+  s.add("purchase",{index:3});
+  const ref=s.read(t,"b");
+  a.equal(ref.stamps,3);
+  a.equal(ref.visits.length,1);
+  a.equal(ref.referralStamps[0].count,2);
+  a.equal(ref.gifts.length,1);
+  s.add("reverse",{target:"e2",reason:"refund"});
+  a.equal(s.read(t,"b").stamps,1);
+  a.equal(s.read(t,"b").gifts.length,0);
+});
+
+test("Two referral stamps carry across a cycle and protect a claimed gift against reversal",()=>{
+  const s=setup(oja,true);
+  for(let i=0;i<9;i++)s.add("single",{price:300},t,"b");
+  s.add("join",{target:"b"});
+  s.add("purchase",{index:1});
+  const ref=s.read(t,"b");
+  a.equal(ref.stamps,1);
+  const gift=available(ref,t).find(g=>g.stamp===10);
+  s.add("redeem",{gifts:[gift.key]},t,"b");
+  a.throws(()=>s.add("reverse",{target:"e10",reason:"refund"}));
+});
+
+test("OJA Gold still uses points and the minimum package threshold",()=>{
+  for(const [index,extra] of [[0,0],[2,300]]){
+    const s=setup(oja,true);
+    s.add("tier",{tier:"gold"},t,"b");
+    s.add("join",{target:"b"});
+    s.add("single",{price:300,discount:5});
+    a.equal(balance(s.read(t,"b"),t),0);
+    s.add("single",{price:300});
+    s.add("purchase",{index});
+    const ref=s.read(t,"b");
+    a.equal(ref.stamps,0);
+    a.equal(balance(ref,t),100+extra);
+  }
+});
+
+test("OJA disabled referral rules and expired cycles are respected",()=>{
+  const s=setup({...oja,bonuses:oja.bonuses.filter(b=>b.kind!=="friendVisit")},true);
+  s.add("single",{price:300},t,"b");
+  s.add("join",{target:"b"});
+  s.add("single",{price:300});
+  a.equal(s.read(t,"b").stamps,1);
+  s.add("purchase",{index:0},t+121*day);
+  a.equal(s.read(t+121*day,"b").stamps,2);
 });

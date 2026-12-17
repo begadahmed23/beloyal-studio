@@ -91,6 +91,7 @@ async function handle(req: NextRequest) {
     const events = members.length ? await stream(prisma, id) : [],
       states = replay(events, Date.now());
     return json({
+      standardReferralStamps: cafe.slug === "oja",
       rewardIndex: scan?.index,
       rules: rulesSchema.parse(rules),
       version,

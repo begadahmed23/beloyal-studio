@@ -162,6 +162,7 @@ export async function record(
     actor,
     branch,
     op,
+    standardReferralStamps: cfg.cafe.slug === "oja",
     r: rulesSchema.parse(cfg.rules),
     zone: cfg.cafe.timezone,
   };
@@ -191,6 +192,9 @@ export async function record(
     gifts: m.gifts.filter((g) => g.at === at || g.used === key),
     points: m.lots.filter((l) => l.key.startsWith(key + ":")),
     spent: m.debits.filter((d) => d.key === key),
+    referralStamps: m.ref
+      ? next.get(m.ref)?.referralStamps.filter(credit => credit.key === key)
+      : [],
     referral: m.ref
       ? next.get(m.ref)?.lots.filter((l) => l.key.startsWith(key + ":"))
       : [],
@@ -207,6 +211,7 @@ export async function record(
       payload: {
         op,
         r: entry.r,
+        standardReferralStamps: entry.standardReferralStamps,
         zone: entry.zone,
         effects: JSON.parse(JSON.stringify(effects)),
       },
@@ -218,7 +223,7 @@ export async function record(
   });
   const affected = new Set([who]);
   for (const ref of [m.ref, previous.get(who)?.ref])
-    if (ref && !isDeepStrictEqual(previous.get(ref)?.lots, next.get(ref)?.lots))
+    if (ref && !isDeepStrictEqual(previous.get(ref), next.get(ref)))
       affected.add(ref);
   for (const id of affected) {
     const state = next.get(id) ?? empty();

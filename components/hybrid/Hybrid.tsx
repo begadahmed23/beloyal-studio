@@ -32,7 +32,7 @@ import type { Rules, Command } from "@/lib/hybrid/rules";
 import { date, validity } from "@/lib/hybrid/display";
 import { ReferralField } from "./ReferralField";
 import { referralTarget } from "@/lib/hybrid/referral";
-import { pointSource, bonusTitles, condition } from "@/lib/hybrid/bonus";
+import { pointSource, bonusTitles, bonusValue, bonusDetails, standardReferral, condition } from "@/lib/hybrid/bonus";
 
 import "./club.css";
 const Editor = dynamic(() => import("./Editor").then(m => m.Editor));
@@ -54,6 +54,7 @@ type Person = {
   m: Member;
 };
 type Data = {
+  standardReferralStamps?: boolean;
   rewardIndex?: number;
   members: Person[];
   locations: { id: string; name: string }[];
@@ -559,6 +560,7 @@ export default function Hybrid({
           {tab === "Overview" && <Overview data={d} t={t} open={navigate} />}
           {tab === "Settings" && d.admin && (
             <Editor
+              standardReferralStamps={d.standardReferralStamps}
               studioAccess={!!studio}
               demo={!!transport}
               key={d.version}
@@ -714,9 +716,9 @@ export default function Hybrid({
                   <div className="box" key={i}>
                     <div className="line">
                       <b>{bonusTitles[b.kind]}</b>
-                      <b>+{b.amount} pts</b>
+                      <b>{bonusValue(b,d.standardReferralStamps)}</b>
                     </div>
-                    {condition(b)}
+                    {bonusDetails(b,d.standardReferralStamps)}
                   </div>
                 ))}
               <button onClick={() => navigate("Settings")}>
@@ -1658,10 +1660,13 @@ function Checkout({
           .filter((b) => b.enabled && b.kind.startsWith("friend"))
           .map((b) => (
             <p key={b.kind}>
-              +{b.amount} pts · {condition(b)}
+              {d.standardReferralStamps && !gold ? standardReferral(b) : "+" + b.amount + " pts · " + condition(b)}
             </p>
           ))}
         <p>
+          {m.referralStamps?.map(credit => (
+            <span key={credit.key} style={{ display:"block" }}>{date(credit.at,d.zone)} · {credit.source==="friendVisit" ? "First single" : "First package"} · +{credit.count} {credit.count===1?"stamp":"stamps"}</span>
+          ))}
           Referred by{" "}
           {d.members.find((x) => x.id === m.ref)?.name ||
             (m.ref ? "Member" : "—")}
