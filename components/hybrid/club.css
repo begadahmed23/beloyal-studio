@@ -617,23 +617,15 @@
 .oja-mark {width:108px;aspect-ratio:1.9;margin:auto;background:center/contain no-repeat;mix-blend-mode:multiply}
 .oja-location {font-size:12px;margin:5px 0;overflow-wrap:anywhere}
 .oja-intro h1 {font:normal clamp(27px,7.8vw,36px)/1.2 Georgia,serif;letter-spacing:-.04em;margin:14px 0 16px}
-/* Actual tier artwork, shown as non-interactive membership previews. */
-.oja-intro-copy {margin:0 auto 25px;max-width:31ch;font-size:14px;line-height:1.5;color:#486a59}
-.oja-tiers {list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;text-align:start;margin:0;padding:0}
-.oja-tiers>li {display:flex;flex-direction:column;gap:14px;min-width:0}
-.oja-tier-art {position:relative;isolation:isolate;overflow:hidden;aspect-ratio:1.62;display:flex;flex-direction:column;justify-content:center;gap:9%;border-radius:12px;box-shadow:0 8px 16px #263b2a18}
-.oja-tier-art img {width:100%;height:auto;display:block}
-.oja-tier-standard .oja-tier-art {background:#ffffeb;border:1px solid #a3b29e}
-.oja-tier-gold .oja-tier-art {background:#372e22;border:1px solid #b7985b;box-shadow:0 8px 20px #36291d30,inset 0 0 0 3px #efcf8c30}
-.oja-mini-stamps {display:flex;justify-content:space-between;gap:5%;padding:0 12%}
-.oja-mini-stamps i {width:16%;aspect-ratio:1;border-radius:50%;border:1px solid #8ca291;background:#e3e9d7}
-.oja-mini-gold-band {height:18%;margin:0 8%;border-block:1px solid #eed39d80;background:linear-gradient(105deg,#8d6d35,#f2dca4 46%,#c19752 68%,#f9e6b7);border-radius:2px}
-.oja-tier-description {padding:12px 0 0;border-block-start:1px solid #a9b9a180}
-.oja-tier-gold .oja-tier-description {border-color:#bd9d68}
-.oja-tier-description h2 {font:normal clamp(18px,5vw,24px)/1.2 Georgia,serif;margin:0 0 6px;letter-spacing:-.025em}
-.oja-tier-gold h2 {color:#785825}
-.oja-tiers p {font:normal 13px/1.55 system-ui;margin:0;text-wrap:pretty}
-@media(max-width:340px) {.oja-tiers {gap:12px}.oja-tier-description h2 {font-size:18px}}
+/* Text-only membership categories. They are neither selection controls nor cards. */
+.oja-tiers {list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;text-align:center;margin:28px 0 0;padding:0}
+.oja-tiers>li {min-width:0;padding:4px 14px}
+.oja-tier-gold {border-inline-start:1px solid #b9b3a0}
+.oja-tiers h2 {font:600 clamp(19px,5.3vw,24px)/1.25 Georgia,serif;letter-spacing:-.035em;margin:0 0 9px;text-wrap:balance}
+.oja-tier-standard h2 {color:#365b4b}
+.oja-tier-gold h2 {color:#8a641e}
+.oja-tiers p {font:400 13px/1.55 system-ui;color:#486151;margin:0;text-wrap:pretty}
+@media(max-width:340px) {.oja-tiers>li {padding-inline:8px}.oja-tiers h2 {font-size:18px}}
 .oja-enroll:dir(rtl) h1 {letter-spacing:normal;font:600 26px/1.45 system-ui}
 .oja-enroll:dir(rtl) .oja-tiers p {font-size:14px}
 .oja-enroll form>div {margin-bottom:15px}
@@ -691,7 +683,8 @@
 .oja-enroll form label input[type=checkbox] {accent-color:#365f4b}
 .oja-enroll .oja-intro {padding-top:clamp(42px,6svh,70px)}
 .oja-enroll .oja-mark {width:clamp(120px,34vw,160px)}
-.oja-enroll .oja-intro h1 {margin:22px 0 8px;font-size:clamp(30px,8.5vw,42px)}
+.oja-enroll .oja-intro h1 {margin:22px auto 0;font-size:clamp(30px,8.2vw,38px);max-width:15ch;text-wrap:balance}
+.oja-enroll:dir(rtl) .oja-intro h1 {font-size:clamp(26px,7vw,34px)}
 .oja-start {margin-top:32px;text-align:center;padding-top:20px;border-top:1px solid #a9b9a166}
 .oja-start button {min-height:48px;font-weight:600;cursor:pointer}
 .oja-start button:first-child {display:flex;justify-content:center;align-items:center;gap:14px;border-radius:40px;color:#ffffeb;background:#365b4b;width:100%;min-height:54px;box-shadow:0 9px 20px #2247341c}

@@ -59,8 +59,8 @@ export async function exportJoinPoster(
     const height = 166 * logo.naturalHeight / logo.naturalWidth;
     context.drawImage(logo, 127, 83 - height / 2, 166, height);
     context.fillStyle = "#FFFFEB";
-    context.font = "34px Georgia, serif";
-    context.fillText("Join the OJA Club", 210, 168, 354);
+    context.font = "29px Georgia, serif";
+    context.fillText("Discover the OJA Clubs", 210, 168, 354);
     text(tagline === "Member rewards" ? "Scan to create your membership" : tagline, 204, 14, 500, "#E4D8BB");
     context.fillStyle = "#FFFFFF";
     context.beginPath();
@@ -69,11 +69,8 @@ export async function exportJoinPoster(
     context.strokeStyle = "#DBBC7C";
     context.lineWidth = 2;
     context.stroke();
-    context.fillStyle = "#F1D9A2";
-    context.font = "25px Georgia, serif";
-    context.fillText("One card, two clubs", 210, 575);
-    text("Standard · Stamps on singles", 609, 14, 500, "#FFFFEB");
-    text("Gold · Points on packages", 631, 14, 500, "#F1D9A2");
+    text("Standard Club · Stamps on singles", 587, 15, 500, "#FFFFEB");
+    text("Gold Club · Points on packages", 615, 15, 500, "#F1D9A2");
     text("Powered by getbeloyal.app", 676, 11, 500, "#D0D9CF");
   } else if (brand === "firey-nash") {
     if (!logo?.naturalWidth || !logo.naturalHeight) throw new Error("Firey Nash wordmark is unavailable.");
