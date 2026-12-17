@@ -1,6 +1,8 @@
 "use client";
 import { PHARMACY_CONSENT_VERSION } from "@/lib/pharmacy/consent";
 import StaffConsentFields, { noStaffConsent } from "@/components/pharmacy/StaffConsentFields";
+import { ReferralField } from "@/components/hybrid/ReferralField";
+import { referralTarget } from "@/lib/hybrid/referral";
 import { phoneDigits } from "@/lib/business/phone-digits";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
@@ -24,17 +26,25 @@ import {
 import { ActionButton } from "@/components/ui/action-button";
 import { Input } from "@/components/ui/input";
 
-export default function NewCustomerDialog() {
+export default function NewCustomerDialog({ hybridLocations, onCreated }: {
+  hybridLocations?: { id: string; name: string }[];
+  onCreated?: (customer: { id: string; publicToken: string }) => void;
+} = {}) {
   const { t, arabic } = useBeLoyalLanguage();
   const { theme, cafe, pharmacyEnabled, userRole } = useCafeTheme();
   const isBarbershop = cafe.businessType === "BARBERSHOP";
   const personLabel = isBarbershop ? "client" : "member";
+  const hybrid = cafe.loyaltyMode === "HYBRID";
+  const oja = hybrid && (cafe.slug === "oja" || cafe.slug === "oja-demo");
+  const [locationId, setLocationId] = useState("");
+  const [referral, setReferral] = useState("");
+  const branch = hybridLocations?.find(location => location.id === locationId) ?? hybridLocations?.[0];
 
   const [walletToken, setWalletToken] = useState<string | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
   const [consent, setConsent] = useState(noStaffConsent);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
-  const [marketingConsent, setMarketingConsent] = useState(userRole === "CAFE_ADMIN");
+  const [marketingConsent, setMarketingConsent] = useState(!hybrid && userRole === "CAFE_ADMIN");
   const pharmacyConsentRequired = cafe.businessType === "PHARMACY" && pharmacyEnabled;
   const allConsentsChecked = privacyAccepted && marketingConsent &&
     (!pharmacyConsentRequired || (userRole === "CAFE_ADMIN" && consent.processing && consent.wallet));
@@ -46,6 +56,7 @@ export default function NewCustomerDialog() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const requestInFlight = useRef(false);
+  const createdMember = useRef<{ id: string; publicToken: string } | null>(null);
 
   function resetForm() {
     setWalletToken(null);
@@ -54,10 +65,19 @@ export default function NewCustomerDialog() {
     setPhone("");
     setInstagram("");
     setBirthday("");
+    setReferral("");
     setConsent(noStaffConsent);
     setPrivacyAccepted(false);
-    setMarketingConsent(userRole === "CAFE_ADMIN");
+    setMarketingConsent(!hybrid && userRole === "CAFE_ADMIN");
     setError("");
+  }
+
+  function closeDialog() {
+    const member = createdMember.current;
+    createdMember.current = null;
+    resetForm();
+    setOpen(false);
+    if (member) onCreated?.(member);
   }
 
   async function createMember() {
@@ -80,6 +100,14 @@ export default function NewCustomerDialog() {
       return;
     }
 
+    if (oja && !/^01\d{9}$/.test(cleanPhone)) {
+      setError(t("Please enter a valid 11-digit phone number."));
+      return;
+    }
+    if (hybrid && referral && !referralTarget(referral)) {
+      setError(arabic ? "راجعي كود الدعوة أو امسحيه." : "Check the referral code or leave it blank.");
+      return;
+    }
     if (!cleanPhone && !cleanInstagram) {
       setError(
         t("Please enter a phone number or Instagram username.")
@@ -120,6 +148,8 @@ export default function NewCustomerDialog() {
             ? { instagram: cleanInstagram }
             : {}),
           birthday,
+          ...(hybrid && branch && { hybridLocationId: branch.id }),
+          ...(hybrid && referral && { referral: referralTarget(referral) }),
           privacyAccepted,
           marketingConsent,
           ...(pharmacyConsentRequired && userRole === "CAFE_ADMIN" && consent.processing && {
@@ -130,7 +160,7 @@ export default function NewCustomerDialog() {
 
       const responseText = await response.text();
 
-      let data: { message?: string; appleWalletAvailable?: boolean; publicToken?: string; walletHandoff?: string } = {};
+      let data: { id?: string; message?: string; appleWalletAvailable?: boolean; publicToken?: string; walletHandoff?: string } = {};
 
       if (responseText) {
         try {
@@ -149,16 +179,18 @@ export default function NewCustomerDialog() {
       }
 
       resetForm();
-      if (cafe.businessType === "PHARMACY" && data.publicToken) {
+      if ((hybrid || cafe.businessType === "PHARMACY") && data.publicToken) {
         const link = new URL(`/card/${encodeURIComponent(data.publicToken)}`, window.location.origin);
         if (data.walletHandoff) link.hash = `wallet=${data.walletHandoff}`;
         setWalletToken(link.href);
       }
       else setOpen(false);
 
-      window.dispatchEvent(
-        new Event("members-updated")
-      );
+      if (data.id && data.publicToken) {
+        if (hybrid) createdMember.current = { id: data.id, publicToken: data.publicToken };
+        else onCreated?.({ id: data.id, publicToken: data.publicToken });
+      }
+      window.dispatchEvent(new Event("members-updated"));
     } catch (error) {
       console.error(error);
 
@@ -206,11 +238,8 @@ export default function NewCustomerDialog() {
             return;
           }
 
-          setOpen(nextOpen);
-
-          if (!nextOpen) {
-            resetForm();
-          }
+          if (nextOpen) setOpen(true);
+          else closeDialog();
         }}
       >
         <DialogContent
@@ -262,10 +291,7 @@ export default function NewCustomerDialog() {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    resetForm();
-                    setOpen(false);
-                  }}
+                  onClick={closeDialog}
                   disabled={loading}
                   aria-label={`Close new ${personLabel} dialog`}
                   className="flex h-9 w-9 shrink-0 touch-manipulation items-center justify-center rounded-full border transition duration-150 active:opacity-80 hover:opacity-80 disabled:opacity-50"
@@ -283,16 +309,13 @@ export default function NewCustomerDialog() {
 
           {walletToken ? <div className="space-y-3 px-4 py-5 sm:px-6">
             <p className="font-semibold">Member created</p>
-            <p className="text-sm text-muted-foreground">Send this private card link directly to the customer. The Wallet invitation expires after 24 hours and can only be claimed once. Do not forward it.</p>
+            <p className="text-sm text-muted-foreground">{hybrid ? "Send this private membership card link directly to the member so they can add it to their Wallet." : "Send this private card link directly to the customer. The Wallet invitation expires after 24 hours and can only be claimed once. Do not forward it."}</p>
             <Input value={walletToken} readOnly dir="ltr" aria-label="Private customer card link" onFocus={event => event.target.select()} />
             <button type="button" className="min-h-11 rounded-xl bg-primary px-4 text-primary-foreground" onClick={async () => {
               try { await navigator.clipboard.writeText(walletToken); setLinkCopied(true); }
               catch { setLinkCopied(false); }
             }}>{linkCopied ? "Copied" : "Copy customer card link"}</button>
-            <button type="button" className="min-h-11 rounded-xl bg-primary px-4 text-primary-foreground" onClick={() => {
-              resetForm();
-              setOpen(false);
-            }}>Done</button>
+            <button type="button" className="min-h-11 rounded-xl bg-primary px-4 text-primary-foreground" onClick={closeDialog}>Done</button>
           </div> : <>
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
             {error && (
@@ -347,7 +370,7 @@ export default function NewCustomerDialog() {
                   color: theme.textSecondary,
                 }}
               >{t("Phone number")}{" "}
-                <span style={{ color: theme.textMuted }}>{t("(optional)")}</span>
+                <span style={{ color: theme.textMuted }}>{t(oja ? "(required)" : "(optional)")}</span>
               </label>
 
               <Input
@@ -364,6 +387,7 @@ export default function NewCustomerDialog() {
                   }
                 }}
                 type="tel"
+                required={oja}
                 dir="ltr"
                 inputMode="numeric"
                 maxLength={11}
@@ -381,7 +405,7 @@ export default function NewCustomerDialog() {
                     color: theme.textMuted,
                   }}
                 >
-                  Use phone or Instagram. Phone must contain exactly 11 digits.
+                  {oja ? t("Enter your 11-digit Egyptian phone number.") : "Use phone or Instagram. Phone must contain exactly 11 digits."}
                 </p>
 
                 <p
@@ -439,7 +463,7 @@ export default function NewCustomerDialog() {
                   color: theme.textMuted,
                 }}
               >
-                You only need one contact method: phone or Instagram.
+                {oja ? "Instagram is optional." : "You only need one contact method: phone or Instagram."}
               </p>
             </div>
 
@@ -468,6 +492,16 @@ export default function NewCustomerDialog() {
               />
             </div>
 
+            {hybrid && hybridLocations && hybridLocations.length > 1 && (
+              <label className="grid gap-2 text-sm font-medium">
+                {arabic ? "الفرع" : "Branch"}
+                <select value={branch?.id ?? ""} onChange={event => setLocationId(event.target.value)} disabled={loading}
+                  className="h-12 border px-3" style={inputStyle}>
+                  {hybridLocations.map(location => <option key={location.id} value={location.id}>{location.name}</option>)}
+                </select>
+              </label>
+            )}
+            {hybrid && <ReferralField value={referral} onChange={setReferral} arabic={arabic} disabled={loading}/>}
             <fieldset disabled={loading} className="space-y-3 rounded-xl border p-4 text-sm leading-5" style={{ borderColor: theme.border, color: theme.textSecondary }}>
               <legend className="px-1 font-semibold">{arabic ? "موافقة العميل" : "Customer consent"}</legend>
               <p>{arabic ? "اعرض النصوص على العميل. بإنشاء العضوية، تؤكد أن العميل وافق على جميع الخيارات المحددة." : "Show these statements to the customer. By creating the member, you confirm the customer agreed to every selected option."}</p>

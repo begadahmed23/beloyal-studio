@@ -276,13 +276,14 @@ export function ClubCard({
           </div>
         </section>
         {!google && band}
-        <div className="code">
-          <QRCode
-            fgColor={d.logo === "/brands/oja/logo.jpg" ? "#183A30" : "#000000"}
-            size={136}
-            value={"BL:" + token}
-          />
-        </div>
+        {d.logo === "/brands/oja/logo.jpg" && !google ? (
+          <div className="oja-member-qr">
+            <QRCode fgColor="#183A30" bgColor="#FFFFFF" size={184} level="M" value={"BL:" + token}/>
+            <span>Scan at reception</span>
+          </div>
+        ) : (
+          <div className="code"><QRCode fgColor={d.logo === "/brands/oja/logo.jpg" ? "#183A30" : "#000000"} size={136} value={"BL:" + token}/></div>
+        )}
       </article>
       {wallets}
       {referralCode && (

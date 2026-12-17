@@ -1,4 +1,5 @@
 "use client";
+import NewCustomerDialog from "@/components/customers/NewCustomerDialog";
 import { GiftPopup } from "./StampGift";
 import { rewardScan, rewardTask as usage } from "@/lib/hybrid/reward-scan";
 import { useRef, useEffect, useState, useCallback } from "react";
@@ -12,6 +13,7 @@ import {
   Gift,
   Stamp,
   BadgePlus,
+  LoaderCircle,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { parseLoyaltyScan } from "@/lib/business/loyalty-scan";
@@ -64,7 +66,7 @@ type Data = {
   pilates: boolean;
   version: number;
   zone: string;
-  audit: Entry[];
+  audit: (Omit<Entry, "r"> & { rate?: number })[];
 };
 function Overview({
   data: d,
@@ -274,9 +276,11 @@ export default function Hybrid({
     [tab, go] = useState(studio ? "Settings" : scanner ? "Reception" : initial),
     [note, tell] = useState(""),
     [busy, wait] = useState(false),
+    [saving, setSaving] = useState("Saving changes…"),
     [filter, filterBy] = useState(""),
     [period, range] = useState("Month"),
     [t, time] = useState(0);
+  const inFlight = useRef(false);
   const request = transport ?? fetch;
   const endpoint =
     "/api/hybrid" + (studio ? "?studio=" + encodeURIComponent(studio) :
@@ -330,8 +334,17 @@ export default function Hybrid({
     return () => a.abort();
   }, [load]);
   async function submit(body: object) {
-    if (busy) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
     wait(true);
+    tell("");
+    const kind = "op" in body ? (body.op as Partial<Command>).kind : undefined;
+    setSaving(({ single: "Adding stamp…", purchase: "Saving package…", tier: "Changing membership…",
+      attend: "Recording attendance…", redeem: "Redeeming reward…", award: "Updating points…",
+      refer: "Linking referral…", reverse: "Reversing transaction…", adjust: "Updating points…",
+      freeze: "Freezing package…", resume: "Resuming package…", extend: "Extending package…" } as Record<string,string>)[kind ?? ""] ||
+      ("action" in body && body.action === "save" ? "Saving programme…" : "Saving changes…"));
+    let committed = false;
     try {
       const res = await request(endpoint, {
         method: "POST",
@@ -339,6 +352,7 @@ export default function Hybrid({
         body: JSON.stringify({ ...body, version: data?.version }),
       });
       const result = await res.json();
+      committed = res.ok;
       tell(res.ok ? "Saved successfully" : result.error || "Unable to save");
       if (res.ok || res.status === 409) {
         if (rewardScan(token)) {
@@ -349,7 +363,23 @@ export default function Hybrid({
           window.scrollTo({ top: 0 });
           return;
         }
-        const fresh = await load();
+        let fresh: Data | undefined;
+        const patch = result.patch as { version: number; at: number; states: { id: string; m: Member }[];
+          audit?: Data["audit"][number] } | undefined;
+        if (res.ok && data && patch && patch.version === data.version + 1 && "id" in body &&
+            patch.states.some(state => state.id === body.id)) {
+          const states = new Map(patch.states.map(state => [state.id, state.m]));
+          fresh = { ...data, version: patch.version,
+            members: data.members.map(member => ({ ...member, m: states.get(member.id) ?? member.m })),
+            audit: patch.audit ? [...data.audit, patch.audit] : data.audit,
+          };
+          set(fresh);
+          time(patch.at);
+        } else {
+          // Conflicts, settings saves, and old demo/server responses still perform a full refresh.
+          setSaving(res.ok ? "Saved · Refreshing…" : "Refreshing member…");
+          fresh = await load();
+        }
         if (res.ok && fresh && "key" in body) {
           const current = fresh.members.find((x) => x.id === selected)?.m;
           const entry = current?.history.find((h) => h.key === body.key);
@@ -381,15 +411,19 @@ export default function Hybrid({
             tell(feedback.join(" · "));
           }
         }
-        window.scrollTo({ top: 0 });
       }
+      window.scrollTo({ top: 0 });
     } catch {
-      tell("Check history before retrying.");
+      set(undefined);
+      tell(committed ? "Saved, but refresh failed. Reload to see the update." : "Could not confirm the action. Refresh and check history before retrying.");
+      window.scrollTo({ top: 0 });
     } finally {
+      inFlight.current = false;
       wait(false);
     }
   }
   function scanned(value: string) {
+    if (inFlight.current) return;
     const code = parseLoyaltyScan(value);
     const input = rewardScan(value.trim()) ? value.trim() : code?.kind === "member" ? code.token : "";
     if (!input) {
@@ -464,7 +498,10 @@ export default function Hybrid({
     window.scrollTo({ top: 0 });
   }
   return (
-    <div className="hy">
+    <div className="hy" aria-busy={busy}>
+      {busy && <div role="status" aria-live="polite" className="hy-operation"><LoaderCircle size={24} aria-hidden className="hy-spinner"/><span><b>{saving}</b><small>Keep this page open. Your changes are being confirmed.</small></span></div>}
+      {!d && !note && !busy && <div role="status" className="hy-initial-load"><LoaderCircle size={22} aria-hidden className="hy-spinner"/> Loading dashboard…</div>}
+      <div inert={busy}>
       {initial !== "Settings" && <div className="line">
         <div
           className={!studio && !scanner && !u ? "overview-title" : undefined}
@@ -472,6 +509,13 @@ export default function Hybrid({
           <small>BeLoyal / {scanner ? "Reception" : "Hybrid loyalty"}</small>
           <h2>{u && !scanner ? "Member details" : tab}</h2>
         </div>
+        {!studio && !transport && d?.enabled && !u && (d.admin || scanner) &&
+          ["Overview", "Members", "Reception"].includes(tab) && <NewCustomerDialog hybridLocations={d.locations}
+          onCreated={customer => {
+            tell("Member created");
+            if (scanner) { scan(customer.publicToken); pick(""); }
+            else { search(""); filterBy(""); void load().catch(() => tell("Member created. Refresh to see the new member.")); }
+          }}/>}
       </div>}
       {!studio && !scanner && (transport || initial === "Members") && (
         <nav aria-label="Hybrid loyalty">
@@ -565,6 +609,7 @@ export default function Hybrid({
               demo={!!transport}
               key={d.version}
               rules={r}
+              busy={busy}
               save={(rules) => submit({ action: "save", rules })}
               pilates={d.pilates}
               endpoint={endpoint}
@@ -852,6 +897,7 @@ export default function Hybrid({
           )}
         </>
       )}
+      </div>
     </div>
   );
 }

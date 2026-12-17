@@ -26,6 +26,8 @@ const createCustomerSchema = z
       ),
     phone: z.string().optional(),
     instagram: z.string().optional(),
+    hybridLocationId: z.string().min(1).max(40).regex(/^[a-z0-9]+$/).optional(),
+    referral: z.string().regex(/^BL-[A-F0-9]{8}$/).optional(),
     birthday: z.string(),
     privacyAccepted: z.literal(true, { error: "The customer must agree to the terms and privacy policy." }),
     marketingConsent: z.literal(true, { error: "The customer must agree to offers and notifications." }),
@@ -561,6 +563,27 @@ export async function POST(
       );
     }
 
+    const { cafe, user, cafeId } = access.authData;
+    if (request.headers.get("origin") !== request.nextUrl.origin) return jsonResponse({ message: "Invalid request origin." }, 403);
+    const hybrid = cafe?.loyaltyMode === "HYBRID";
+    const oja = hybrid && (cafe.slug === "oja" || cafe.slug === "oja-demo");
+    const { hybridLocationId, referral } = validationResult.data;
+    if (!hybrid && (hybridLocationId || referral)) return jsonResponse({ message: "Invalid membership details." }, 400);
+    if (hybrid && (user.role !== "CAFE_ADMIN" && (user.role !== "CASHIER" || !user.cashierLocationId || user.cashierCafeId !== cafeId))) {
+      return jsonResponse({ message: "Owner or assigned receptionist required." }, 403);
+    }
+    const hybridStore = hybrid ? await import("@/lib/hybrid/store") : null;
+    if (hybridStore && !hybridStore.enabled(cafe.slug)) return jsonResponse({ message: "Hybrid enrollment is unavailable." }, 403);
+    const locations = hybrid ? await prisma.cafeLocation.findMany({
+      where: { cafeId, archivedAt: null }, select: { id: true },
+    }) : [];
+    const joinLocationId = hybrid ? (user.role === "CASHIER" ? user.cashierLocationId : hybridLocationId || (locations.length === 1 ? locations[0].id : null)) : null;
+    if (hybrid && ((user.role === "CASHIER" && hybridLocationId && hybridLocationId !== joinLocationId) ||
+      (joinLocationId && !locations.some(location => location.id === joinLocationId)) ||
+      (!joinLocationId && (user.role === "CASHIER" || locations.length > 1)))) {
+      return jsonResponse({ message: "Select an active branch assigned to this business." }, 400);
+    }
+
     const name =
       validationResult.data.name;
 
@@ -577,6 +600,8 @@ export async function POST(
         validationResult.data
           .birthday,
       );
+
+    if (oja && !/^01\d{9}$/.test(phone)) return jsonResponse({ message: "Please enter a valid Egyptian 11-digit phone number." }, 400);
 
     if (!phone && !instagram) {
       return jsonResponse(
@@ -621,11 +646,6 @@ export async function POST(
       );
     }
 
-    const cafeId =
-      access.authData.cafeId;
-
-    const { cafe, user } = access.authData;
-    if (request.headers.get("origin") !== request.nextUrl.origin) return jsonResponse({ message: "Invalid request origin." }, 403);
     const pharmacyConsentRequired = cafe?.businessType === "PHARMACY" && pharmacyProcessingEnabled(cafe.slug);
     if (pharmacyConsentRequired && (!validationResult.data.pharmacyConsent || validationResult.data.pharmacyConsent.wallet !== true)) {
       return jsonResponse({ message: "The customer must agree to medication tracking and Wallet notifications." }, 400);
@@ -700,6 +720,7 @@ export async function POST(
         const createCustomer = (db: Prisma.TransactionClient) => db.customer.create({
             data: {
               cafeId,
+              ...(hybrid && { joinLocationId }),
 
               memberNumber:
                 generateMemberNumber(),
@@ -737,7 +758,11 @@ export async function POST(
               updatedAt: true,
             },
           });
-        const customer = consent ? await prisma.$transaction(async tx => {
+        const customer = hybridStore ? await prisma.$transaction(async tx => {
+          const created = await createCustomer(tx);
+          await hybridStore.enroll(tx, cafeId, created.id, joinLocationId ?? "staff", referral, user.name + " · " + user.id);
+          return created;
+        }) : consent ? await prisma.$transaction(async tx => {
           const created = await createCustomer(tx);
           await auditStaffConsent(tx, cafeId, access.authData.user.id, created.id, consent.wallet);
           return created;
@@ -754,6 +779,9 @@ export async function POST(
         );
         return response;
       } catch (error) {
+        if (hybridStore && error instanceof (await import("@/lib/hybrid/engine")).Conflict) {
+          return jsonResponse({ message: error.message }, 409);
+        }
         if (
           !isUniqueConstraintError(
             error,

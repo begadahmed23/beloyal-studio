@@ -44,26 +44,37 @@ export async function exportJoinPoster(
   if (logo) await logo.decode().catch(() => {});
   if (brand === "oja") {
     if (!logo?.naturalWidth) throw new Error("OJA wordmark unavailable.");
-    const ink = "#213F35";
-    context.fillStyle = "#FFFFEB";
+    const bg = context.createLinearGradient(0, 0, 420, 720);
+    bg.addColorStop(0, "#244A3B");
+    bg.addColorStop(1, "#102E25");
+    context.fillStyle = bg;
     context.fillRect(0, 0, POSTER_WIDTH, POSTER_HEIGHT);
-    const height = 176 * logo.naturalHeight / logo.naturalWidth;
-    context.drawImage(logo, 122, 91 - height / 2, 176, height);
-    context.fillStyle = ink;
-    context.font = "38px Georgia, serif";
-    context.fillText("Scan to join", 210, 190);
-    text(tagline, 225, 14, 500, "#486A59");
+    context.strokeStyle = "#D5B878";
+    context.lineWidth = 1;
+    context.strokeRect(17.5, 17.5, 385, 685);
+    context.fillStyle = "#FFFFEB";
+    context.beginPath();
+    context.roundRect(111, 38, 198, 90, 9);
+    context.fill();
+    const height = 166 * logo.naturalHeight / logo.naturalWidth;
+    context.drawImage(logo, 127, 83 - height / 2, 166, height);
+    context.fillStyle = "#FFFFEB";
+    context.font = "34px Georgia, serif";
+    context.fillText("Join the OJA Club", 210, 168, 354);
+    text(tagline === "Member rewards" ? "Scan to create your membership" : tagline, 204, 14, 500, "#E4D8BB");
     context.fillStyle = "#FFFFFF";
     context.beginPath();
-    context.roundRect(70, 254, 280, 280, 24);
+    context.roundRect(57, 235, 306, 306, 20);
     context.fill();
-    context.fillStyle = ink;
-    context.font = "23px Georgia, serif";
-    context.fillText("One card, two clubs", 210, 578);
-    text(progress + " " + reward, 609, 14, 500, ink);
-    context.fillStyle = "#EBD5A5";
-    context.fillRect(0, 651, 420, 69);
-    text("Powered by getbeloyal.app", 685, 12, 500, ink);
+    context.strokeStyle = "#DBBC7C";
+    context.lineWidth = 2;
+    context.stroke();
+    context.fillStyle = "#F1D9A2";
+    context.font = "25px Georgia, serif";
+    context.fillText("One card, two clubs", 210, 575);
+    text("Standard · Stamps on singles", 609, 14, 500, "#FFFFEB");
+    text("Gold · Points on packages", 631, 14, 500, "#F1D9A2");
+    text("Powered by getbeloyal.app", 676, 11, 500, "#D0D9CF");
   } else if (brand === "firey-nash") {
     if (!logo?.naturalWidth || !logo.naturalHeight) throw new Error("Firey Nash wordmark is unavailable.");
     drawFireyJoinPoster(context, logo, tagline);
@@ -148,12 +159,12 @@ export async function exportJoinPoster(
   }
 
   // Use whole output pixels per module. The Firey Nash panel reserves four white modules per side.
-  const pixelsPerModule = Math.floor(scale * (brand === "firey-nash" || brand === "black-gold" ? Math.min(210 / modules, 244 / (modules + 8)) : 210 / modules));
+  const pixelsPerModule = Math.floor(scale * (brand === "oja" ? Math.min(242 / modules, 294 / (modules + 8)) : brand === "firey-nash" || brand === "black-gold" ? Math.min(210 / modules, 244 / (modules + 8)) : 210 / modules));
   const qrSize = modules * pixelsPerModule;
   context.save();
   context.setTransform(pixelsPerModule, 0, 0, pixelsPerModule,
     Math.floor((canvas.width - qrSize) / 2),
-    brand ? Math.floor((({ oja: 394, gourmeal: 378, "mb-vape": 363, "firey-nash": 351, "black-gold": 390 })[brand]) * scale - qrSize / 2) : 251 * scale);
+    brand ? Math.floor((({ oja: 388, gourmeal: 378, "mb-vape": 363, "firey-nash": 351, "black-gold": 390 })[brand]) * scale - qrSize / 2) : 251 * scale);
   context.fillStyle = brand === "oja" ? "#183A30" : brand === "gourmeal" ? GOURMEAL.green : "#111";
   context.fill(new Path2D(path));
   context.restore();
