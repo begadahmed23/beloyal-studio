@@ -15,7 +15,7 @@ export function ClubCard({
   r,
   name,
   token,
-  referral,
+  referralCode,
   wallets,
   standardReferralStamps,
   platform = "Web",
@@ -28,7 +28,7 @@ export function ClubCard({
   r: Rules;
   name: string;
   token: string;
-  referral?: string;
+  referralCode?: string;
   wallets?: React.ReactNode;
   standardReferralStamps?: boolean;
   platform?: string;
@@ -37,7 +37,7 @@ export function ClubCard({
   code?: string;
   demo?: boolean;
 }) {
-  const [copy, setCopy] = useState("Copy referral link");
+  const [copy, setCopy] = useState("Copy referral code");
   const d = display(m, r, now, zone);
   const goldBand = d.gold && d.logo === "/brands/oja/logo.jpg";
   const signature = goldBand && d.paper.toUpperCase()==="#EBD5A5" && d.ink.toUpperCase()==="#213F35";
@@ -285,7 +285,7 @@ export function ClubCard({
         </div>
       </article>
       {wallets}
-      {referral && (
+      {referralCode && (
         <div className="clubinfo">
           <b>
             {balance(m, now)} points · {m.stamps} stamps
@@ -332,7 +332,7 @@ export function ClubCard({
           <h3>Invite a friend</h3>
           <p>Share this referral code before their first visit.</p>
           <b style={{ fontSize: 22, letterSpacing: 2 }}>
-            {referral.split("ref=").at(-1)?.replace(/^BL-/, "")}
+            {referralCode}
           </b>
           {r.bonuses
             .filter((b) => b.enabled && b.kind.startsWith("friend"))
@@ -352,12 +352,14 @@ export function ClubCard({
           {!demo && (
             <button
               type="button"
-              onClick={() =>
-                navigator.clipboard.writeText(location.origin + referral).then(
-                  () => setCopy("Referral link copied"),
-                  () => setCopy("Copy failed · retry"),
-                )
-              }
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(referralCode);
+                  setCopy("Referral code copied");
+                } catch {
+                  setCopy("Copy failed · retry");
+                }
+              }}
             >
               {copy}
             </button>

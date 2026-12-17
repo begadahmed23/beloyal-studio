@@ -160,3 +160,54 @@ test("the pharmacy cashier limit is configurable and existing businesses retain 
   assert.equal(await branch(2, "greenplaza"), "greenplaza");
   assert.equal(capacity.CASHIERS_PER_STORE, 5);
 });
+
+test("OJA requires a valid mobile number, Instagram remains optional, other businesses retain Instagram-only signup", async () => {
+  const creates = [];
+  const enrollments = [];
+  let customerLookups = 0;
+  const prisma = {
+    cafe: { findUnique: async ({ where }) => ({
+      id: where.slug, isActive: true, businessType: "OTHER",
+      loyaltyMode: where.slug.startsWith("oja") ? "HYBRID" : "STAMPS",
+    }) },
+    customer: {
+      findFirst: async () => { customerLookups++; return null; },
+      create: async ({ data }) => { creates.push(data); return { id: "new", publicToken: "token" }; },
+    },
+    $transaction: async callback => callback(prisma),
+  };
+  const route = {};
+  new Function("exports", "require", compileRoute("app/api/join/[slug]/route.ts"))(route, id => {
+    if (id === "@/lib/prisma") return { prisma };
+    if (id === "@/lib/public-api-security") return { applyPublicRateLimit: async () => null, publicApiRateLimiters: {} };
+    if (id === "@/lib/pharmacy/wallet-enrollment") return { pharmacyWalletEnrollmentEnabled: () => false };
+    if (id === "@/lib/hybrid/store") return { enabled: () => true, enroll: async (_, cafeId) => enrollments.push(cafeId) };
+    if (id.startsWith("@/lib/pharmacy/")) {
+      const exports = {};
+      new Function("exports", "require", compileRoute(id.slice(2) + ".ts"))(exports, require);
+      return exports;
+    }
+    return require(id);
+  });
+  const join = (slug, fields) => route.POST(new NextRequest("https://example.com/api/join/" + slug, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "New Member", birthday: "2000-01-01",
+      privacyAccepted: true, marketingConsent: true, ...fields }),
+  }), { params: Promise.resolve({ slug }) });
+
+  for (const slug of ["oja", "oja-demo"]) {
+    const before = customerLookups;
+    const missing = await join(slug, { instagram: "member" });
+    assert.equal(missing.status, 400);
+    assert.equal((await missing.json()).error, "Please enter your phone number.");
+    assert.equal((await join(slug, { phone: "12345678901", instagram: "member" })).status, 400);
+    assert.equal(customerLookups, before, "reject before looking up or creating customer");
+    assert.equal((await join(slug, { phone: "01012345678" })).status, 201);
+    assert.equal(creates.at(-1).instagram, null);
+    assert.equal((await join(slug, { phone: "01012345679", instagram: "@Member" })).status, 201);
+    assert.equal(creates.at(-1).instagram, "member");
+  }
+  assert.deepEqual(enrollments, ["oja", "oja", "oja-demo", "oja-demo"]);
+  assert.equal((await join("other", { instagram: "member" })).status, 201);
+  assert.equal(creates.at(-1).phone, null);
+});

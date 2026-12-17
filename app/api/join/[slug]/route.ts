@@ -377,9 +377,11 @@ export async function POST(
     const hasPhone = phone.length > 0;
     const hasInstagram = instagram.length > 0;
 
-    if (!hasPhone && !hasInstagram) {
+    const phoneRequired = pharmacy || action === "recover" || slug === "oja" || slug === "oja-demo";
+
+    if (!hasPhone && (phoneRequired || !hasInstagram)) {
       return jsonResponse(
-        { error: pharmacy || action === "recover" ? "Please enter your phone number." : "Please enter a phone number or Instagram username." },
+        { error: phoneRequired ? "Please enter your phone number." : "Please enter a phone number or Instagram username." },
         400
       );
     }
