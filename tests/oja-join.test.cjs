@@ -30,6 +30,8 @@ test("OJA tier descriptions are static list items in both languages", () => {
   for (const arabic of [false, true]) {
     const tree = walk(Welcome({ name: "OJA", standard, gold, arabic }));
     assert.equal(tree.filter(el => el.type === "li").length, 2);
+    assert.equal(tree.find(el => el.type === "h1").props.children, arabic ? "اكتشفي نوادي أوجا" : "Discover the OJA Clubs");
+    assert.equal(tree.filter(el => el.type === "img" || el.props.src || el.props["aria-hidden"] === "true").length, 0);
     assert.equal(tree.filter(el => el.type === "button" || el.type === "a" || el.props.role === "button" || el.props.onClick).length, 0);
     assert.deepEqual(tree.filter(el => el.type === "bdi").map(el => el.props.children), ["Standard Club", "Gold Club"]);
   }
