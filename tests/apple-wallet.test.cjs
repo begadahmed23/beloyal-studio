@@ -840,6 +840,10 @@ test('Hybrid signs both tiers with same serial, QR, update service and custom me
  const files=unzipSync(await createAppleWalletPass({...member,cafe:{...member.cafe,slug:'oja-demo',businessType:'PILATES',loyaltyMode:'HYBRID'}}))
  const pass=JSON.parse(files['pass.json'])
  assert.equal(pass.serialNumber,member.id);assert.equal(pass.barcodes[0].message,'BL:'+member.publicToken)
+ // The satin strip, not the rest of the pass, matches the actual OJA logo.
+ const stripPixel=await require("sharp")(files["strip@3x.png"]).extract({left:550,top:2,width:1,height:1}).removeAlpha().raw().toBuffer()
+ const logoOlive=[72,106,89]
+ assert.ok(logoOlive.every((value,index)=>Math.abs(stripPixel[index]-value)<=16), "OJA satin must match logo olive: "+Array.from(stripPixel))
  const mask=await require("sharp")(files["logo@3x.png"]).stats()
  assert.equal(mask.channels[3].min,0)
  assert.equal(mask.channels[3].max,255)

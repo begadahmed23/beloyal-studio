@@ -231,6 +231,7 @@ test('Hybrid PATCH keeps class, object and barcode across tiers',async()=>{
  const body=JSON.parse(call.body);assert.ok(body.loyaltyPoints.label.startsWith(title))
  const art = new URL(body.heroImage.sourceUri.uri)
  assert.equal(art.pathname,"/api/wallet/artwork/oja")
+ assert.equal(art.searchParams.get("v"),"4")
  assert.equal(art.searchParams.get("tier"),title.toLowerCase())
  if(title==="Gold")assert.equal(art.searchParams.get("left"),"11")
  else {assert.equal(art.searchParams.get("count"),"6");assert.equal(art.searchParams.get("stars"),"3,5,8,10")}

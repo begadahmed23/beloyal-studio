@@ -610,11 +610,11 @@
 @keyframes member-enter {from {opacity:0;transform:translateY(-7px)} to {opacity:1;transform:translateY(0)}}
 
 /* OJA enrollment */
-.oja-enroll {position:relative;isolation:isolate}
+.oja-enroll {position:relative}
 .oja-enroll > div:first-child {position:absolute;inset-inline-end:0;top:0;z-index:1}
 .oja-enroll > div:first-child button {border:none;font-size:14px}
 .oja-intro {text-align:center;padding-top:4px}
-.oja-mark {width:108px;aspect-ratio:1.9;margin:auto;background:center/contain no-repeat;mix-blend-mode:multiply}
+.oja-mark {width:108px;aspect-ratio:1.9;margin:auto;background:center/contain no-repeat;mix-blend-mode:darken}
 .oja-location {font-size:12px;margin:5px 0;overflow-wrap:anywhere}
 .oja-intro h1 {font:normal clamp(27px,7.8vw,36px)/1.2 Georgia,serif;letter-spacing:-.04em;margin:14px 0 16px}
 /* Text-only membership categories. They are neither selection controls nor cards. */
@@ -625,7 +625,17 @@
 .oja-tier-standard h2 {color:#365b4b}
 .oja-tier-gold h2 {color:#8a641e}
 .oja-tiers p {font:400 13px/1.55 system-ui;color:#486151;margin:0;text-wrap:pretty}
-@media(max-width:340px) {.oja-tiers>li {padding-inline:8px}.oja-tiers h2 {font-size:18px}}
+@media(max-width:350px) {
+  .oja-tiers {grid-template-columns:minmax(0,1fr);gap:13px;margin-top:22px}
+  .oja-tiers>li {padding:0 8px}
+  .oja-tier-gold {border-inline-start:0;border-block-start:1px solid #b9b3a0;padding-top:13px!important}
+  .oja-tiers h2 {font-size:21px;margin-bottom:5px}
+  .oja-tiers p {max-width:33ch;margin-inline:auto}
+}
+@media(min-width:351px) and (max-width:390px) {
+  .oja-tiers>li {padding-inline:8px}
+  .oja-tiers h2 {font-size:19px}
+}
 .oja-enroll:dir(rtl) h1 {letter-spacing:normal;font:600 26px/1.45 system-ui}
 .oja-enroll:dir(rtl) .oja-tiers p {font-size:14px}
 .oja-enroll form>div {margin-bottom:15px}
@@ -689,6 +699,7 @@
 .oja-start button {min-height:48px;font-weight:600;cursor:pointer}
 .oja-start button:first-child {display:flex;justify-content:center;align-items:center;gap:14px;border-radius:40px;color:#ffffeb;background:#365b4b;width:100%;min-height:54px;box-shadow:0 9px 20px #2247341c}
 .oja-start button:last-child {margin-top:8px;font-size:14px;text-decoration:underline;text-underline-offset:4px}
+@media(max-height:650px) {.oja-enroll .oja-intro {padding-top:36px}.oja-start {margin-top:24px;padding-top:16px}}
 html:has(.oja-modal[open]) {overflow:hidden}
 .oja-modal {margin:auto;width:min(420px,calc(100% - 28px));max-width:none;max-height:90vh;max-height:90dvh;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;background:#fffef5;color:#244c40;padding:18px clamp(18px,6vw,30px) 26px;border:0;border-radius:32px;box-shadow:0 30px 100px #102f2650}
 .oja-modal::backdrop {background:#0f302a66;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
