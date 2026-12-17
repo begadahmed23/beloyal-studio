@@ -1,11 +1,12 @@
-// Shared by the signed Apple strip and the Studio preview.
+// Shared by Apple, Google and Studio. Satin is keyed to OJA’s original logo (#486A59).
+const logoOlive = "#486A59";
 export function ribbon(gold:boolean) {
   if(gold) return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1125" height="369">
     <defs>
       <linearGradient id="satin" x1="0" y1=".2" x2="1" y2=".5">
-        <stop stop-color="#10352D"/><stop offset=".16" stop-color="#285547"/>
-        <stop offset=".39" stop-color="#123B31"/><stop offset=".62" stop-color="#194438"/>
-        <stop offset=".83" stop-color="#245142"/><stop offset="1" stop-color="#0D3028"/>
+        <stop stop-color="#385446"/><stop offset=".16" stop-color="#4D6E5D"/>
+        <stop offset=".39" stop-color="${logoOlive}"/><stop offset=".62" stop-color="#415F50"/>
+        <stop offset=".83" stop-color="#4C6D5D"/><stop offset="1" stop-color="#385446"/>
       </linearGradient>
       <linearGradient id="foil" x1="0" y1="1" x2=".85" y2="0">
         <stop stop-color="#CC9846"/><stop offset=".28" stop-color="#FFE7A2"/>
@@ -26,7 +27,7 @@ export function ribbon(gold:boolean) {
     <path stroke="#D7AE60" stroke-width="2" d="M431 159H535M590 159H694"/>
     <path fill="#FFE19A" d="M562 142Q564 157 578 159Q564 161 562 176Q560 161 546 159Q560 157 562 142"/>
   </svg>`;
-  const stops = ["#153B32","#295448","#163E34","#285144","#12372E"];
+  const stops = ["#385446","#4D6E5D",logoOlive,"#4C6D5D","#385446"];
   const thread = "#ECD6A3";
   const waves = Array.from({length:23},(_,i)=>
     `<path d="M-20 ${80+i*10} C140 ${120+i*8} 100 ${-75+i*2} 412 -14"/>`).join("");

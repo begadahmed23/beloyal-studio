@@ -8,7 +8,7 @@ export function ojaStrip(
   },
   stamps: number,
 ) {
-  const base = "/api/wallet/artwork/oja?v=3";
+  const base = "/api/wallet/artwork/oja?v=4";
   if (d.gold)
     return (
       base +
