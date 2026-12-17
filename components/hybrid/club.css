@@ -617,11 +617,13 @@
 .oja-mark {width:108px;aspect-ratio:1.9;margin:auto;background:center/contain no-repeat;mix-blend-mode:multiply}
 .oja-location {font-size:12px;margin:5px 0;overflow-wrap:anywhere}
 .oja-intro h1 {font:normal clamp(27px,7.8vw,36px)/1.2 Georgia,serif;letter-spacing:-.04em;margin:14px 0 16px}
-.oja-tiers {display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:start}
-.oja-tiers>div {position:relative;isolation:isolate;overflow:hidden;border-radius:17px;padding:15px;overflow-wrap:anywhere}
-.oja-tiers>div:after {content:"";position:absolute;z-index:-1;inset-inline-end:-76px;top:-88px;width:160px;height:160px;border-radius:50%;background:repeating-radial-gradient(circle,currentColor 0 1px,transparent 1.5px 5px);opacity:.14}
-.oja-tiers h2 {font:normal clamp(18px,5vw,23px)/1.1 Georgia,serif;margin:11px 0 5px;letter-spacing:-.025em}
-.oja-tiers p {font:normal 13px/1.4 system-ui}
+/* The tiers are information, not choices: use plain editorial rows. */
+.oja-tiers {list-style:none;display:grid;gap:0;text-align:start;margin:0;padding:0}
+.oja-tiers>li {display:grid;grid-template-columns:30px minmax(0,1fr);align-items:start;gap:14px;padding:16px 0;border-block-start:1px solid currentColor; border-color:color-mix(in srgb,currentColor 20%,transparent);overflow-wrap:anywhere}
+.oja-tiers>li:last-child {border-block-end:1px solid color-mix(in srgb,currentColor 20%,transparent)}
+.oja-tiers>li>svg {margin-top:2px}
+.oja-tiers h2 {font:normal 23px/1.15 Georgia,serif;margin:0 0 5px;letter-spacing:-.025em}
+.oja-tiers p {font:normal 13px/1.4 system-ui;margin:0}
 .oja-enroll:dir(rtl) h1 {letter-spacing:normal;font:600 26px/1.45 system-ui}
 .oja-enroll:dir(rtl) .oja-tiers p {font-size:14px}
 .oja-enroll form>div {margin-bottom:15px}
@@ -680,8 +682,6 @@
 .oja-enroll .oja-intro {padding-top:clamp(34px,8svh,85px)}
 .oja-enroll .oja-mark {width:140px}
 .oja-enroll .oja-intro h1 {margin:30px 0 24px}
-.oja-enroll .oja-tiers>div {padding:20px 15px;border-radius:24px}
-.oja-enroll .oja-tiers h2 {margin-top:24px}
 .oja-start {margin-top:34px;text-align:center}
 .oja-start button {min-height:48px;font-weight:600;cursor:pointer}
 .oja-start button:first-child {display:flex;justify-content:center;align-items:center;gap:14px;border-radius:40px;color:#ffffeb;background:#365b4b;width:100%;min-height:54px;box-shadow:0 9px 20px #2247341c}

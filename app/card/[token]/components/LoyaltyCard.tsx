@@ -116,7 +116,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
     );
     return <div className="mx-auto w-full max-w-md">
       <ClubCard wallets={wallets} zone={cafe.timezone} {...customer.hybrid} name={customer.name}
-        token={customer.publicToken} referral={"/join/"+cafe.slug+"?ref="+customer.memberNumber} />
+        token={customer.publicToken} referralCode={customer.memberNumber.replace(/^BL-/, "")} />
     </div>;
   }
   const demoBrand = getDemoCafeCard(cafe);

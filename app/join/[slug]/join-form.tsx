@@ -56,6 +56,7 @@ export default function JoinForm({
   const { t, dir, lang, arabic } = useBeLoyalLanguage();
   const router = useRouter();
   const oja = club?.standard.logo === "/brands/oja/logo.jpg";
+  const ojaPhoneRequired = cafeSlug === "oja" || cafeSlug === "oja-demo";
   const modal = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState(0);
   const [backward, setBackward] = useState(false);
@@ -75,6 +76,7 @@ export default function JoinForm({
     rewardTarget,
   });
   const [mode, setMode] = useState<FormMode>("join");
+  const phoneRequired = pharmacy || ojaPhoneRequired || mode === "recover";
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [instagram, setInstagram] = useState("");
@@ -166,7 +168,7 @@ export default function JoinForm({
       return;
     }
 
-    if (pharmacy && !cleanPhone) {
+    if (phoneRequired && !cleanPhone) {
       setError(t("Please enter a valid 11-digit phone number."));
       return;
     }
@@ -176,7 +178,7 @@ export default function JoinForm({
       return;
     }
 
-    if (cleanPhone && cleanPhone.length !== 11) {
+    if (cleanPhone && (cleanPhone.length !== 11 || (ojaPhoneRequired && !/^01[0-9]{9}$/.test(cleanPhone)))) {
       setError(t("Please enter a valid 11-digit phone number."));
       return;
     }
@@ -336,7 +338,7 @@ export default function JoinForm({
             htmlFor="customer-phone"
             className="mb-2 block text-sm font-medium"
             style={{ color: theme.textSecondary }}
-          >{t("Phone number")}{!pharmacy && mode === "join" && <span style={{ color: theme.textMuted }}>{" " + t("(optional)")}</span>}
+          >{t("Phone number")}{mode === "join" && (!phoneRequired || ojaPhoneRequired) && <span style={{ color: theme.textMuted }}>{" " + t(phoneRequired ? "(required)" : "(optional)")}</span>}
           </label>
 
           <input
@@ -354,7 +356,7 @@ export default function JoinForm({
               mode === "recover" ? "go" : "next"
             }
             placeholder={oja?"01X XXXX XXXX":"01XXXXXXXXX"}
-            required={pharmacy || mode === "recover"}
+            required={phoneRequired}
             minLength={11}
             maxLength={11}
             className={inputClassName}
@@ -399,11 +401,11 @@ export default function JoinForm({
             {!oja && <p
               className="mt-2 text-xs"
               style={{ color: theme.textMuted }}
-            >{t("Phone or Instagram can be used to sign up. Add your phone number to reopen your card later.")}</p>}
+            >{ojaPhoneRequired ? t("Your phone number is required to reopen your card later.") : t("Phone or Instagram can be used to sign up. Add your phone number to reopen your card later.")}</p>}
           </div>
         )}
 
-        {guided && step===1 && <p className="oja-contact">{arabic?"رقم الموبايل أو إنستجرام كفاية. بالموبايل تقدري تفتحي الكارت تاني.":"Phone or Instagram is enough. Use your phone to reopen your card later."}</p>}
+        {guided && step===1 && <p className="oja-contact">{ojaPhoneRequired ? t("Your phone number is required to reopen your card later.") : arabic?"رقم الموبايل أو إنستجرام كفاية. بالموبايل تقدري تفتحي الكارت تاني.":"Phone or Instagram is enough. Use your phone to reopen your card later."}</p>}
         {guided && step===2 && (
           <label className="oja-birthday">
             <CalendarDays size={21} aria-hidden/>
