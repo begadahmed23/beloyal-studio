@@ -56,9 +56,140 @@ test("the referral clipboard contains only the displayed eight-character code", 
     name: "Member", token: "member-token", referralCode: code, now: 0,
   }));
   assert.ok(tree.some(el => el.type === "b" && el.props.children === code));
+  assert.ok(tree.some(el => el.props.value === "BL:member-token" && el.props.level === "M" && el.props.size === 184));
   const copy = tree.find(el => el.type === "button" && el.props.children === "Copy referral code");
   assert.ok(copy);
   await copy.props.onClick();
   assert.deepEqual(clipboard, [code]);
   assert.deepEqual(labels, ["Referral code copied"]);
+});
+
+test("staff enrollment requires a valid OJA phone, assigned branch and atomic journal enrollment", async () => {
+  const { NextRequest } = require("next/server");
+  const { z } = require("zod");
+  class Conflict extends Error {}
+  let user = { id: "owner", name: "Owner", role: "CAFE_ADMIN" };
+  let rejectEnrollment = false;
+  const members = [];
+  const enrollments = [];
+  const prisma = {
+    cafeLocation: { findMany: async ({ where }) => {
+      assert.deepEqual(where, { cafeId: "oja", archivedAt: null });
+      return [{ id: "main" }, { id: "other" }];
+    } },
+    customer: { findFirst: async () => null },
+    $transaction: async callback => {
+      const pending = [];
+      const tx = { customer: { create: async ({data}) => {
+        const row = { ...data, id: "new-member" };
+        pending.push(row);
+        return row;
+      } } };
+      const value = await callback(tx);
+      members.push(...pending);
+      return value;
+    },
+  };
+  const { POST } = loadComponent("app/api/customers/route.ts", {
+    "@/lib/prisma": { prisma },
+    "@/lib/require-active-cafe": { requireActiveCafe: async () => ({ allowed: true, authData: {
+      user, cafeId: "oja", cafe: { slug: "oja", loyaltyMode: "HYBRID", businessType: "OTHER" },
+    } }) },
+    "@/lib/pharmacy/wallet-enrollment": { pharmacyWalletEnrollmentEnabled: () => false, walletPairingCodePattern: /never/ },
+    "@/lib/pharmacy/config": { pharmacyProcessingEnabled: () => false },
+    "@/lib/pharmacy/record-consent": { staffConsentInput: z.object({}) },
+    "@/lib/pharmacy/medications": { PharmacyError: class extends Error {} },
+    "@/lib/hybrid/engine": { Conflict },
+    "@/lib/hybrid/store": { enabled: () => true, enroll: async (tx, cafeId, id, branch, code, actor) => {
+      assert.ok(tx.customer.create);
+      if (rejectEnrollment) throw new Conflict("Referral unavailable");
+      enrollments.push({ cafeId, id, branch, code, actor });
+    } },
+  });
+  const post = (data = {}, origin = "https://example.com") => POST(new NextRequest("https://example.com/api/customers", {
+    method: "POST", headers: {origin, "Content-Type": "application/json"}, body: JSON.stringify({
+      name: "Test Member", birthday: "2000-01-01", phone: "01012345678", privacyAccepted: true,
+      marketingConsent: true, hybridLocationId: "main", ...data,
+    }),
+  }));
+  assert.equal((await post({}, "https://untrusted.example")).status, 403);
+  assert.equal((await post({phone: "", instagram: "member"})).status, 400);
+  assert.equal((await post({hybridLocationId: "foreign"})).status, 400);
+  assert.equal((await post({hybridLocationId: undefined})).status, 400);
+  assert.equal((await post({marketingConsent: false})).status, 400);
+  assert.equal(members.length, 0);
+  rejectEnrollment = true;
+  assert.equal((await post({referral: "BL-ABCD1234"})).status, 409);
+  assert.equal(members.length, 0);
+  rejectEnrollment = false;
+  const response = await post({referral: "BL-ABCD1234"});
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).publicToken.length, 48);
+  assert.equal(members[0].instagram, null);
+  assert.equal(members[0].joinLocationId, "main");
+  assert.deepEqual(enrollments[0], {cafeId: "oja", id: "new-member", branch: "main", code: "BL-ABCD1234", actor: "Owner · owner"});
+  user = { id: "cashier", name: "Reception", role: "CASHIER", cashierLocationId: "other", cashierCafeId: "oja" };
+  assert.equal((await post()).status, 400);
+  assert.equal((await post({hybridLocationId: "other"})).status, 201);
+  assert.equal(enrollments[1].branch, "other");
+  user.cashierCafeId = "foreign";
+  assert.equal((await post({hybridLocationId: "other"})).status, 403);
+});
+
+test("dashboard mutation returns a committed projection, with cashier data scoped to the scanned member", async () => {
+  const { NextRequest } = require("next/server");
+  const { z } = require("zod");
+  const owner = { id: "owner", name: "Owner", role: "CAFE_ADMIN" };
+  const cashier = { id: "cashier", name: "Reception", role: "CASHIER", cashierLocationId: "main" };
+  let user = owner;
+  let committed = false;
+  const updates = [];
+  const member = { stamps: 3, history: [{ reason: "owner-only", key: "event" }] };
+  const states = new Map([["member", member], ["other", { stamps: 6, history: [] }]]);
+  class Conflict extends Error {}
+  const prisma = {
+    cafe: { findUnique: async () => ({ slug: "oja", loyaltyMode: "HYBRID", hybrid: { version: 9, rules: {} }, locations: [{ id: "main" }] }) },
+    customer: { findFirst: async ({ where }) => {
+      assert.equal(where.cafeId, "oja");
+      assert.equal(where.publicToken, "token");
+      return { updatedAt: new Date() };
+    } },
+    $transaction: async run => {
+      committed = false;
+      const result = await run({});
+      committed = true;
+      return result;
+    },
+  };
+  const { POST } = loadComponent("app/api/hybrid/route.ts", {
+    "@/lib/hybrid/reward-scan": { rewardScan: () => null },
+    "@/lib/hybrid/reward-qr": {},
+    "@/lib/prisma": { prisma },
+    "@/lib/require-active-cafe": { requireActiveCafe: async () => ({ allowed: true, authData: { user, cafeId: "oja" } }) },
+    "@/lib/require-super-admin": {},
+    "@/lib/public-api-security": { applyPublicRateLimit: async () => null },
+    "@/lib/wallet/updates": { scheduleWalletUpdate: id => { assert.ok(committed); updates.push(id); } },
+    "@/lib/hybrid/engine": { Conflict, check: (ok, message) => { if (!ok) throw new Conflict(message); } },
+    "@/lib/hybrid/rules": { rulesSchema: z.object({}), validDiscounts: () => true, command: z.object({kind:z.literal("single"),gifts:z.array(z.string()).default([]),shop:z.array(z.number()).default([])}) },
+    "@/lib/hybrid/store": { enabled: () => true, record: async () => ({
+      ids: ["member"], projection: {version: 10, at: 123, states, event: {key:"event", r:{rate:5}} },
+    }) },
+  });
+  const post = () => POST(new NextRequest("https://example.com/api/hybrid", {
+    method: "POST", headers: {origin:"https://example.com", "Content-Type":"application/json", "x-member":"token"},
+    body: JSON.stringify({action:"post", id:"member", branch:"main", version:9, key:"d9428888-122b-4dc1-82f0-e0e21cbcc011", op:{kind:"single"}, confirmed:true}),
+  }));
+  const adminRes = await post();
+  assert.equal(adminRes.status, 200);
+  const adminPatch = (await adminRes.json()).patch;
+  assert.equal(adminPatch.version, 10);
+  assert.equal(adminPatch.states.length, 2);
+  assert.equal(adminPatch.audit.rate, 5);
+  user = cashier;
+  const cashierRes = await post();
+  assert.equal(cashierRes.status, 200);
+  const patch = (await cashierRes.json()).patch;
+  assert.deepEqual(patch.states, [{id:"member", m:{stamps:3,history:[{key:"event"}]}}]);
+  assert.equal(patch.audit, undefined);
+  assert.deepEqual(updates, ["member", "member"]);
 });

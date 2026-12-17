@@ -113,7 +113,8 @@ export default async function JoinPage({
     const r=rulesSchema.parse((await prisma.hybridConfig.findUniqueOrThrow({where:{cafeId:cafe.id}})).rules)
     const {paper,ink,accent}=r.standard
     const theme={...businessTheme,border:accent+"60",accentSoft:accent+"24",primary:ink,secondary:accent,accent:ink,foreground:ink,surface:paper,light:true,background:paper,shellBackground:paper,textMuted:ink,textPrimary:ink,textSecondary:ink,inputBackground:"#ffffff",inputBorder:accent,surfaceRaised:paper,buttonText:paper,accentForeground:paper}
-    return <main className="club-join" data-loyalty-join style={{...dashboardThemeVariables(theme),background:paper,color:ink,minHeight:"100dvh",padding:"16px 20px 40px"}}><div style={{maxWidth:430,margin:"auto"}}>
+    const oja = r.standard.logo === "/brands/oja/logo.jpg";
+    return <main className="club-join" data-loyalty-join style={{...dashboardThemeVariables(theme),background:oja?`radial-gradient(ellipse at 50% 0%,#f2efdb 0%,${paper} 64%)`:paper,color:ink,minHeight:"100dvh",padding:"16px 20px 40px"}}><div style={{maxWidth:oja?500:430,margin:"auto"}}>
     <JoinForm hybrid club={{standard:r.standard,gold:r.gold,branch:branch?.name}} cafeSlug={slug} locationId={locationId} cafeName={cafe.name} businessType={cafe.businessType} theme={theme} rewardTarget={r.target} rewardName={r.milestones.at(-1)?.name??cafe.rewardName}/></div></main>
   }
   return (

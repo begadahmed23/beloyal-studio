@@ -143,7 +143,7 @@ export async function record(
         ),
       "Key already used",
     );
-    return [];
+    return { ids: [], projection: null };
   }
   if (rewardQr) {
     check(verifyReward(rewardQr, cafeId, customer, rulesSchema.parse(cfg.rules), op),
@@ -246,7 +246,10 @@ export async function record(
         },
       });
   }
-  return [...affected];
+  return {
+    ids: [...affected],
+    projection: { version: cfg.version + 1, at, states: next, event: entry },
+  };
 }
 export async function enroll(
   tx: Tx,
@@ -254,12 +257,13 @@ export async function enroll(
   who: string,
   branch: string,
   code?: string,
+  actor = "Self registration",
 ) {
   return record(
     tx,
     cafeId,
     who,
-    "Self registration",
+    actor,
     branch,
     crypto.randomUUID(),
     command.parse({ kind: "join", target: code }),

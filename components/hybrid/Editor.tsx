@@ -126,8 +126,10 @@ export function Editor({
   standardReferralStamps,
   endpoint,
   demo,
+  busy = false,
 }: {
   demo: boolean;
+  busy?: boolean;
   rules: Rules;
   save: (r: Rules) => void;
   pilates: boolean;
@@ -142,6 +144,7 @@ export function Editor({
     [now] = useState(() => Date.now());
   const changed = JSON.stringify(r) !== JSON.stringify(rules);
   function commit() {
+    if (busy) return;
     if (!validDiscounts(r)) {
       showError(
         "Check reward discounts. Enter a positive EGP amount or 1–100% (up to 99% for a paid single).",
@@ -529,7 +532,7 @@ export function Editor({
       )}{" "}
       <div className={changed ? "programme-save dirty" : "programme-save"}>
         <span>{changed ? "Unsaved changes" : "Up to date"}</span>
-        <button className="active" type="button" disabled={!changed} onClick={commit}>Save programme</button>
+        <button className="active" type="button" disabled={!changed || busy} onClick={commit}>{busy ? "Saving…" : "Save programme"}</button>
       </div>
     </div>
   );

@@ -1,12 +1,17 @@
 import type { Rules, Command } from "./rules";
 export const day = 86400000;
+// Replays format a date for every historical event. Reuse the immutable formatter per timezone.
+const localFormatters = new Map<string, Intl.DateTimeFormat>();
 export function local(t: number, zone: string) {
-  return new Intl.DateTimeFormat("sv-SE", {
-    timeZone: zone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(t);
+  let formatter = localFormatters.get(zone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
+    });
+    if (localFormatters.size >= 32) localFormatters.clear();
+    localFormatters.set(zone, formatter);
+  }
+  return formatter.format(t);
 }
 function expires(t: number, months: number) {
   const d = new Date(t),

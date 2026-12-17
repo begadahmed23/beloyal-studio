@@ -214,7 +214,7 @@ async function handle(req: NextRequest) {
         if (blocked) return blocked;
       }
     }
-    const ids = await prisma.$transaction((tx) =>
+    const result = await prisma.$transaction((tx) =>
       record(
         tx,
         id,
@@ -230,7 +230,20 @@ async function handle(req: NextRequest) {
         scan ? token! : undefined,
       ),
     );
-    ids.forEach(scheduleWalletUpdate);
+    result.ids.forEach(scheduleWalletUpdate);
+    // The journal transaction already replayed the authoritative state.
+    // Return it only after commit, and never expose other members to reception.
+    if (result.projection && !scan) {
+      const { states, event, version, at } = result.projection;
+      const { r: eventRules, ...audit } = event;
+      const own = states.get(b.id);
+      return json({ ok: true, patch: {
+        version, at,
+        states: owner ? [...states].map(([id, m]) => ({ id, m })) :
+          own ? [{ id: b.id, m: { ...own, history: own.history.map(h => ({ ...h, reason: undefined })) } }] : [],
+        ...(owner && { audit: { ...audit, rate: eventRules.rate } }),
+      } });
+    }
   }
   return json({ ok: true });
 }

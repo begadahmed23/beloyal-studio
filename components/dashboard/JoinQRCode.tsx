@@ -29,10 +29,10 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
   const firey = cafe.slug === fireyNashBrand.slug;
   const blackGold = savedThemeName === BLACK_GOLD_THEME;
   const hybrid = cafe.loyaltyMode === "HYBRID";
-  const oja = hybrid && cafe.logoUrl === "/brands/oja/logo.jpg";
+  const oja = hybrid && (cafe.slug === "oja" || cafe.slug === "oja-demo" || cafe.logoUrl === "/brands/oja/logo.jpg");
   const brand = oja ? "oja" : blackGold ? "black-gold" : firey ? "firey-nash" : gourmeal ? "gourmeal" : mbVape ? "mb-vape" : undefined;
   const logoUrl = cafe.logoUrl;
-  const posterLogoUrl = logoUrl === `https://getbeloyal.app${LOURAN_LOGO_PATH}` ? LOURAN_CREST_PATH : logoUrl;
+  const posterLogoUrl = oja ? "/brands/oja/logo.jpg" : logoUrl === `https://getbeloyal.app${LOURAN_LOGO_PATH}` ? LOURAN_CREST_PATH : logoUrl;
   const isBarbershop = cafe.businessType === "BARBERSHOP";
 
   const tagline = location?.name ?? (firey || gourmeal ? "Loyalty card" : isBarbershop ? "Sharp style. Loyal clients." : cafe.businessType === "CAFE" ? "Let coffee connect us" : "Member rewards");
@@ -351,7 +351,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
                 <div ref={posterRef} className="sr-only" aria-hidden="true">
                   {(oja || mbVape || firey || (blackGold && logoUrl)) && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={oja ? logoUrl ?? undefined : firey ? fireyNashBrand.wordmark : blackGold ? posterLogoUrl ?? undefined : MB_VAPE_LOGO_URL} crossOrigin={blackGold ? "anonymous" : undefined} alt="" />
+                    <img src={oja ? posterLogoUrl ?? undefined : firey ? fireyNashBrand.wordmark : blackGold ? posterLogoUrl ?? undefined : MB_VAPE_LOGO_URL} crossOrigin={blackGold ? "anonymous" : undefined} alt="" />
                   )}
                   <QRCode value={joinUrl} size={210} level="H" />
                 </div>
