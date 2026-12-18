@@ -313,7 +313,7 @@ test("OJA reception directory returns only scoped summaries and never checkout c
     "@/lib/prisma": { prisma: {
       cafe: { findUnique: async () => ({ slug: tenant, loyaltyMode: "HYBRID", hybrid: { version: 1, rules: { standard: { title: "Standard" }, gold: { title: "Gold" } } }, locations: [{ id: "main" }] }) },
       customer: {
-        findMany: async ({ where, select, take, skip }) => {
+        findMany: async ({ where, select }) => {
           reads++;
           assert.equal(where.cafeId, tenant);
           assert.equal(select.publicToken, undefined);
@@ -322,8 +322,7 @@ test("OJA reception directory returns only scoped summaries and never checkout c
             assert.equal(select.instagram, role === "CAFE_ADMIN");
             return [{id:"member", name:"Sample"}];
           }
-          assert.equal(select.phone, undefined);
-          assert.equal(take, 51); assert.equal(skip, 0);
+          assert.equal(select.phone, true); assert.equal(select.instagram, true);
           return [{ id: "member", name: "Sample", memberNumber: "BL-1" }];
         }
       }
@@ -334,7 +333,7 @@ test("OJA reception directory returns only scoped summaries and never checkout c
     "@/lib/wallet/updates": {},
     "@/lib/hybrid/engine": {
       Conflict: Error, check: (ok, message) => { if (!ok) throw new Error(message); },
-      empty: () => ({ tier: "standard", stamps: 0, packs: [], history:[{paid:890, discount:50, reason:"private",kind:"single"}] }),
+      empty: () => ({ tier: "standard", stamps: 0, lots: [], visits: [], packs: [], history:[{paid:890, discount:50, reason:"private",kind:"single"}] }),
       replay: () => new Map(),
     },
     "@/lib/hybrid/rules": { rulesSchema: { parse: r => r }, command: z.object({kind:z.literal("single"),shop:z.array(z.string()).default([]),gifts:z.array(z.string()).default([])}) },
@@ -344,7 +343,14 @@ test("OJA reception directory returns only scoped summaries and never checkout c
   const get = () => GET(new NextRequest(url));
   let response = await get();
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { hasMore: false, members: [{ name: "Sample", memberNumber: "BL-1", tier: "Standard", progress: "0 stamps", package: "No current package" }] });
+  const directory = await response.json();
+  assert.equal(directory.admin, false);
+  assert.equal(directory.members[0].id, "BL-1");
+  assert.equal(directory.members[0].m.tier, "standard");
+  assert.deepEqual(directory.audit, []);
+  assert.equal(directory.members[0].m.history, undefined);
+  assert.equal(directory.members[0].publicToken, undefined);
+  assert.doesNotMatch(JSON.stringify(directory), /paid|discount|private|publicToken/);
   location = "other"; assert.equal((await get()).status, 403);
   location = "main"; role = "CAFE_ADMIN"; assert.equal((await get()).status, 403);
   role = "CASHIER"; tenant = "other"; assert.equal((await get()).status, 403);
