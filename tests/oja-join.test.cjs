@@ -302,3 +302,64 @@ test("Hybrid add-member trigger is distinct from legacy business styling and ret
   assert.match(render(),/>New Member</);
   assert.doesNotMatch(render(),/hy-add-member/);
 });
+
+test("Hybrid reception directory is tenant scoped, paginated and reveals only the selected card token", async () => {
+  const { NextRequest } = require("next/server");
+  const { z } = require("zod");
+  let role = "CASHIER", cashierLocationId = "main", queries = 0;
+  const prisma = {
+    cafe: { findUnique: async ({ where }) => {
+      assert.deepEqual(where, { id: "tenant" });
+      return { slug: "oja", timezone: "Africa/Cairo", loyaltyMode: "HYBRID",
+        hybrid: { version: 1, rules: {} }, locations: [{ id: "main" }] };
+    } },
+    customer: {
+      findMany: async ({ where, select, take, skip }) => {
+        queries++;
+        assert.equal(where.cafeId, "tenant");
+        assert.ok(where.OR.some(q => q.phone?.contains === "0101234"));
+        assert.deepEqual(select, { id: true, name: true, phone: true, memberNumber: true });
+        assert.equal(take, 51);
+        assert.equal(skip, 50);
+        return Array.from({ length: 51 }, (_, i) => ({ id: "m" + i, name: "Member " + i, memberNumber: "BL-" + i, phone: "01012345678" }));
+      },
+      findFirst: async ({ where, select }) => {
+        queries++;
+        assert.equal(where.cafeId, "tenant");
+        assert.deepEqual(select, { publicToken: true });
+        return where.id === "m0" ? { publicToken: "selected-token" } : null;
+      },
+    },
+  };
+  const { GET } = loadComponent("app/api/hybrid/route.ts", {
+    "@/lib/hybrid/reward-scan": { rewardScan: () => null },
+    "@/lib/hybrid/reward-qr": {},
+    "@/lib/prisma": { prisma },
+    "@/lib/require-active-cafe": { requireActiveCafe: async () => ({ allowed: true, authData: {
+      user: { id: "staff", role, cashierLocationId }, cafeId: "tenant",
+    } }) },
+    "@/lib/require-super-admin": {},
+    "@/lib/public-api-security": { applyPublicRateLimit: async () => null },
+    "@/lib/wallet/updates": {},
+    "@/lib/hybrid/engine": {},
+    "@/lib/hybrid/rules": { rulesSchema: z.object({}), command: z.object({ kind: z.string() }) },
+    "@/lib/hybrid/store": { stream: () => assert.fail("Directory must not load the event journal") },
+  });
+  const get = q => GET(new NextRequest("https://example.com/api/hybrid?view=directory&" + q));
+  const response = await get("search=0101234&page=1");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  const data = await response.json();
+  assert.equal(data.more, true);
+  assert.equal(data.rows.length, 50);
+  assert.deepEqual(data.rows[0], { id: "m0", name: "Member 0", memberNumber: "BL-0", phoneEnding: "5678" });
+  assert.deepEqual(await (await get("member=m0")).json(), { token: "selected-token" });
+  assert.equal((await get("member=other-tenant")).status, 404);
+  assert.equal((await get("page=-1")).status, 400);
+  assert.equal(queries, 3);
+  role = "CAFE_ADMIN";
+  assert.equal((await get("member=m0")).status, 403);
+  role = "CASHIER"; cashierLocationId = "archived";
+  assert.equal((await get("member=m0")).status, 403);
+  assert.equal(queries, 3);
+});

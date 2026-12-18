@@ -887,3 +887,20 @@ dialog.stamp-celebration {border:none;padding:0;width:min(92vw,390px);max-height
 .hy .stamp-reward-next span {font-size:11px;font-weight:650;color:#31573e;background:#dce9d5;padding:5px 8px;border-radius:8px;white-space:nowrap}
 .hy .stamp-reward-next p,.hy .stamp-reward-ineligible p {margin:4px 0 0;color:#52685d;font-size:13px}
 .hy .stamp-reward-ineligible {background:#f6f5ef;color:#5b594e;border-radius:12px;padding:12px;margin-top:10px;font-size:13px}
+
+/* Owner reporting and mobile-friendly customer exports */
+.hy .hy-report h3 { font-size: 18px; font-weight: 650; margin: 4px 0 8px; }
+.hy .hy-report-caption { font-size: 13px; color: #526a5c; }
+.hy .hy-report-total { display: grid; gap: 4px; background: #edf2e9; border-radius: 13px; padding: 16px; margin: 15px 0; }
+.hy .hy-report-total strong { font-size: clamp(25px, 5vw, 36px); font-weight: 650; }
+.hy .hy-report-metrics > div { display: grid; gap: 5px; padding: 13px; border: 1px solid #e1e8df; border-radius: 12px; }
+.hy .hy-report-metrics span, .hy .hy-data-row span { display: block; font-size: 13px; color: #526a5c; }
+.hy .hy-report-metrics b { font-size: 18px; }
+.hy .hy-revenue-trend { display: grid; gap: 8px; margin: 12px 0; }
+.hy .hy-trend-row { display: grid; grid-template-columns: 85px minmax(36px, 1fr) auto; gap: 8px; align-items: center; font-size: 12px; }
+.hy .hy-trend-row b { text-align: right; }
+.hy .hy-trend-track { height: 10px; border-radius: 10px; background: #edf2e9; overflow: hidden; }
+.hy .hy-trend-track > div { height: 100%; background: #486a59; border-radius: inherit; }
+.hy .hy-data-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 13px 0; border-top: 1px solid #e1e8df; }
+.hy .hy-data-row > div { display: grid; align-content: start; gap: 4px; }
+.hy .hy-report button svg { display: inline-block; vertical-align: middle; margin-right: 4px; }

@@ -1,4 +1,7 @@
 "use client";
+import CashierDirectory from "./CashierDirectory";
+import { CustomerData, RevenueReport } from "./Reports";
+import { revenueReport } from "@/lib/hybrid/reporting";
 import NewCustomerDialog from "@/components/customers/NewCustomerDialog";
 import { GiftPopup } from "./StampGift";
 import { rewardScan, rewardTask as usage } from "@/lib/hybrid/reward-scan";
@@ -131,6 +134,8 @@ function Overview({
     .flatMap((person) => person.m.visits.map((v) => ({ ...v, person })))
     .sort((a, b) => b.at - a.at)
     .slice(0, 5);
+  const monthlyRevenue = revenueReport(d.members, t, d.zone, "This month");
+  const weeklyRevenue = revenueReport(d.members, t, d.zone, "Last 7 days");
   const cards = [
     {
       label: "Members",
@@ -155,10 +160,10 @@ function Overview({
     },
     {
       label: "Revenue · EGP",
-      value: metrics["Revenue · EGP"],
-      detail: "All time",
+      value: monthlyRevenue.total,
+      detail: "This month · " + weeklyRevenue.total.toLocaleString("en-US") + " last 7 days",
       icon: Wallet,
-      page: "Activity",
+      page: "Revenue",
     },
   ];
   const groups: [string, (keyof typeof metrics)[]][] = [
@@ -273,13 +278,14 @@ export default function Hybrid({
     [query, search] = useState(""),
     [selected, pick] = useState(""),
     [branch, choose] = useState(""),
-    [tab, go] = useState(studio ? "Settings" : scanner ? "Reception" : initial),
+    [tab, go] = useState(studio ? "Settings" : scanner && initial !== "Members" ? "Reception" : initial),
     [note, tell] = useState(""),
     [busy, wait] = useState(false),
     [saving, setSaving] = useState("Saving changes…"),
     [filter, filterBy] = useState(""),
     [period, range] = useState("Month"),
     [t, time] = useState(0);
+  const cashierDirectory = scanner && initial === "Members";
   const inFlight = useRef(false);
   const request = transport ?? fetch;
   const endpoint =
@@ -307,7 +313,7 @@ export default function Hybrid({
         const q = new URLSearchParams(location.search),
           page = q.get("section") || "Members";
         if (
-          ["Members", "Packages", "Attendance", "Rewards", "Activity"].includes(
+          ["Members", "Packages", "Attendance", "Rewards", "Revenue", "Activity"].includes(
             page,
           )
         )
@@ -460,7 +466,7 @@ export default function Hybrid({
         ).sort((a, b) => rank(b) - rank(a))
       : [];
   const nav = scanner
-    ? ["Reception"]
+    ? cashierDirectory ? ["Members"] : ["Reception"]
     : studio
       ? ["Settings"]
       : [
@@ -469,6 +475,7 @@ export default function Hybrid({
           "Packages",
           "Attendance",
           "Rewards",
+          "Revenue",
           ...(!transport ? ["Join QR"] : []),
           "Activity",
           "Settings",
@@ -507,7 +514,7 @@ export default function Hybrid({
           className={!studio && !scanner && !u ? "overview-title" : undefined}
         >
           <small>BeLoyal / {scanner ? "Reception" : "Hybrid loyalty"}</small>
-          <h2>{u && !scanner ? "Member details" : tab}</h2>
+          <h2>{u && (!scanner || cashierDirectory) ? "Member details" : tab === "Data" ? "Customers" : tab}</h2>
         </div>
         {!studio && !transport && d?.enabled && !u && (d.admin || scanner) &&
           ["Overview", "Members", "Reception"].includes(tab) && <NewCustomerDialog hybridLocations={d.locations}
@@ -552,7 +559,7 @@ export default function Hybrid({
           </select>
         </nav>
       )}
-      {scanner && (
+      {scanner && (!cashierDirectory || !!token) && (
         <div className="box">
           {!phone && !token && (
             <form
@@ -580,7 +587,7 @@ export default function Hybrid({
                 if (!token) void load();
               }}
             >
-              Clear member
+              {cashierDirectory ? "All members" : "Clear member"}
             </button>
           )}
           {phone && !token && (
@@ -615,7 +622,13 @@ export default function Hybrid({
               endpoint={endpoint}
             />
           )}
-          {tab === "Members" && !u && (
+          {cashierDirectory && !token && (
+            <CashierDirectory onSelect={value => scanned("BL:" + value)} />
+          )}
+          {tab === "Revenue" && d.admin && <RevenueReport members={d.members} now={t} zone={d.zone} />}
+          {tab === "Data" && d.admin && <CustomerData members={d.members} now={t} zone={d.zone}
+            titles={{ standard: r.standard.title, gold: r.gold.title }} />}
+          {tab === "Members" && !scanner && !u && (
             <div className="box">
               <div className="filters">
                 <input
