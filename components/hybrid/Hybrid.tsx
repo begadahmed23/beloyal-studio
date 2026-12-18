@@ -289,6 +289,7 @@ export default function Hybrid({
     [packageStatus, setPackageStatus] = useState(""),
     [period, range] = useState("Month"),
     [t, time] = useState(0);
+  const deleteDialog = useRef<HTMLDialogElement>(null);
   const inFlight = useRef(false);
   const request = transport ?? fetch;
   const endpoint =
@@ -344,22 +345,13 @@ export default function Hybrid({
   }, [load]);
   async function deleteMember(member: Person) {
     if (inFlight.current || !data) return;
-    const number = window.prompt(
-      "Permanently delete " + member.name + " (" + member.memberNumber + ")?\n\n" +
-      "This removes the profile, unused sessions and rewards, and disables the card. Past sales and referral history stay on record. This cannot be undone.\n\nType " + member.memberNumber + " to confirm."
-    );
-    if (number === null) return;
-    if (number.trim() !== member.memberNumber) {
-      window.alert("Member number did not match. Nothing was deleted.");
-      return;
-    }
     inFlight.current = true;
     wait(true);
     setSaving("Deleting member…");
     try {
       const res = await request(endpoint, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "deleteMember", id: member.id, memberNumber: number.trim(),
+        body: JSON.stringify({ action: "deleteMember", id: member.id, memberNumber: member.memberNumber,
           version: data.version, confirmed: true }),
       });
       const result = await res.json();
@@ -963,7 +955,19 @@ export default function Hybrid({
                 (d.admin || (directory && d.manageMembers)) && (
                 <div className="box">
                   <button type="button" disabled={busy} style={{color:"#a51d27", background:"#fff5f5", border:"1px solid #e5b5b8"}}
-                    onClick={() => deleteMember(u)}>Delete member</button>
+                    onClick={() => deleteDialog.current?.showModal()}>Delete member</button>
+                  <dialog ref={deleteDialog} aria-labelledby="delete-member-title" className="m-auto w-[min(92vw,420px)] rounded-2xl bg-white p-6 text-slate-900 shadow-xl backdrop:bg-black/50">
+                    <h3 id="delete-member-title">Delete {u.name}?</h3>
+                    {u.phone && <p>{u.phone}</p>}
+                    <p className="my-4">This permanently removes the profile, unused sessions and rewards, and disables the card. Past sales and referral history stay on record.</p>
+                    <div className="line">
+                      <button type="button" onClick={() => deleteDialog.current?.close()}>Cancel</button>
+                      <button type="button" style={{background:"#a51d27",color:"white"}} onClick={() => {
+                        deleteDialog.current?.close();
+                        void deleteMember(u);
+                      }}>Delete</button>
+                    </div>
+                  </dialog>
                 </div>
               )}
             </>
