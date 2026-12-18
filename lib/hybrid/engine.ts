@@ -57,6 +57,8 @@ export type Entry = {
   actor: string;
   // Older events have no marker and must retain their original points rules.
   standardReferralStamps?: boolean;
+  // Internal, immutable settings event. Public checkout cannot create notices.
+  stampRevision?: boolean;
   op: Command;
   r: Rules;
   zone: string;
@@ -211,9 +213,20 @@ export function receptionRemaining(
     .reduce((sum, h) => sum + h.bonus, 0);
   return Math.max(0, (r.receptionDailyLimit ?? 0) - used);
 }
+// Every earned gift is an immutable entitlement with its own original expiry.
+function unlockStampReward(m: Member, reward: Rules["milestones"][number], t: number, key: string, notices: string[], r: Rules) {
+  if (!reward.enabled ||
+      m.gifts.some(g => g.cycle === m.cycle && g.stamp === reward.stamp) ||
+      (reward.type === "first" && (m.packs.length || available(m, t).some(g => g.type === "first"))))
+    return;
+  m.gifts.push({
+    ...reward, key, cycle: m.cycle, at: t, end: m.end, used: "", cost: 0,
+  });
+  notices.push(r.messages.gift + " · " + reward.name);
+}
+
 // Visits and referral credits use the same cycle, expiry and gift rules.
 function addStamp(m: Member, r: Rules, t: number, key: string, notices: string[], visit = true) {
-  const msg = r.messages;
   if (!m.stamps || m.stamps === m.target) {
     m.cycle = key;
     m.target = r.target;
@@ -222,28 +235,47 @@ function addStamp(m: Member, r: Rules, t: number, key: string, notices: string[]
     m.milestones = r.milestones;
   }
   m.stamps++;
-  if (visit) notices.push(msg.single + " · " + m.stamps + "/" + m.target);
+  if (visit) notices.push(r.messages.single + " · " + m.stamps + "/" + m.target);
   for (const reward of m.milestones)
-    if (
-      reward.enabled &&
-      reward.stamp === m.stamps &&
-      !(
-        reward.type === "first" &&
-        (m.packs.length || available(m, t).some((g) => g.type === "first"))
-      )
-    ) {
-      m.gifts.push({
-        ...reward,
-        key: key + ":stamp",
-        stamp: m.stamps,
-        cycle: m.cycle,
-        at: t,
-        end: m.end,
-        used: "",
-        cost: 0,
-      });
-      notices.push(msg.gift + " · " + reward.name);
-    }
+    if (reward.stamp === m.stamps)
+      unlockStampReward(m, reward, t, key + ":stamp", notices, r);
+}
+
+export function hasOpenStampCycle(m: Member, t: number) {
+  return m.end > t && m.stamps > 0 && m.stamps < m.target;
+}
+
+// Apply a saved programme revision to an unfinished cycle exactly once during
+// journal replay. Completed cycles are not reused; excess stamps roll forward
+// without extending the expiry of points/stamps that were already earned.
+function reviseStampCycle(m: Member, r: Rules, t: number, key: string, notices: string[]) {
+  if (!hasOpenStampCycle(m, t)) return;
+  let remaining = m.stamps, index = 0, completed = 0;
+  const oldMilestones = m.milestones;
+  const earned = m.gifts.filter(g => g.cycle === m.cycle);
+  // An existing gift at a slot is never replaced. If an identical reward has
+  // moved from a previously earned slot, do not award it twice for the move.
+  const moved = (reward: Rules["milestones"][number]) =>
+    !oldMilestones.some(x => x.enabled && x.stamp === reward.stamp && x.type === reward.type && x.name === reward.name && x.value === reward.value) &&
+    earned.some(x => x.type === reward.type && x.name === reward.name && x.value === reward.value);
+  m.target = r.target;
+  m.milestones = r.milestones.map(reward => moved(reward) ? { ...reward, enabled: false } : reward);
+  while (remaining > 0) {
+    m.stamps = Math.min(remaining, m.target);
+    for (const reward of [...m.milestones].sort((a,b) => a.stamp-b.stamp))
+      if (reward.stamp <= m.stamps)
+        unlockStampReward(m, reward, t, key + ":r:" + index + ":" + reward.stamp, notices, r);
+    remaining -= m.stamps;
+    if (m.stamps === m.target) completed++;
+    if (!remaining) break;
+    // A genuine new cycle funded by overflow. Retain the original expiry.
+    index++;
+    m.cycle = key + ":carry:" + index;
+    m.milestones = r.milestones;
+  }
+  notices.unshift("Stamp rules updated · " +
+    (completed && index ? completed + (completed === 1 ? " cycle completed · " : " cycles completed · ") : "") +
+    m.stamps + "/" + m.target + " stamps");
 }
 
 export function replay(events: Entry[], now: number) {
@@ -273,7 +305,7 @@ export function replay(events: Entry[], now: number) {
     seen.set(e.key, e);
   }
   const singleStampPaid = new Set<string>();
-  for (const { key, who, op: c, r, at: t, actor, branch, zone, standardReferralStamps } of events) {
+  for (const { key, who, op: c, r, at: t, actor, branch, zone, standardReferralStamps, stampRevision } of events) {
     const m = member(who);
     advance(m, t);
     const before = m.tier,
@@ -388,7 +420,8 @@ export function replay(events: Entry[], now: number) {
     }
     if (kind === "notice") {
       check(c.reason);
-      notices.push(c.reason);
+      if (stampRevision) reviseStampCycle(m, r, t, key, notices);
+      else notices.push(c.reason);
     }
     if (kind === "reverse") notices.push("Correction recorded");
     if (isException(kind)) {

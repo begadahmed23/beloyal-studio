@@ -16,7 +16,7 @@ function moduleAt(name) {
   )(out, (id) => (id.startsWith("./") || id.startsWith("../business/") ? moduleAt(id.startsWith("./") ? id.slice(2) : id) : module.require(id)));
   return out;
 }
-const { replay, available, balance, day, status } = moduleAt("engine"),
+const { replay, available, balance, day, status, hasOpenStampCycle } = moduleAt("engine"),
   { oja, command, rulesSchema } = moduleAt("rules");
 const t = Date.parse("2026-01-01T10:00Z");
 function setup(r = oja, standardReferralStamps = false) {
@@ -24,6 +24,15 @@ function setup(r = oja, standardReferralStamps = false) {
   return {
     rows,
     changeRules(next) { r = rulesSchema.parse(next); },
+    reviseRules(next, at = t) {
+      r = rulesSchema.parse(next);
+      const before = replay(rows, at);
+      for (const [who,m] of before) if (hasOpenStampCycle(m,at)) rows.push({
+        key:"e"+rows.length, who, at, actor:"owner", branch:"Settings", zone:"Africa/Cairo",
+        stampRevision:true, op:command.parse({kind:"notice",reason:"Stamp rules updated"}),r,
+      });
+      return replay(rows,at);
+    },
     add(kind, data = {}, at = t, who = "a") {
       const entry = {
         ...(standardReferralStamps ? {standardReferralStamps} : {}),
@@ -662,7 +671,7 @@ test("OJA disabled referral rules and expired cycles are respected",()=>{
   a.equal(s.read(t+121*day,"b").stamps,2);
 });
 
-test("10 → 8 stamp change preserves in-progress terms and starts new cycles with new rewards", () => {
+test("10 → 8 immediately preserves stamps, completes a cycle, and carries surplus without extending expiry", () => {
   const { programmeProblem } = moduleAt("rules");
   const next = structuredClone(oja);
   next.target = 8;
@@ -670,26 +679,31 @@ test("10 → 8 stamp change preserves in-progress terms and starts new cycles wi
   next.milestones[3].enabled = false;
   next.cycleDays = 90;
   a.equal(programmeProblem(next), undefined);
-  a.ok(rulesSchema.safeParse(next).success);
-  const s = setup();
-  for (let i = 0; i < 9; i++) s.add("single", {price: 500});
-  s.changeRules(next);
-  a.equal(display(s.read(), next, t).value, "9 / 10");
-  const completed = s.add("single", {price: 500}, t+day);
-  a.equal(completed.stamps, 10);
-  a.equal(completed.end, t+120*day);
-  a.ok(available(completed,t+day).some(g => g.stamp===10));
-  const after = s.add("single", {price: 500}, t+2*day);
-  a.equal(after.stamps, 1);
-  a.equal(after.target, 8);
-  a.equal(after.end, t+92*day);
-  a.ok(available(after,t+2*day).some(g => g.stamp===10));
-  for(let i=0;i<7;i++) s.add("single", {price:500},t+2*day);
-  a.equal(display(s.read(t+2*day),next,t+2*day).value,"8 / 8");
-  a.equal(s.add("single", {price:500},t+3*day).stamps,1);
+  for (const count of [6,8,9,10]) {
+    const s = setup();
+    for (let i = 0; i < count; i++) s.add("single", {price: 500});
+    const old = structuredClone(s.read().gifts);
+    const modified = s.reviseRules(next,t+day).get("a");
+    const expected = count === 10 ? "10 / 10" : count === 9 ? "1 / 8" : count+" / 8";
+    a.equal(display(modified,next,t+day).value,expected);
+    a.equal(modified.end,t+120*day);
+    for (const gift of old) a.deepEqual(modified.gifts.find(g=>g.key===gift.key),gift);
+    a.equal(new Set(modified.gifts.map(g=>g.key)).size,modified.gifts.length);
+    if (count===8 || count===10) {
+      const restarted=s.add("single",{price:500},t+2*day);
+      a.equal(restarted.stamps,1);
+      a.equal(restarted.target,8);
+      a.equal(restarted.end,t+92*day);
+    } else if (count===9) {
+      a.match(modified.message,/1 cycle completed/);
+      const socks=available(modified,t+day).find(g=>g.type==="socks");
+      a.equal(s.add("redeem",{gifts:[socks.key]},t+day).stamps,1);
+      a.equal(s.add("single",{price:500},t+2*day).stamps,2);
+    }
+  }
 });
 
-test("milestone edit, disable and increased target affect only new cycles including referral stamps", () => {
+test("an increase and milestone changes immediately affect unfinished cycles including referral credits", () => {
   const s = setup(oja, true);
   for (let i=0;i<2;i++) s.add("single", {price:300});
   const next = structuredClone(oja);
@@ -697,15 +711,62 @@ test("milestone edit, disable and increased target affect only new cycles includ
   next.milestones[0].value=20;
   next.milestones[0].name="20% off first package";
   next.milestones.push({stamp:12,name:"New gift",type:"gift",value:0,enabled:true});
-  s.changeRules(next);
+  a.equal(s.reviseRules(next).get("a").stamps,2);
+  a.equal(s.read().target,12);
   s.add("join",{target:"a"},t,"b");
   s.add("single",{price:300},t,"b");
-  a.equal(s.read().gifts[0].value,10);
-  a.equal(s.read().target,10);
+  a.equal(s.read().gifts[0].value,20);
+  a.equal(s.read().target,12);
   const later=t+121*day;
   a.equal(s.add("single",{price:300},later).target,12);
   s.add("single",{price:300},later);
   a.equal(s.add("single",{price:300},later).gifts.at(-1).value,20);
+});
+
+test("unlocked rewards can be given on later visits and never redeemed twice", () => {
+  const s=setup();
+  for(let i=0;i<5;i++) s.add("single",{price:500});
+  const socks=available(s.read(),t).find(g=>g.type==="socks");
+  a.ok(socks);
+  const next=structuredClone(oja);
+  next.target=8;
+  next.milestones[3].enabled=false;
+  next.milestones[1].enabled=false;
+  s.reviseRules(next,t+day);
+  const later=t+10*day;
+  s.add("single",{price:500},later);
+  a.ok(available(s.read(later),later).some(g=>g.key===socks.key));
+  const claimed=s.add("redeem",{gifts:[socks.key]},later);
+  a.equal(claimed.gifts.find(g=>g.key===socks.key).used,s.rows.at(-1).key);
+  a.equal(available(claimed,later).some(g=>g.key===socks.key),false);
+  a.throws(()=>s.add("redeem",{gifts:[socks.key]},later),/already used or expired/);
+  a.equal(available(s.read(t+120*day),t+120*day).length,0);
+});
+
+test("lower target can complete several cycles; settings replays do not grant duplicate milestones",()=>{
+  const start={...oja,target:10,milestones:[]};
+  const s=setup(start);
+  for(let i=0;i<9;i++) s.add("single",{price:500});
+  const next={...start,target:2,milestones:[{stamp:2,type:"gift",name:"Milestone",value:0,enabled:true}]};
+  const m=s.reviseRules(next,t+day).get("a");
+  a.deepEqual([m.stamps,m.target,m.gifts.length],[1,2,4]);
+  a.equal(new Set(m.gifts.map(g=>g.key)).size,4);
+  a.ok(m.gifts.every(g=>g.end===t+120*day));
+  const again=s.reviseRules(next,t+2*day).get("a");
+  a.equal(again.gifts.length,4);
+  a.equal(again.stamps,1);
+});
+
+test("moving an earned milestone never rewrites the entitlement or awards it again in that cycle",()=>{
+  const s=setup();
+  for(let i=0;i<5;i++) s.add("single",{price:500});
+  const old=s.read().gifts.find(g=>g.type==="socks");
+  const next=structuredClone(oja);
+  next.milestones[1].stamp=7;
+  s.reviseRules(next,t+day);
+  s.add("single",{price:500},t+2*day);
+  const m=s.add("single",{price:500},t+2*day);
+  a.deepEqual(m.gifts.filter(g=>g.type==="socks"),[old]);
 });
 
 test("catalogue additions and changes snapshot price, sessions, expiry and activation at purchase", () => {
@@ -777,4 +838,21 @@ test("programme validation rejects invalid targets, discounts, active duplicate 
   next.shop[0].value=100;
   next.target=31;
   a.ok(programmeProblem(next));
+});
+
+test("a lower cycle target unlocks a newly reachable final gift, available from reception later",()=>{
+  const s=setup();
+  for(let i=0;i<6;i++) s.add("single",{price:500});
+  const next=structuredClone(oja);
+  next.target=6;
+  next.milestones[2].enabled=false;
+  next.milestones[3].stamp=6;
+  const m=s.reviseRules(next,t+day).get("a");
+  a.equal(m.stamps,6);
+  a.equal(m.target,6);
+  const free=available(m,t+day).find(g=>g.type==="session");
+  a.equal(free.stamp,6);
+  a.equal(free.end,t+120*day);
+  a.equal(s.add("redeem",{gifts:[free.key]},t+5*day).stamps,6);
+  a.throws(()=>s.add("redeem",{gifts:[free.key]},t+6*day),/used or expired/);
 });

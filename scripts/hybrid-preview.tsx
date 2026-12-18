@@ -3,8 +3,8 @@ import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import Hybrid from "../components/hybrid/Hybrid";
 import { ClubCard } from "../components/hybrid/Card";
-import { command, oja, rulesSchema } from "../lib/hybrid/rules";
-import { replay, type Entry, check } from "../lib/hybrid/engine";
+import { command, oja, rulesSchema, programmeProblem } from "../lib/hybrid/rules";
+import { replay, type Entry, check, hasOpenStampCycle } from "../lib/hybrid/engine";
 const ids = ["a", "b", "c"];
 const users = ids.map((id, i) => ({
   id,
@@ -45,11 +45,21 @@ const transport: typeof fetch = async (_, init) => {
       const b = JSON.parse(String(init.body));
       check(b.version === version);
       if (b.action === "save") {
-        rules = rulesSchema.parse(b.rules);
+        const next = rulesSchema.parse(b.rules);
+        const problem = programmeProblem(next);
+        check(!problem, problem);
+        const at = Date.now();
+        if (rules.target !== next.target || JSON.stringify(rules.milestones) !== JSON.stringify(next.milestones)) {
+          for (const [who,m] of replay(events,at)) if (hasOpenStampCycle(m,at)) {
+            events.push({who, key:crypto.randomUUID(), at, actor:"Demo owner", branch:"Settings", zone,
+              op:command.parse({kind:"notice",reason:"Stamp rules updated"}), r:next, stampRevision:true});
+          }
+        }
+        rules = next;
         version++;
       } else {
         if (b.op.shop?.length || b.op.gifts?.length)
-          check(b.code === "12345678", "Use 12345678 in the demo");
+          check(b.code === "1234", "Use 1234 in the demo");
         if (b.op.kind === "refer") {
           const ref = users.find(
             (u, i) =>
@@ -100,7 +110,7 @@ function Demo() {
         <h2>Club membership</h2>
         <p>
           Synthetic members only. Changes stay in this tab until you reload. Use
-          12345678 for demo redemptions. In Reception try Nour for stamp gifts,
+          1234 for demo redemptions. In Reception try Nour for stamp gifts,
           Laila for early renewal or Maya for a new referral. Link Maya to Nour
           with 00000000 or 01000000000.
         </p>
@@ -190,7 +200,7 @@ function Demo() {
                 platform={platform}
                 {...(platform === "Web"
                   ? {
-                      code: "12345678",
+                      code: "1234",
                       referral: "/join/oja?ref=" + x.memberNumber,
                     }
                   : {})}

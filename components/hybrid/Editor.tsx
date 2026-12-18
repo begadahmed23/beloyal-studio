@@ -191,7 +191,7 @@ export function Editor({
       }).map(([title, keys]) => (
         <details className="box" name="hybrid-editor" key={title}>
           <summary><span>{title}<em>{title==="Stamp rules" ? r.target+" stamps · "+r.cycleDays+" days" : title==="Points earning & expiry" ? r.rate+" pts per EGP 100 · "+r.months+" months" : "Start dates, renewals and exceptions"}</em></span></summary>
-          <p className="programme-policy">{title === "Stamp rules" ? "New targets, validity and milestones apply to new stamp cycles. Current cycles keep their original terms and unlocked gifts." : title === "Points earning & expiry" ? "Changes apply to newly earned points only. Existing points keep their balance and original expiry; reward prices are set in the points store." : "Activation changes apply to future package purchases. Already purchased packages keep their original terms."}</p>
+          <p className="programme-policy">{title === "Stamp rules" ? "Changing the target or milestones updates unfinished cycles immediately. Stamps carry forward if the target is reduced. Existing expiry dates and unlocked gifts are preserved. New validity applies to new cycles." : title === "Points earning & expiry" ? "Changes apply to newly earned points only. Existing points keep their balance and original expiry; reward prices are set in the points store." : "Activation changes apply to future package purchases. Already purchased packages keep their original terms."}</p>
           {title === "Stamp rules" && r.milestones.some(m => m.enabled && m.stamp > r.target) && <p className="programme-warning" role="alert">Move or turn off rewards above stamp {r.target} in Stamp milestones before saving.</p>}
           <div className="gridx">
             {fields(
@@ -214,7 +214,7 @@ export function Editor({
             }{" "}
             · {r[k].filter(item=>item.enabled).length} active
           </summary>
-          <p className="programme-policy">{k === "packages" ? "Edits and new packages apply to future purchases only. Turn off a package to stop new sales; existing purchases stay valid." : k === "milestones" ? "New cycles use active milestones. Turn off or move a reward if it exceeds the new target." : "Active rewards and their point prices apply to new redemptions. Previously redeemed rewards stay in history."}</p>
+          <p className="programme-policy">{k === "packages" ? "Edits and new packages apply to future purchases only. Turn off a package to stop new sales; existing purchases stay valid." : k === "milestones" ? "New milestone rules apply to unfinished cycles. Already unlocked rewards are preserved; a reward already earned at a stamp cannot be awarded again in the same cycle. Turn off or move rewards above the target." : "Active rewards and their point prices apply to new redemptions. Previously redeemed rewards stay in history."}</p>
           {r[k].map((item, i) => (
             <details className="reward-entry" key={i} open={i >= rules[k].length ? true : undefined}>
               <summary>

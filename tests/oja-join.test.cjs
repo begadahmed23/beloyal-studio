@@ -202,12 +202,23 @@ test("Hybrid settings save validates conflicts, scope, versions, and schedules o
   const { oja } = ruleModule;
   let rules = structuredClone(oja), version = 7;
   let role = "CAFE_ADMIN";
-  const saves = [], refresh = [];
-  class Conflict extends Error {}
+  const saves = [], refresh = [], revisions = [], caches = [];
+  const engine = loadComponent("lib/hybrid/engine.ts");
+  const events = [];
+  for (const [who,count] of [["six",6],["nine",9],["complete",10]]) {
+    for (let i=0;i<count;i++) events.push({key:"event"+events.length,who,at:Date.now()-10000,actor:"staff",branch:"main",zone:"Africa/Cairo",r:oja,op:ruleModule.command.parse({kind:"single",price:500,repeat:true})});
+  }
+  let locked = false, committed = false;
   const prisma = {
+    $transaction: async run => {locked=false;committed=false; const response=await run(prisma); committed=true; return response;},
+    $queryRaw: async () => {locked=true;},
+    hybridConfig: {findUniqueOrThrow:async()=>{assert.ok(locked);return {version};}},
+    hybridEvent: {createMany:async({data})=>{assert.ok(locked); revisions.push(...data); events.push(...data.map(e=>({...e.payload,key:e.key,who:e.customerId,at:+e.at,actor:e.actor,branch:e.branch})));}},
+    customer: {updateMany: async ({where,data})=>{assert.ok(locked);assert.equal(where.cafeId,"tenant");caches.push({ids:where.id.in,stamps:data.stamps});}},
     cafe: {
-      findUnique: async () => ({ slug: "oja", loyaltyMode: "HYBRID", hybrid: { version, rules }, locations: [{ id: "main" }] }),
+      findUnique: async () => ({ slug: "oja", timezone:"Africa/Cairo", loyaltyMode: "HYBRID", hybrid: { version, rules }, locations: [{ id: "main" }] }),
       update: async ({where, data}) => {
+        assert.ok(locked);
         assert.deepEqual(where, {id:"tenant"});
         assert.equal(data.hybrid.update.where.version, version);
         const change=data.hybrid.update.data;
@@ -223,13 +234,13 @@ test("Hybrid settings save validates conflicts, scope, versions, and schedules o
     "@/lib/hybrid/reward-scan": { rewardScan: () => null },
     "@/lib/hybrid/reward-qr": {},
     "@/lib/prisma": { prisma },
-    "@/lib/require-active-cafe": { requireActiveCafe: async () => ({allowed:true,authData:{user:{id:"staff",role,cashierLocationId:"main"},cafeId:"tenant"}}) },
+    "@/lib/require-active-cafe": { requireActiveCafe: async () => ({allowed:true,authData:{user:{id:"staff",name:"Owner",role,cashierLocationId:"main"},cafeId:"tenant"}}) },
     "@/lib/require-super-admin": {},
     "@/lib/public-api-security": { applyPublicRateLimit: async () => null },
-    "@/lib/wallet/updates": { scheduleBusinessWalletUpdate: id => {assert.ok(saves.length); refresh.push(id);} },
-    "@/lib/hybrid/engine": { Conflict, check: (ok,message) => {if(!ok) throw new Conflict(message);} },
+    "@/lib/wallet/updates": { scheduleBusinessWalletUpdate: id => {assert.ok(saves.length && committed); refresh.push(id);} },
+    "@/lib/hybrid/engine": engine,
     "@/lib/hybrid/rules": ruleModule,
-    "@/lib/hybrid/store": { enabled: () => true },
+    "@/lib/hybrid/store": { enabled: () => true, stream: async () => {assert.ok(locked);return events;} },
   });
   const post = (r, v=version) => POST(new NextRequest("https://example.com/api/hybrid", {
     method:"POST",headers:{origin:"https://example.com","Content-Type":"application/json"},
@@ -243,6 +254,13 @@ test("Hybrid settings save validates conflicts, scope, versions, and schedules o
   assert.equal((await post(next)).status,200);
   assert.equal(saves[0].rewardTarget,8);
   assert.equal(saves[0].rewardName,next.milestones[2].name);
+  assert.deepEqual(revisions.map(e=>e.customerId),["six","nine"]);
+  assert.ok(revisions.every(e=>e.cafeId==="tenant" && e.payload.stampRevision===true && e.kind==="notice"));
+  assert.deepEqual(caches,[{ids:["six"],stamps:6},{ids:["nine"],stamps:1}]);
+  const states=engine.replay(events,Date.now());
+  assert.equal(states.get("six").target,8);
+  assert.equal(states.get("nine").stamps,1);
+  assert.equal(states.get("complete").target,10);
   assert.deepEqual(refresh,["tenant"]);
   assert.equal((await post(next,7)).status,409);
   role="CASHIER";
@@ -252,6 +270,7 @@ test("Hybrid settings save validates conflicts, scope, versions, and schedules o
   assert.equal((await post(rate)).status,200);
   assert.equal(rules.rate,20);
   assert.equal(refresh.length,1);
+  assert.equal(revisions.length,2);
   const altered=structuredClone(rules);
   altered.standard.title="Unauthorized card";
   assert.equal((await post(altered)).status,409);

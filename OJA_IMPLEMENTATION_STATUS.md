@@ -2,6 +2,12 @@
 
 Review build · 16 December 2026 · feature/hybrid-oja-review · Studio setup, dashboard, join page and QR update from 0c96f5d
 
+## Immediate stamp programme changes · 18 December 2026
+
+Owner edits to stamp target or milestones update unfinished cycles atomically alongside the new configuration. For example, 6/10 becomes 6/8 and 9/10 completes one eight-stamp cycle plus 1/8 carried forward. Completed cycles do not receive a second entitlement when rules change. Existing stamp validity is retained, including carried stamps. Existing earned gifts retain their descriptions and original expiry; reception can fulfill them once using the member's redemption code even after a completed cycle rolls forward. A moved or edited milestone cannot award a second gift for an already rewarded slot in that cycle. New package/point terms remain prospective.
+
+The settings transaction uses the checkout configuration lock and appends internal notice events marked `stampRevision` for unfinished cycles, then updates cached stamp counts. No schema migration. **Do not roll back to code that lacks stampRevision replay support after any revised events have been saved**; deploy a compatible fix or disable further edits instead. Test against isolated data, not the production-connected preview database. Physical Wallet delivery remains a separate device smoke check.
+
 ## Simplified rewards and Apple Wallet · 16 December 2026
 
 This revision supersedes the reminder controls described below. Hybrid campaigns retain manual sends and history. Wallet messages follow actions. Scheduled notices are retired (the former jobs endpoint returns HTTP 410), and new Hybrid pass payloads omit nearby locations. Historical settings and events remain readable. Expiry checks remain in the ledger on reads and transactions. An idle saved pass can show old information until refreshed.
