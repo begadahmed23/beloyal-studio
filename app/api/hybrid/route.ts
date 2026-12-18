@@ -9,7 +9,7 @@ import { requireActiveCafe } from "@/lib/require-active-cafe";
 import { requireSuperAdmin } from "@/lib/require-super-admin";
 import { applyPublicRateLimit } from "@/lib/public-api-security";
 import { scheduleBusinessWalletUpdate, scheduleWalletUpdate } from "@/lib/wallet/updates";
-import { check, Conflict, empty, replay, hasOpenStampCycle, balance, status, type Entry } from "@/lib/hybrid/engine";
+import { check, Conflict, empty, replay, hasOpenStampCycle, type Entry } from "@/lib/hybrid/engine";
 import { rulesSchema, programmeProblem, command } from "@/lib/hybrid/rules";
 import { record, stream, enabled } from "@/lib/hybrid/store";
 function receptionState(m: ReturnType<typeof empty>) {
@@ -90,34 +90,27 @@ async function handle(req: NextRequest) {
       if (admin || studio || user.role !== "CASHIER" || cafe.slug !== "oja" || !enabled(cafe.slug)) {
         return json({ error: "Reception directory unavailable" }, 403);
       }
-      const search = (req.nextUrl.searchParams.get("search") ?? "").trim();
-      const page = Number(req.nextUrl.searchParams.get("page") ?? "0");
-      if (search.length > 100 || !Number.isSafeInteger(page) || page < 0 || page > 1000) {
-        return json({ error: "Invalid search or page" }, 400);
-      }
-      const customerRows = await prisma.customer.findMany({
-        where: { cafeId: id, ...(search ? { OR: [
-          { name: { contains: search, mode: "insensitive" } },
-          { memberNumber: { contains: search, mode: "insensitive" } },
-          { phone: { contains: search.replace(/\s/g, "") } },
-        ] } : {}) },
-        orderBy: [{ name: "asc" }, { id: "asc" }],
-        skip: page * 50, take: 51,
-        select: { id: true, name: true, memberNumber: true },
+      const rows = await prisma.customer.findMany({
+        where: { cafeId: id },
+        select: { id: true, name: true, memberNumber: true, phone: true, instagram: true, createdAt: true },
       });
       const now = Date.now();
       const states = replay(await stream(prisma, id), now);
       const programme = rulesSchema.parse(rules);
       return json({
-        hasMore: customerRows.length > 50,
-        members: customerRows.slice(0, 50).map(({ id: memberId, ...customer }) => {
+        admin: false, enabled: true, locations, zone: cafe.timezone, version, audit: [],
+        rules: { standard: { title: programme.standard.title }, gold: { title: programme.gold.title } },
+        members: rows.map(({ id: memberId, ...customer }) => {
           const m = states.get(memberId) ?? empty();
-          const pack = m.packs.find(p => ["Active", "Frozen", "Awaiting activation", "Queued"].includes(status(p, now)));
           return {
-            ...customer,
-            tier: programme[m.tier].title,
-            progress: m.tier === "gold" ? balance(m, now) + " pts" : m.stamps + " stamps",
-            package: pack ? status(pack, now) + " · " + (pack.sessions - pack.used) + " sessions left" : "No current package",
+            ...customer, id: customer.memberNumber,
+            m: {
+              tier: m.tier, stamps: m.stamps,
+              lots: m.lots.map(({ left, end }) => ({ left, end })),
+              visits: m.visits.map(v => ({ at: v.at, pack: v.pack ? "package" : "" })),
+              packs: m.packs.map(({sessions, used, start, end, queued, frozenAt}) =>
+                ({ sessions, used, start, end, queued, frozenAt })),
+            },
           };
         }),
       });

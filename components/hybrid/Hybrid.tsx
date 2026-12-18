@@ -259,12 +259,14 @@ function Overview({
 }
 export default function Hybrid({
   studio,
+  directory = false,
   scanner = false,
   phone = false,
   initial = "Overview",
   transport,
 }: {
   studio?: string;
+  directory?: boolean;
   scanner?: boolean;
   phone?: boolean;
   initial?: string;
@@ -289,7 +291,7 @@ export default function Hybrid({
   const request = transport ?? fetch;
   const endpoint =
     "/api/hybrid" + (studio ? "?studio=" + encodeURIComponent(studio) :
-      initial === "Settings" && !transport ? "?view=settings" : "");
+      directory ? "?view=directory" : initial === "Settings" && !transport ? "?view=settings" : "");
   const load = useCallback(
     async (signal?: AbortSignal) => {
       const res = await request(endpoint, {
@@ -303,7 +305,7 @@ export default function Hybrid({
         return;
       }
       if (
-        initial === "Members" &&
+        initial === "Members" && !directory &&
         !scanner &&
         !transport &&
         !signal?.aborted &&
@@ -327,7 +329,7 @@ export default function Hybrid({
       if (token) pick(d.members[0]?.id);
       return d as Data;
     },
-    [endpoint, token, request, initial, scanner, transport],
+    [endpoint, token, request, initial, scanner, transport, directory],
   );
   useEffect(() => {
     const a = new AbortController();
@@ -516,15 +518,15 @@ export default function Hybrid({
           <small>BeLoyal / {scanner ? "Reception" : "Hybrid loyalty"}</small>
           <h2>{u && !scanner ? "Member details" : tab}</h2>
         </div>
-        {!studio && !transport && d?.enabled && !u && (d.admin || scanner) &&
+        {!studio && !transport && d?.enabled && !u && (d.admin || scanner || directory) &&
           ["Overview", "Members", "Reception"].includes(tab) && <NewCustomerDialog hybridLocations={d.locations}
           onCreated={customer => {
             tell("Member created");
             if (scanner) { scan(customer.publicToken); pick(""); }
-            else { search(""); filterBy(""); void load().catch(() => tell("Member created. Refresh to see the new member.")); }
+            else { search(""); filterBy(""); setPackageStatus(""); void load().catch(() => tell("Member created. Refresh to see the new member.")); }
           }}/>}
       </div>}
-      {!studio && !scanner && (transport || initial === "Members") && (
+      {!studio && !scanner && !directory && (transport || initial === "Members") && (
         <nav aria-label="Hybrid loyalty">
           {nav
             .filter(
@@ -637,7 +639,7 @@ export default function Hybrid({
               </div>
               <div className="filters customer-data-filters">
                 <input aria-label="Search customers"
-                  placeholder="Name, phone or member number"
+                  placeholder="Name, phone, Instagram or member number"
                   value={query}
                   onChange={(e) => search(e.target.value)}
                 />
@@ -682,11 +684,11 @@ export default function Hybrid({
                   >
                     <span>
                       <b>{x.name}</b>
-                      {tab === "Customer Data" && d.admin ? <>
+                      {(directory || (tab === "Customer Data" && d.admin)) ? <>
                         <span>{x.memberNumber}</span>
                         <span>Phone · {x.phone || "—"}</span>
                         <span>Instagram · {x.instagram || "—"}</span>
-                        <span>{x.m.visits.length} visits · EGP {salesSummary(x.m.history, d.zone).total.toLocaleString("en-US")} paid</span>
+                        <span>{x.m.visits.length} visits{d.admin && <> · EGP {salesSummary(x.m.history, d.zone).total.toLocaleString("en-US")} paid</>}</span>
                       </> : <span>{x.phone || x.instagram || x.memberNumber}</span>}
                       <span>{r[x.m.tier].title}</span>
                     </span>
@@ -885,7 +887,22 @@ export default function Hybrid({
                 }
               </div>
             ))}
-          {u && (
+          {u && directory && <section className="box">
+            <button className="quiet" onClick={() => navigate("Members")}><ArrowLeft size={15}/> All members</button>
+            <h3>{u.name}</h3>
+            <p>{u.memberNumber} · {r[u.m.tier].title}</p>
+            <p>Phone · {u.phone || "—"} · Instagram · {u.instagram || "—"}</p>
+            <p>{u.createdAt && "Joined " + date(Date.parse(u.createdAt), d.zone)}</p>
+            <p>{u.m.stamps} stamps · {balance(u.m,t)} points · {u.m.visits.length} visits</p>
+            {u.m.visits.length > 0 && <p>Last visit · {date(u.m.visits.at(-1)!.at,d.zone)}</p>}
+            <h3>Packages</h3>
+            {!u.m.packs.length && <p>No packages yet.</p>}
+            {u.m.packs.map((p,i) => <p key={i}>{status(p,t)} · {p.used}/{p.sessions} sessions used
+              {p.start > 0 && p.end > 0 && " · Ends " + date(p.end,d.zone)}</p>)}
+            <p>Scan the member’s card to record activity or redeem a reward.</p>
+            <div className="line"><a href="/dashboard/scanner/phone">Phone scanner</a><a href="/dashboard/scanner">USB scanner</a></div>
+          </section>}
+          {u && !directory && (
             <>
               {!scanner && (
                 <button className="quiet" onClick={() => navigate("Members")}>
