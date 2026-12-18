@@ -907,3 +907,12 @@ test("Customer CSV includes only selected records and neutralizes spreadsheet fo
   a.equal(packageFilter(customer.m, t, "current"), false);
   a.equal(packageFilter(customer.m, t, "none"), true);
 });
+
+test("OJA staff redeem points without a code, retaining stamp and other business verification", () => {
+  const {requiresRewardCode} = moduleAt("reward-scan");
+  a.equal(requiresRewardCode(true, {shop:[0]}), false);
+  a.equal(requiresRewardCode(false, {shop:[0]}), true);
+  a.equal(requiresRewardCode(true, {shop:[0],gifts:["stamp"]}), true);
+  a.equal(requiresRewardCode(true, {gifts:["stamp"]}), true);
+  a.equal(requiresRewardCode(false, {}), false);
+});

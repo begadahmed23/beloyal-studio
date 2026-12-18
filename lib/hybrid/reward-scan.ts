@@ -17,3 +17,7 @@ export function rewardTask(type: string) {
       ? "single"
       : "redeem";
 }
+
+export function requiresRewardCode(ojaStaff: boolean, op: { shop?: number[]; gifts?: string[] }) {
+  return !!op.gifts?.length || (!ojaStaff && !!op.shop?.length);
+}

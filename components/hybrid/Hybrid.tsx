@@ -3,7 +3,7 @@ import { Revenue } from "./Revenue";
 import { customerCsv, packageFilter, salesSummary } from "@/lib/hybrid/reporting";
 import NewCustomerDialog from "@/components/customers/NewCustomerDialog";
 import { GiftPopup } from "./StampGift";
-import { rewardScan, rewardTask as usage } from "@/lib/hybrid/reward-scan";
+import { requiresRewardCode, rewardScan, rewardTask as usage } from "@/lib/hybrid/reward-scan";
 import { useRef, useEffect, useState, useCallback } from "react";
 import {
   Users,
@@ -1167,10 +1167,9 @@ function Checkout({
             {pending.op.repeat && (
               <p>Another visit today. Count this as a separate session?</p>
             )}
-            {!chosen && !!(pending.op.shop?.length || pending.op.gifts?.length) && (
+            {!chosen && requiresRewardCode(!!d.standardReferralStamps, pending.op) && (
               <label>
-                Ask the member to open their web card and tap “Show redemption
-                code”. Enter the 4 digits to confirm this gift.
+                Ask the member to open their web card and tap “{d.standardReferralStamps ? "Show stamp gift code" : "Show redemption code"}”. Enter the 4 digits to confirm this gift.
                 <input
                   name="claim"
                   required
@@ -1681,14 +1680,14 @@ function Checkout({
                         : matches("single")
                           ? "Confirm with paid single"
                           : matches("redeem")
-                            ? "Confirm with Redeem gift"
+                            ? "Confirm with Redeem points"
                             : "Select rewards for one checkout at a time"}{" "}
                       {spending > 0 && <> · {spending} points selected · {points - spending} remaining before earnings</>}
                     </p>
                   )}
                   {shop.length > 0 && matches("redeem") && (
                     <button disabled={busy} onClick={() => checkout("redeem")}>
-                      Redeem gift
+                      Redeem points
                     </button>
                   )}
                 </>

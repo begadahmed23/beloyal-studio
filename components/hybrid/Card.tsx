@@ -291,7 +291,7 @@ export function ClubCard({
           <b>
             {balance(m, now)} points · {m.stamps} stamps
           </b>
-          <MemberRewards key={m.history.length + "-" + balance(m, now)} token={token}
+          <MemberRewards staffRedemption={standardReferralStamps} key={m.history.length + "-" + balance(m, now)} token={token}
             shop={r.shop} points={balance(m, now)} hasPackage={!!m.packs.length} />
           <StampGifts gifts={available(m, now).filter(g => g.stamp)}
             latestKey={[...m.gifts].reverse().find(g => g.stamp)?.key} zone={zone} code={code} />
@@ -301,9 +301,9 @@ export function ClubCard({
               {validity(p, zone)}
             </p>
           ))}
-          {code && (
+          {code && (!standardReferralStamps || available(m, now).some(g => g.stamp)) && (
             <details>
-              <summary>Show redemption code</summary>
+              <summary>{standardReferralStamps ? "Show stamp gift code" : "Show redemption code"}</summary>
               <b>{code}</b>
               <p>
                 Show only at checkout. Refresh for a new code if it expires.
