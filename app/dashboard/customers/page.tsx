@@ -1,5 +1,6 @@
 "use client";
 
+import Hybrid from "@/components/hybrid/Hybrid";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
@@ -21,5 +22,8 @@ export default function CustomersPage() {
     return null;
   }
 
+  if (cafe.loyaltyMode === "HYBRID" && cafe.slug === "oja") {
+    return userRole === "CAFE_ADMIN" ? <Hybrid initial="Customer Data" /> : null;
+  }
   return cafe.loyaltyMode === "POINTS" ? <PointsMemberDirectory database /> : <AdminCustomerDatabase />;
 }

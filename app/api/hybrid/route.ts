@@ -12,6 +12,13 @@ import { scheduleBusinessWalletUpdate, scheduleWalletUpdate } from "@/lib/wallet
 import { check, Conflict, empty, replay, hasOpenStampCycle, balance, status, type Entry } from "@/lib/hybrid/engine";
 import { rulesSchema, programmeProblem, command } from "@/lib/hybrid/rules";
 import { record, stream, enabled } from "@/lib/hybrid/store";
+function receptionState(m: ReturnType<typeof empty>) {
+  return {
+    ...m,
+    packs: m.packs.map(p => ({ ...p, paid: undefined, price: undefined })),
+    history: m.history.map(h => ({ ...h, paid: undefined, discount: undefined, reason: undefined })),
+  };
+}
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, {
     status,
@@ -120,7 +127,7 @@ async function handle(req: NextRequest) {
         ? []
         : await prisma.customer.findMany({
             where: { cafeId: id, ...(scan ? { memberNumber: scan.memberNumber } : token ? { publicToken: token } : {}) },
-            select: { updatedAt: true, id: true, name: true, memberNumber: true, createdAt:true,phone:true,instagram:true },
+            select: { updatedAt: true, id: true, name: true, memberNumber: true, createdAt:true,phone:owner,instagram:owner },
           });
     if (scan && (!members[0] || !verifyReward(token!, id, members[0], rulesSchema.parse(rules))))
       return json({ error: "Reward QR expired or changed. Ask for a fresh QR." }, 409);
@@ -140,9 +147,7 @@ async function handle(req: NextRequest) {
       enabled: !!enabled(cafe.slug),
       members: members.map((u) => {
         const m = states.get(u.id) ?? empty();
-        if (!owner)
-          m.history = m.history.map((h) => ({ ...h, reason: undefined }));
-        return { ...u, m };
+        return { ...u, m: owner ? m : receptionState(m) };
       }),
       audit: owner ? events.map(({ r, ...e }) => ({ ...e, rate: r.rate })) : [],
     });
@@ -332,7 +337,7 @@ async function handle(req: NextRequest) {
       return json({ ok: true, patch: {
         version, at,
         states: owner ? [...states].map(([id, m]) => ({ id, m })) :
-          own ? [{ id: b.id, m: { ...own, history: own.history.map(h => ({ ...h, reason: undefined })) } }] : [],
+          own ? [{ id: b.id, m: receptionState(own) }] : [],
         ...(owner && { audit: { ...audit, rate: eventRules.rate } }),
       } });
     }
