@@ -1,4 +1,6 @@
 "use client";
+import { Revenue } from "./Revenue";
+import { customerCsv, packageFilter } from "@/lib/hybrid/reporting";
 import NewCustomerDialog from "@/components/customers/NewCustomerDialog";
 import { GiftPopup } from "./StampGift";
 import { rewardScan, rewardTask as usage } from "@/lib/hybrid/reward-scan";
@@ -8,6 +10,7 @@ import {
   CalendarCheck,
   Layers,
   Wallet,
+  Download,
   ChevronRight,
   ArrowLeft,
   Gift,
@@ -158,7 +161,7 @@ function Overview({
       value: metrics["Revenue · EGP"],
       detail: "All time",
       icon: Wallet,
-      page: "Activity",
+      page: "Revenue",
     },
   ];
   const groups: [string, (keyof typeof metrics)[]][] = [
@@ -202,6 +205,7 @@ function Overview({
           </button>
         ))}
       </div>
+      <Revenue history={history} now={t} zone={d.zone} locations={d.locations} compact open={() => open("Revenue")} />
       <section className="box">
         <div className="line">
           <h3>Recent visits</h3>
@@ -278,6 +282,7 @@ export default function Hybrid({
     [busy, wait] = useState(false),
     [saving, setSaving] = useState("Saving changes…"),
     [filter, filterBy] = useState(""),
+    [packageStatus, setPackageStatus] = useState(""),
     [period, range] = useState("Month"),
     [t, time] = useState(0);
   const inFlight = useRef(false);
@@ -307,7 +312,7 @@ export default function Hybrid({
         const q = new URLSearchParams(location.search),
           page = q.get("section") || "Members";
         if (
-          ["Members", "Packages", "Attendance", "Rewards", "Activity"].includes(
+          ["Members", "Packages", "Attendance", "Rewards", "Activity", "Revenue"].includes(
             page,
           )
         )
@@ -452,6 +457,7 @@ export default function Hybrid({
           d?.members.filter(
             (x) =>
               (!filter || x.m.tier === filter) &&
+              packageFilter(x.m, t, packageStatus) &&
               [x.name, x.memberNumber, x.phone, x.instagram]
                 .join(" ")
                 .toLowerCase()
@@ -468,6 +474,7 @@ export default function Hybrid({
           "Members",
           "Packages",
           "Attendance",
+          "Revenue",
           "Rewards",
           ...(!transport ? ["Join QR"] : []),
           "Activity",
@@ -602,6 +609,7 @@ export default function Hybrid({
           {!d.enabled && <p>Review only · Transactions are locked.</p>}
           {tab === "Join QR" && <SignupPoster />}
           {tab === "Overview" && <Overview data={d} t={t} open={navigate} />}
+          {tab === "Revenue" && d.admin && <Revenue history={d.members.flatMap(x => x.m.history)} now={t} zone={d.zone} locations={d.locations} />}
           {tab === "Settings" && d.admin && (
             <Editor
               standardReferralStamps={d.standardReferralStamps}
@@ -617,8 +625,18 @@ export default function Hybrid({
           )}
           {tab === "Members" && !u && (
             <div className="box">
-              <div className="filters">
-                <input
+              <div className="line">
+                <h3>Customer data</h3>
+                {d.admin && <button type="button" disabled={!matches.length} onClick={() => {
+                  const csv = customerCsv(matches, t, d.zone, { standard: r.standard.title, gold: r.gold.title });
+                  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+                  const a = document.createElement("a");
+                  a.href = url; a.download = "customer-data-" + local(t, d.zone) + ".csv";
+                  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+                }}><Download size={16} aria-hidden /> Download CSV ({matches.length})</button>}
+              </div>
+              <div className="filters customer-data-filters">
+                <input aria-label="Search customers"
                   placeholder="Name, phone or member number"
                   value={query}
                   onChange={(e) => search(e.target.value)}
@@ -631,6 +649,12 @@ export default function Hybrid({
                   <option value="">Both tiers</option>
                   <option value="standard">{r.standard.title}</option>
                   <option value="gold">{r.gold.title}</option>
+                </select>
+                <select aria-label="Package status" value={packageStatus} onChange={e => setPackageStatus(e.target.value)}>
+                  <option value="">All package statuses</option>
+                  <option value="current">Has current package</option>
+                  <option value="none">No current package</option>
+                  {["Active", "Frozen", "Awaiting activation", "Queued", "Completed", "Expired"].map(v => <option key={v}>{v}</option>)}
                 </select>
               </div>
               <select
@@ -679,7 +703,7 @@ export default function Hybrid({
               {!matches.length && (
                 <p>
                   {d.members.length
-                    ? "No matching members. Try another name or tier."
+                    ? "No matching members. Try changing the filters."
                     : "No members yet."}
                 </p>
               )}
