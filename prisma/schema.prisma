@@ -639,8 +639,11 @@ model HybridConfig {
 model HybridEvent {
   seq Int @id @default(autoincrement())
   cafeId String
-  customerId String
-  customer Customer @relation(fields:[cafeId,customerId],references:[cafeId,id],onDelete:Restrict)
+  customerId String?
+  archivedCustomerId String?
+  deletedBy String?
+  deletedAt DateTime?
+  customer Customer? @relation(fields:[cafeId,customerId],references:[cafeId,id],onDelete:Restrict)
   key String
   kind String
   branch String

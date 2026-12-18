@@ -26,7 +26,8 @@ export async function stream(db: Tx, cafeId: string) {
   });
   return rows.map((e) => ({
     ...(e.payload as unknown as Entry),
-    who: e.customerId,
+    who: e.customerId ?? e.archivedCustomerId!,
+    archived: e.customerId === null,
     at: +e.at,
     key: e.key,
     branch: e.branch,
@@ -226,6 +227,7 @@ export async function record(
   for (const ref of [m.ref, previous.get(who)?.ref])
     if (ref && !isDeepStrictEqual(previous.get(ref), next.get(ref)))
       affected.add(ref);
+  for (const event of events) if (event.archived) affected.delete(event.who);
   for (const id of affected) {
     const state = next.get(id) ?? empty();
     await tx.customer.update({
