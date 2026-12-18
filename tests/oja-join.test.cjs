@@ -302,3 +302,51 @@ test("Hybrid add-member trigger is distinct from legacy business styling and ret
   assert.match(render(),/>New Member</);
   assert.doesNotMatch(render(),/hy-add-member/);
 });
+
+test("OJA reception directory returns only scoped summaries and never checkout credentials", async () => {
+  const { NextRequest } = require("next/server");
+  const { z } = require("zod");
+  let role = "CASHIER", location = "main", tenant = "oja", reads = 0;
+  const { GET, POST } = loadComponent("app/api/hybrid/route.ts", {
+    "@/lib/hybrid/reward-scan": { rewardScan: () => null },
+    "@/lib/hybrid/reward-qr": {},
+    "@/lib/prisma": { prisma: {
+      cafe: { findUnique: async () => ({ slug: tenant, loyaltyMode: "HYBRID", hybrid: { version: 1, rules: { standard: { title: "Standard" }, gold: { title: "Gold" } } }, locations: [{ id: "main" }] }) },
+      customer: {
+        findMany: async ({ where, select, take, skip }) => {
+          reads++;
+          assert.equal(where.cafeId, tenant);
+          assert.equal(select.publicToken, undefined);
+          assert.equal(select.phone, undefined);
+          assert.equal(take, 51); assert.equal(skip, 0);
+          return [{ id: "member", name: "Sample", memberNumber: "BL-1" }];
+        }
+      }
+    } },
+    "@/lib/require-active-cafe": { requireActiveCafe: async () => ({ allowed: true, authData: { user: { id: "staff", role, cashierLocationId: location }, cafeId: tenant } }) },
+    "@/lib/require-super-admin": {},
+    "@/lib/public-api-security": { applyPublicRateLimit: async () => null },
+    "@/lib/wallet/updates": {},
+    "@/lib/hybrid/engine": {
+      Conflict: Error, check: (ok, message) => { if (!ok) throw new Error(message); },
+      empty: () => ({ tier: "standard", stamps: 0, packs: [] }),
+      replay: () => new Map(),
+    },
+    "@/lib/hybrid/rules": { rulesSchema: { parse: r => r }, command: z.object({kind:z.literal("single"),shop:z.array(z.string()).default([]),gifts:z.array(z.string()).default([])}) },
+    "@/lib/hybrid/store": { enabled: () => true, stream: async (_, id) => { assert.equal(id, tenant); return []; } },
+  });
+  const url = "https://example.com/api/hybrid?view=directory";
+  const get = () => GET(new NextRequest(url));
+  let response = await get();
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { hasMore: false, members: [{ name: "Sample", memberNumber: "BL-1", tier: "Standard", progress: "0 stamps", package: "No current package" }] });
+  location = "other"; assert.equal((await get()).status, 403);
+  location = "main"; role = "CAFE_ADMIN"; assert.equal((await get()).status, 403);
+  role = "CASHIER"; tenant = "other"; assert.equal((await get()).status, 403);
+  tenant = "oja";
+  assert.equal((await POST(new NextRequest(url, {
+    method: "POST", headers: { origin: "https://example.com", "Content-Type": "application/json" },
+    body: JSON.stringify({ action:"post", id:"member", branch:"main", version:1, key:"00000000-0000-4000-8000-000000000000", op:{kind:"single"}, confirmed:true })
+  }))).status, 409);
+  assert.equal(reads, 1);
+});

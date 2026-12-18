@@ -875,3 +875,35 @@ test("reception distinguishes unavailable first-package reward and next eligible
   a.equal(expired.stamps,0);
   a.equal(expired.upcoming[0].stamp,5);
 });
+
+test("Revenue periods use local Cairo calendar and exclude reversed sales", () => {
+  const { revenuePeriods, salesSummary } = moduleAt("reporting");
+  const now = Date.parse("2026-12-18T12:00:00Z"), zone = "Africa/Cairo";
+  a.deepEqual(revenuePeriods(now, zone), { today: "2026-12-18", week: "2026-12-14", month: "2026-12-01" });
+  a.equal(revenuePeriods(Date.parse("2026-12-13T22:01:00Z"), zone).week, "2026-12-14");
+  const rows = [
+    { kind: "single", paid: 90, discount: 10, at: Date.parse("2026-12-13T22:01:00Z"), branch: "A" },
+    { kind: "purchase", paid: 400, discount: 50, at: now, branch: "A" },
+    { kind: "single", paid: 60, discount: 0, at: Date.parse("2026-12-01T12:00:00Z"), branch: "B" },
+    { kind: "Reversed purchase", paid: 700, discount: 0, at: now, branch: "A" },
+    { kind: "attend", paid: 0, discount: 0, at: now, branch: "A" },
+  ];
+  a.deepEqual(salesSummary(rows, zone, "2026-12-14", "2026-12-18"), {
+    singles: 1, packages: 1, singleSales: 90, packageSales: 400, discounts: 60, total: 490,
+  });
+  a.equal(salesSummary(rows, zone, "2026-12-01", "2026-12-18").total, 550);
+  a.equal(salesSummary(rows, zone, "", "", "B").total, 60);
+  a.equal(salesSummary([], zone).total, 0);
+});
+test("Customer CSV includes only selected records and neutralizes spreadsheet formulas", () => {
+  const { customerCsv, packageFilter } = moduleAt("reporting");
+  const { empty } = moduleAt("engine");
+  const customer = { id: "id", memberNumber: "BL-1", name: '=HYPERLINK("bad")', phone: "010123", instagram: "@someone", createdAt: "2026-12-01T12:00:00Z", m: empty() };
+  const csv = customerCsv([customer], t, "Africa/Cairo", { standard: "Standard", gold: "Gold" });
+  a.ok(csv.includes(`"'=HYPERLINK(""bad"")"`));
+  a.ok(csv.includes(`"'010123"`));
+  a.ok(csv.includes("No current package"));
+  a.equal(csv.split("\r\n").length, 2);
+  a.equal(packageFilter(customer.m, t, "current"), false);
+  a.equal(packageFilter(customer.m, t, "none"), true);
+});

@@ -9,7 +9,7 @@ import { requireActiveCafe } from "@/lib/require-active-cafe";
 import { requireSuperAdmin } from "@/lib/require-super-admin";
 import { applyPublicRateLimit } from "@/lib/public-api-security";
 import { scheduleBusinessWalletUpdate, scheduleWalletUpdate } from "@/lib/wallet/updates";
-import { check, Conflict, empty, replay, hasOpenStampCycle, type Entry } from "@/lib/hybrid/engine";
+import { check, Conflict, empty, replay, hasOpenStampCycle, balance, status, type Entry } from "@/lib/hybrid/engine";
 import { rulesSchema, programmeProblem, command } from "@/lib/hybrid/rules";
 import { record, stream, enabled } from "@/lib/hybrid/store";
 const json = (data: unknown, status = 200) =>
@@ -77,6 +77,44 @@ async function handle(req: NextRequest) {
     return json({ error: "Assigned branch required" }, 403);
   const scan = rewardScan(token ?? "");
   if (req.method === "GET") {
+    if (req.nextUrl.searchParams.get("view") === "directory") {
+      // Reception can look up members without exposing checkout tokens or
+      // unlocking the existing scan requirement for any write.
+      if (admin || studio || user.role !== "CASHIER" || cafe.slug !== "oja" || !enabled(cafe.slug)) {
+        return json({ error: "Reception directory unavailable" }, 403);
+      }
+      const search = (req.nextUrl.searchParams.get("search") ?? "").trim();
+      const page = Number(req.nextUrl.searchParams.get("page") ?? "0");
+      if (search.length > 100 || !Number.isSafeInteger(page) || page < 0 || page > 1000) {
+        return json({ error: "Invalid search or page" }, 400);
+      }
+      const customerRows = await prisma.customer.findMany({
+        where: { cafeId: id, ...(search ? { OR: [
+          { name: { contains: search, mode: "insensitive" } },
+          { memberNumber: { contains: search, mode: "insensitive" } },
+          { phone: { contains: search.replace(/\s/g, "") } },
+        ] } : {}) },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        skip: page * 50, take: 51,
+        select: { id: true, name: true, memberNumber: true },
+      });
+      const now = Date.now();
+      const states = replay(await stream(prisma, id), now);
+      const programme = rulesSchema.parse(rules);
+      return json({
+        hasMore: customerRows.length > 50,
+        members: customerRows.slice(0, 50).map(({ id: memberId, ...customer }) => {
+          const m = states.get(memberId) ?? empty();
+          const pack = m.packs.find(p => ["Active", "Frozen", "Awaiting activation", "Queued"].includes(status(p, now)));
+          return {
+            ...customer,
+            tier: programme[m.tier].title,
+            progress: m.tier === "gold" ? balance(m, now) + " pts" : m.stamps + " stamps",
+            package: pack ? status(pack, now) + " · " + (pack.sessions - pack.used) + " sessions left" : "No current package",
+          };
+        }),
+      });
+    }
     const members =
       studio || (owner && !token && req.nextUrl.searchParams.get("view") === "settings") || (!owner && !token)
         ? []
