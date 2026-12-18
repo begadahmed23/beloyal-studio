@@ -23,6 +23,7 @@ function setup(r = oja, standardReferralStamps = false) {
   const rows = [];
   return {
     rows,
+    changeRules(next) { r = rulesSchema.parse(next); },
     add(kind, data = {}, at = t, who = "a") {
       const entry = {
         ...(standardReferralStamps ? {standardReferralStamps} : {}),
@@ -659,4 +660,121 @@ test("OJA disabled referral rules and expired cycles are respected",()=>{
   a.equal(s.read(t,"b").stamps,1);
   s.add("purchase",{index:0},t+121*day);
   a.equal(s.read(t+121*day,"b").stamps,2);
+});
+
+test("10 → 8 stamp change preserves in-progress terms and starts new cycles with new rewards", () => {
+  const { programmeProblem } = moduleAt("rules");
+  const next = structuredClone(oja);
+  next.target = 8;
+  a.match(programmeProblem(next), /stamp 10/);
+  next.milestones[3].enabled = false;
+  next.cycleDays = 90;
+  a.equal(programmeProblem(next), undefined);
+  a.ok(rulesSchema.safeParse(next).success);
+  const s = setup();
+  for (let i = 0; i < 9; i++) s.add("single", {price: 500});
+  s.changeRules(next);
+  a.equal(display(s.read(), next, t).value, "9 / 10");
+  const completed = s.add("single", {price: 500}, t+day);
+  a.equal(completed.stamps, 10);
+  a.equal(completed.end, t+120*day);
+  a.ok(available(completed,t+day).some(g => g.stamp===10));
+  const after = s.add("single", {price: 500}, t+2*day);
+  a.equal(after.stamps, 1);
+  a.equal(after.target, 8);
+  a.equal(after.end, t+92*day);
+  a.ok(available(after,t+2*day).some(g => g.stamp===10));
+  for(let i=0;i<7;i++) s.add("single", {price:500},t+2*day);
+  a.equal(display(s.read(t+2*day),next,t+2*day).value,"8 / 8");
+  a.equal(s.add("single", {price:500},t+3*day).stamps,1);
+});
+
+test("milestone edit, disable and increased target affect only new cycles including referral stamps", () => {
+  const s = setup(oja, true);
+  for (let i=0;i<2;i++) s.add("single", {price:300});
+  const next = structuredClone(oja);
+  next.target=12;
+  next.milestones[0].value=20;
+  next.milestones[0].name="20% off first package";
+  next.milestones.push({stamp:12,name:"New gift",type:"gift",value:0,enabled:true});
+  s.changeRules(next);
+  s.add("join",{target:"a"},t,"b");
+  s.add("single",{price:300},t,"b");
+  a.equal(s.read().gifts[0].value,10);
+  a.equal(s.read().target,10);
+  const later=t+121*day;
+  a.equal(s.add("single",{price:300},later).target,12);
+  s.add("single",{price:300},later);
+  a.equal(s.add("single",{price:300},later).gifts.at(-1).value,20);
+});
+
+test("catalogue additions and changes snapshot price, sessions, expiry and activation at purchase", () => {
+  const s=setup();
+  s.add("purchase",{index:0},t,"a");
+  const next=structuredClone(oja);
+  next.packages[0]={sessions:5,price:2200,days:45,enabled:true};
+  next.packages[1].enabled=false;
+  next.packages.push({sessions:10,price:4000,days:50,enabled:true});
+  next.firstOnVisit=false;
+  next.queueOnVisit=false;
+  s.changeRules(next);
+  a.throws(()=>s.add("purchase",{index:1},t,"c"),/Unavailable package/);
+  const started=s.add("attend",{target:"e0"},t+day,"a");
+  a.deepEqual([started.packs[0].sessions,started.packs[0].price,started.packs[0].days,started.packs[0].end],[4,1800,30,t+31*day]);
+  const b=s.add("purchase",{index:0},t+day,"b").packs[0];
+  a.deepEqual([b.sessions,b.price,b.days,b.start],[5,2200,45,t+day]);
+  const c=s.add("purchase",{index:6},t+day,"c").packs[0];
+  a.deepEqual([c.sessions,c.price,c.days],[10,4000,50]);
+  const queued=s.add("purchase",{index:6},t+day,"a").packs[1];
+  a.equal(queued.onVisit,false);
+  a.equal(s.read(t+32*day).packs[1].start,t+31*day);
+});
+
+test("new rate, expiry, automatic bonus edits and points store costs don't rewrite old credits or redemptions", () => {
+  const s=setup();
+  s.add("purchase",{index:2});
+  const old=s.read().lots.map(l=>({...l}));
+  const next=structuredClone(oja);
+  next.rate=20;
+  next.months=3;
+  next.bonuses.find(b=>b.kind==="first").enabled=false;
+  next.bonuses.find(b=>b.kind==="monthly" && b.threshold===8).amount=200;
+  next.bonuses.push({kind:"monthly",threshold:2,amount:75,enabled:true});
+  next.shop[4].enabled=false;
+  next.shop.push({name:"New gift",cost:150,type:"gift",value:0,enabled:true});
+  s.changeRules(next);
+  a.deepEqual(s.read().lots,old);
+  s.add("purchase",{index:0},t,"b");
+  a.equal(balance(s.read(t,"b"),t),360);
+  a.equal(balance(s.read(t+100*day,"b"),t+100*day),0);
+  s.add("attend",{target:"e0"},t+day);
+  s.add("attend",{target:"e0"},t+day);
+  a.equal(s.read(t+day).lots.at(-1).total,75);
+  a.throws(()=>s.add("redeem",{shop:[4]},t+day),/Reward unavailable/);
+  s.add("redeem",{shop:[9]},t+day);
+  a.equal(s.read(t+day).gifts.at(-1).cost,150);
+  const newer=structuredClone(next);
+  newer.shop[9].cost=250;
+  s.changeRules(newer);
+  a.equal(s.read(t+day).gifts.at(-1).cost,150);
+  const spent=s.add("redeem",{shop:[9]},t+day);
+  a.equal(spent.gifts.at(-1).cost,250);
+  a.equal(balance(spent,t+day),115);
+});
+
+test("programme validation rejects invalid targets, discounts, active duplicate milestones and packages", () => {
+  const {programmeProblem}=moduleAt("rules");
+  const next=structuredClone(oja);
+  next.milestones.push({...next.milestones[0]});
+  a.match(programmeProblem(next),/one active reward/);
+  next.milestones.at(-1).enabled=false;
+  a.equal(programmeProblem(next),undefined);
+  next.packages.push({...next.packages[0]});
+  a.match(programmeProblem(next),/identical/);
+  next.packages.at(-1).enabled=false;
+  next.shop[0].value=0;
+  a.match(programmeProblem(next),/discount/);
+  next.shop[0].value=100;
+  next.target=31;
+  a.ok(programmeProblem(next));
 });

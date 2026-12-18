@@ -60,7 +60,7 @@ export function display(m: Member, r: Rules, t: number, zone?: string) {
     .filter((g) => g.enabled && (standard || !(g.type === "first" && m.packs.length)))
     .sort((a, b) => a.stamp - b.stamp);
   const next = rewards.find((g) => g.stamp > m.stamps);
-  const offer = ojaGold ? bestReward(r.shop,points) : undefined;
+  const offer = ojaGold ? bestReward(r.shop.filter(item => item.type !== "first" || !m.packs.length),points) : undefined;
   return {
     offer,
     ...d,

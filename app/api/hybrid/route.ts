@@ -8,9 +8,9 @@ import { prisma } from "@/lib/prisma";
 import { requireActiveCafe } from "@/lib/require-active-cafe";
 import { requireSuperAdmin } from "@/lib/require-super-admin";
 import { applyPublicRateLimit } from "@/lib/public-api-security";
-import { scheduleWalletUpdate } from "@/lib/wallet/updates";
+import { scheduleBusinessWalletUpdate, scheduleWalletUpdate } from "@/lib/wallet/updates";
 import { check, Conflict, empty, replay } from "@/lib/hybrid/engine";
-import { rulesSchema, validDiscounts, command } from "@/lib/hybrid/rules";
+import { rulesSchema, programmeProblem, command } from "@/lib/hybrid/rules";
 import { record, stream, enabled } from "@/lib/hybrid/store";
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, {
@@ -20,7 +20,7 @@ const json = (data: unknown, status = 200) =>
 const body = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("save"),
-    rules: rulesSchema.refine(validDiscounts),
+    rules: z.unknown(),
     version: z.number().int(),
   }),
   z.object({
@@ -161,10 +161,19 @@ async function handle(req: NextRequest) {
   const b = parsed.data;
   if (b.action === "save") {
     check(admin && version === b.version, "Unauthorized or stale settings");
+    const valid = rulesSchema.safeParse(b.rules);
+    if (!valid.success) {
+      // Handle invalid or untrusted payloads without accessing missing arrays.
+      const issue = valid.error.issues[0];
+      return json({ error: issue.path.length ? "Check " + issue.path.join(" · ") + ": " + issue.message : "Check active stamp milestones and duplicate bonus thresholds." }, 400);
+    }
+    const problem = programmeProblem(valid.data);
+    if (problem) return json({ error: problem }, 400);
+    const updated = valid.data;
+    const current = rulesSchema.parse(rules);
     if (!studio) {
-      const current = rulesSchema.parse(rules);
       for (const tier of ["standard","gold"] as const)
-        check(JSON.stringify(current[tier]) === JSON.stringify(b.rules[tier]), "Card designs are managed in Studio");
+        check(JSON.stringify(current[tier]) === JSON.stringify(updated[tier]), "Card designs are managed in Studio");
     }
     await prisma.cafe.update({
       where: { id },
@@ -173,19 +182,25 @@ async function handle(req: NextRequest) {
           update: {
             where: { version },
             data: {
-              rules: b.rules,
+              rules: updated,
               version: { increment: 1 },
-              changes: { create: { actor: user.id, version, rules: b.rules } },
+              changes: { create: { actor: user.id, version, rules: updated } },
             },
           },
         },
-        logoUrl: b.rules.standard.logo || null,
-        rewardTarget: b.rules.target,
-        primaryColor: b.rules.standard.ink,
-        secondaryColor: b.rules.standard.accent,
-        backgroundColor: b.rules.standard.paper,
+        logoUrl: updated.standard.logo || null,
+        rewardTarget: updated.target,
+        rewardName: updated.milestones.find(m => m.enabled && m.stamp === updated.target)?.name ?? "Stamp reward",
+        primaryColor: updated.standard.ink,
+        secondaryColor: updated.standard.accent,
+        backgroundColor: updated.standard.paper,
       },
     });
+    // Reuse existing Wallet refresh after the settings transaction commits.
+    // Pure earning/expiry changes do not alter already-earned balances.
+    if (["standard", "gold", "target", "milestones", "shop"].some(key =>
+      JSON.stringify(current[key as keyof typeof current]) !== JSON.stringify(updated[key as keyof typeof updated])))
+      scheduleBusinessWalletUpdate(id);
   } else {
     check(
       !studio &&

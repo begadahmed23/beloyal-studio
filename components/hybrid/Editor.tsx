@@ -5,14 +5,13 @@ import {
   oja,
   discountUnit,
   rewardTypes,
-  validDiscounts,
+  programmeProblem,
   type Rules,
 } from "@/lib/hybrid/rules";
 import { empty, day } from "@/lib/hybrid/engine";
 import { ClubCard } from "./Card";
 const labels: Record<string, string> = {
   rate: "Points per 100 EGP",
-  pointValue: "Value per point (EGP)",
   months: "Points lifetime (months)",
   target: "Stamp target",
   cycleDays: "Stamp validity (days)",
@@ -145,10 +144,9 @@ export function Editor({
   const changed = JSON.stringify(r) !== JSON.stringify(rules);
   function commit() {
     if (busy) return;
-    if (!validDiscounts(r)) {
-      showError(
-        "Check reward discounts. Enter a positive EGP amount or 1–100% (up to 99% for a paid single).",
-      );
+    const problem = programmeProblem(r);
+    if (problem) {
+      showError(problem);
       window.scrollTo({ top: 0 });
       return;
     }
@@ -184,7 +182,7 @@ export function Editor({
       <h4>Membership rules</h4>
       {Object.entries({
         "Stamp rules": ["target", "cycleDays", "welcomeOnJoin"],
-        "Points earning & expiry": ["rate", "months", "pointValue"],
+        "Points earning & expiry": ["rate", "months"],
         "Package activation": [
           "firstOnVisit",
           "queueOnVisit",
@@ -193,6 +191,8 @@ export function Editor({
       }).map(([title, keys]) => (
         <details className="box" name="hybrid-editor" key={title}>
           <summary><span>{title}<em>{title==="Stamp rules" ? r.target+" stamps · "+r.cycleDays+" days" : title==="Points earning & expiry" ? r.rate+" pts per EGP 100 · "+r.months+" months" : "Start dates, renewals and exceptions"}</em></span></summary>
+          <p className="programme-policy">{title === "Stamp rules" ? "New targets, validity and milestones apply to new stamp cycles. Current cycles keep their original terms and unlocked gifts." : title === "Points earning & expiry" ? "Changes apply to newly earned points only. Existing points keep their balance and original expiry; reward prices are set in the points store." : "Activation changes apply to future package purchases. Already purchased packages keep their original terms."}</p>
+          {title === "Stamp rules" && r.milestones.some(m => m.enabled && m.stamp > r.target) && <p className="programme-warning" role="alert">Move or turn off rewards above stamp {r.target} in Stamp milestones before saving.</p>}
           <div className="gridx">
             {fields(
               Object.fromEntries(keys.map((k) => [k, r[k as keyof Rules]])),
@@ -214,8 +214,9 @@ export function Editor({
             }{" "}
             · {r[k].filter(item=>item.enabled).length} active
           </summary>
+          <p className="programme-policy">{k === "packages" ? "Edits and new packages apply to future purchases only. Turn off a package to stop new sales; existing purchases stay valid." : k === "milestones" ? "New cycles use active milestones. Turn off or move a reward if it exceeds the new target." : "Active rewards and their point prices apply to new redemptions. Previously redeemed rewards stay in history."}</p>
           {r[k].map((item, i) => (
-            <details className="reward-entry" key={i}>
+            <details className="reward-entry" key={i} open={i >= rules[k].length ? true : undefined}>
               <summary>
                 <span>
                   {"name" in item ? item.name : item.sessions + " sessions"}
@@ -250,6 +251,7 @@ export function Editor({
                   }),
                 )}
               </div>
+              {"stamp" in item && item.enabled && item.stamp > r.target && <p className="programme-warning" role="alert">This reward is above the {r.target}-stamp target. Change its stamp or turn it off.</p>}
               {"type" in item && item.type === "friend" && (
                 <p>
                   Staff apply this percentage to the friend’s first session at
@@ -260,9 +262,18 @@ export function Editor({
           ))}
           <button
             type="button"
-            onClick={() =>
-              set({ ...r, [k]: [...r[k], { ...oja[k][0], enabled: false }] })
-            }
+            disabled={r[k].length >= (k === "packages" ? 80 : k === "milestones" ? 30 : 100)}
+            onClick={() => {
+              if (k === "packages") {
+                const sessions = Math.min(1000, Math.max(0, ...r.packages.map(p => p.sessions)) + 1);
+                set({ ...r, packages: [...r.packages, { sessions, price: r.packages.at(-1)?.price ?? 1800, days: 30, enabled: false }] });
+              } else if (k === "milestones") {
+                const stamp = Array.from({length: Math.min(30, Math.max(1, Math.floor(r.target)))}, (_, i) => i + 1).find(n => !r.milestones.some(m => m.enabled && m.stamp === n)) ?? Math.min(30, Math.max(1, Math.floor(r.target)));
+                set({ ...r, milestones: [...r.milestones, { stamp, name: "New milestone", type: "gift", value: 0, enabled: false }] });
+              } else {
+                set({ ...r, shop: [...r.shop, { name: "New reward", type: "gift", value: 0, cost: 100, enabled: false }] });
+              }
+            }}
           >
             {k === "packages"
               ? "Add package"
@@ -278,7 +289,7 @@ export function Editor({
           Automatic bonuses · {r.bonuses.filter((b) => b.enabled).length} on
         </summary>
         <p>
-          New rules start off. Turn a rule on and save. From then on, each qualifying purchase or visit earns the reward automatically. Bonuses can stack. Signing up with a referral code alone earns no points.
+          New rules start off. Turn a rule on and save. Only new qualifying activity earns bonuses; past visits and purchases are not replayed under the new settings. Monthly bonuses pay when the threshold is reached. Bonuses can stack. Signup alone earns no points.
         </p>
         {r.bonuses.map((b, i) => {
           const update = (patch: Partial<typeof b>) =>
@@ -442,7 +453,7 @@ export function Editor({
             {(["standard", "gold"] as const).map((tier) => {
               const m = empty();
               m.tier = tier;
-              m.stamps = 6;
+              m.stamps = Math.min(6, Math.max(0, r.target));
               m.target = r.target;
               m.milestones = r.milestones;
               m.end = now + 80 * day;
