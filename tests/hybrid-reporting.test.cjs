@@ -24,7 +24,7 @@ try {
   reporting = require("../lib/hybrid/reporting.ts");
   engine = require("../lib/hybrid/engine.ts");
 }
-const { revenueReport, revenueRange, filterReportMembers, customerCsv, initialMemberFilters } = reporting;
+const { revenueReport, revenueRange, revenueSummary, filterReportMembers, customerCsv, initialMemberFilters } = reporting;
 const { empty } = engine;
 const zone = "Africa/Cairo";
 const now = Date.parse("2026-12-18T10:00:00Z");
@@ -81,4 +81,23 @@ test("CSV escapes special characters and prevents formula injection, excludes un
   assert(csv.includes("01012345678"));
   assert(!csv.includes("BL-B"));
   assert(csv.includes("recorded_revenue_egp"));
+});
+
+test("calendar weeks start Saturday in the studio time zone; summary matches all detailed periods", () => {
+  const t = Date.parse("2026-12-15T12:00:00Z");
+  const a = person("A", {}, { history: [
+    h("single", "2026-12-11T21:59:00Z", 200),
+    h("purchase", "2026-12-11T22:00:00Z", 900),
+    h("single", "2026-12-15T10:00:00Z", 400),
+    h("purchase", "2026-11-20T10:00:00Z", 1500),
+    h("Reversed purchase", "2026-12-15T09:00:00Z", 999),
+    h("single", "2026-12-15T13:00:00Z", 999),
+  ] });
+  assert.deepEqual(revenueRange(t, zone, "This week"), { from: "2026-12-12", to: "2026-12-15" });
+  assert.deepEqual(revenueRange(t, zone, "Last week"), { from: "2026-12-05", to: "2026-12-11" });
+  assert.equal(revenueReport([a], t, zone, "Last week").total, 200);
+  assert.equal(revenueReport([a], t, zone, "Last 7 days").total, 1500);
+  const summary = revenueSummary([a], t, zone);
+  assert.deepEqual(summary, { Today: 400, "This week": 1300, "This month": 1500, "All time": 3000 });
+  for (const p of Object.keys(summary)) assert.equal(summary[p], revenueReport([a], t, zone, p).total);
 });

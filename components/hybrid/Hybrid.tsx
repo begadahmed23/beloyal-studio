@@ -1,7 +1,7 @@
 "use client";
 import CashierDirectory from "./CashierDirectory";
 import { CustomerData, RevenueReport } from "./Reports";
-import { revenueReport } from "@/lib/hybrid/reporting";
+import { revenueSummary } from "@/lib/hybrid/reporting";
 import NewCustomerDialog from "@/components/customers/NewCustomerDialog";
 import { GiftPopup } from "./StampGift";
 import { rewardScan, rewardTask as usage } from "@/lib/hybrid/reward-scan";
@@ -134,8 +134,7 @@ function Overview({
     .flatMap((person) => person.m.visits.map((v) => ({ ...v, person })))
     .sort((a, b) => b.at - a.at)
     .slice(0, 5);
-  const monthlyRevenue = revenueReport(d.members, t, d.zone, "This month");
-  const weeklyRevenue = revenueReport(d.members, t, d.zone, "Last 7 days");
+  const revenue = revenueSummary(d.members, t, d.zone);
   const cards = [
     {
       label: "Members",
@@ -159,9 +158,9 @@ function Overview({
       page: "Packages",
     },
     {
-      label: "Revenue · EGP",
-      value: monthlyRevenue.total,
-      detail: "This month · " + weeklyRevenue.total.toLocaleString("en-US") + " last 7 days",
+      label: "Total revenue · EGP",
+      value: revenue["All time"],
+      detail: "This week " + revenue["This week"].toLocaleString("en-US") + " · This month " + revenue["This month"].toLocaleString("en-US"),
       icon: Wallet,
       page: "Revenue",
     },

@@ -4,17 +4,26 @@ import { useState } from "react";
 import { Download } from "lucide-react";
 import { balance, status } from "@/lib/hybrid/engine";
 import { customerCsv, filterReportMembers, initialMemberFilters, packageFilters, revenuePeriods,
-  revenueReport, type MemberFilters, type ReportMember, type RevenuePeriod } from "@/lib/hybrid/reporting";
+  revenueReport, revenueSummary, summaryPeriods, type MemberFilters, type ReportMember, type RevenuePeriod } from "@/lib/hybrid/reporting";
 
 const money = (n: number) => n.toLocaleString("en-EG", { maximumFractionDigits: 2 });
 
 export function RevenueReport({ members, now, zone }: { members: ReportMember[]; now: number; zone: string }) {
   const [period, setPeriod] = useState<RevenuePeriod>("This month");
   const r = revenueReport(members, now, zone, period);
+  const summary = revenueSummary(members, now, zone);
   const max = Math.max(1, ...r.trend.map(([, value]) => value));
   const sales = r.packageSales + r.singleSales;
   return <section className="box hy-report">
-    <div className="line"><h3>Revenue</h3><label>Period<select value={period} onChange={e => setPeriod(e.target.value as RevenuePeriod)}>
+    <h3>Revenue</h3>
+    <div className="hy-revenue-summary">
+      {summaryPeriods.map(p => <button type="button" key={p} aria-pressed={period === p}
+        className={period === p ? "active" : ""} onClick={() => setPeriod(p)}>
+        <span>{p === "All time" ? "Total revenue" : p}</span><b>EGP {money(summary[p])}</b>
+      </button>)}
+    </div>
+    <p className="hy-report-caption">Calendar weeks: Saturday–Friday · Studio local time</p>
+    <div className="line"><h3>Revenue breakdown</h3><label>Period<select value={period} onChange={e => setPeriod(e.target.value as RevenuePeriod)}>
       {revenuePeriods.map(p => <option key={p}>{p}</option>)}
     </select></label></div>
     <p className="hy-report-caption">{r.from ? r.from + " – " : "Through "}{r.to} · EGP</p>

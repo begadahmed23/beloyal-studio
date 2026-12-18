@@ -904,3 +904,9 @@ dialog.stamp-celebration {border:none;padding:0;width:min(92vw,390px);max-height
 .hy .hy-data-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 13px 0; border-top: 1px solid #e1e8df; }
 .hy .hy-data-row > div { display: grid; align-content: start; gap: 4px; }
 .hy .hy-report button svg { display: inline-block; vertical-align: middle; margin-right: 4px; }
+
+.hy .hy-revenue-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+.hy .hy-revenue-summary button { margin: 0; padding: 12px; text-align: left; display: grid; align-content: start; gap: 7px; }
+.hy .hy-revenue-summary button span { font-size: 12px; font-weight: 550; }
+.hy .hy-revenue-summary button b { font-size: clamp(16px, 2.3vw, 23px); line-height: 1.25; }
+@media (max-width: 820px) { .hy .hy-revenue-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

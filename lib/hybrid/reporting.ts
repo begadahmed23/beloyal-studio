@@ -9,7 +9,8 @@ export type ReportMember = {
   createdAt?: string;
   m: Member;
 };
-export const revenuePeriods = ["Today", "Last 7 days", "This month", "Last month", "All time"] as const;
+export const revenuePeriods = ["Today", "This week", "Last week", "Last 7 days", "This month", "Last month", "All time"] as const;
+export const summaryPeriods = ["Today", "This week", "This month", "All time"] as const;
 export type RevenuePeriod = typeof revenuePeriods[number];
 
 function offsetDate(date: string, days: number) {
@@ -22,11 +23,35 @@ export function revenueRange(now: number, zone: string, period: RevenuePeriod) {
   const today = local(now, zone);
   const month = today.slice(0, 7) + "-01";
   const previousEnd = offsetDate(month, -1);
+  // Calendar weeks follow the Egyptian Saturday–Friday convention.
+  const weekday = new Date(today + "T00:00:00Z").getUTCDay();
+  const week = offsetDate(today, -(weekday + 1) % 7);
   const from = period === "Today" ? today
+    : period === "This week" ? week
+    : period === "Last week" ? offsetDate(week, -7)
     : period === "Last 7 days" ? offsetDate(today, -6)
     : period === "This month" ? month
     : period === "Last month" ? previousEnd.slice(0, 7) + "-01" : "";
-  return { from, to: period === "Last month" ? previousEnd : today };
+  return { from, to: period === "Last month" ? previousEnd : period === "Last week" ? offsetDate(week, -1) : today };
+}
+
+export function revenueSummary(members: ReportMember[], now: number, zone: string) {
+  const today = revenueRange(now, zone, "Today").from;
+  const week = revenueRange(now, zone, "This week").from;
+  const month = revenueRange(now, zone, "This month").from;
+  const totals = { "Today": 0, "This week": 0, "This month": 0, "All time": 0 };
+  for (const { m } of members) {
+    for (const h of m.history) {
+      if ((h.kind !== "purchase" && h.kind !== "single") || h.at > now) continue;
+      const on = local(h.at, zone);
+      if (on > today) continue;
+      totals["All time"] += h.paid;
+      if (on === today) totals.Today += h.paid;
+      if (on >= week) totals["This week"] += h.paid;
+      if (on >= month) totals["This month"] += h.paid;
+    }
+  }
+  return totals;
 }
 
 export function revenueReport(members: ReportMember[], now: number, zone: string, period: RevenuePeriod) {
