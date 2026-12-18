@@ -415,3 +415,19 @@ test("OJA reception can manage members without a scan but cannot access financia
   role = "CAFE_ADMIN";
   assert.equal((await scanned()).members[0].m.history[0].paid, 890);
 });
+
+test("OJA reward list shows available and locked points rewards without a claim QR", () => {
+  const {MemberRewards} = loadComponent("components/hybrid/MemberRewards.tsx", {
+    react:{...React,useEffect:()=>{},useRef:()=>({current:null}),useState:v=>[v,()=>{}]},
+    "@/lib/hybrid/reward-scan":loadComponent("lib/hybrid/reward-scan.ts"),
+  });
+  const html = require("react-dom/server").renderToStaticMarkup(MemberRewards({
+    staffRedemption:true,token:"test",points:250,hasPackage:false,
+    shop:[{enabled:true,name:"Mat",cost:200,type:"gift"},{enabled:true,name:"Session",cost:400,type:"session"}]
+  }));
+  assert.match(html,/Mat/);
+  assert.match(html,/Session/);
+  assert.match(html,/150 more points/);
+  assert.match(html,/1 available/);
+  assert.doesNotMatch(html,/show.*QR|redemption code|Preparing QR|perk-claim/i);
+});

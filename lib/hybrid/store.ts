@@ -1,3 +1,4 @@
+import { requiresRewardCode } from "./reward-scan";
 import { referralTarget } from "./referral";
 import { isDeepStrictEqual } from "node:util";
 import { verifyReward } from "./reward-qr";
@@ -93,7 +94,8 @@ export async function record(
     check(cashier, "Assigned receptionist required");
     actor = cashier.name + " · " + cashierId;
   }
-  if (!ojaReception && ((isException(op.kind)&&!(cashierId&&!ownerId&&op.kind!=="extend")) || op.kind === "adjust" || op.kind === "reverse")) {
+  const ojaOwnerClaim = cfg.cafe.slug === "oja" && !!ownerId && op.shop.length > 0;
+  if (!ojaReception && (ojaOwnerClaim || (isException(op.kind)&&!(cashierId&&!ownerId&&op.kind!=="extend")) || op.kind === "adjust" || op.kind === "reverse")) {
     check(ownerId, "Owner required");
     const owner = await tx.user.findFirst({
       where: { id: ownerId, cafeId, role: "CAFE_ADMIN", isEnabled: true },
@@ -150,7 +152,7 @@ export async function record(
   if (rewardQr) {
     check(verifyReward(rewardQr, cafeId, customer, rulesSchema.parse(cfg.rules), op),
       "Reward QR expired or changed. Ask for a fresh QR.");
-  } else if (op.shop.length || op.gifts.length)
+  } else if (requiresRewardCode(ojaReception || ojaOwnerClaim, op))
     check(
       confirmCode(code ?? "", who, customer.updatedAt),
       "Invalid or expired reward code",

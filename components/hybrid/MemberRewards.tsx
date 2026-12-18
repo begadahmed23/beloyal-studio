@@ -27,11 +27,13 @@ export function MemberRewards({
   shop,
   points,
   hasPackage,
+  staffRedemption = false,
 }: {
   token: string;
   shop: Shop;
   points: number;
   hasPackage: boolean;
+  staffRedemption?: boolean;
 }) {
   const modal = useRef<HTMLDialogElement>(null);
   const [claim, show] = useState<{
@@ -98,6 +100,16 @@ export function MemberRewards({
           : s.type === "session"
             ? Sparkles
             : Gift;
+    if (staffRedemption) return (
+      <div key={s.index} className="reward-option">
+        <span className="perk-symbol"><Icon size={19} strokeWidth={1.6} /></span>
+        <span>{s.name}<span className="perk-hint">
+          {locked ? (s.cost - points).toLocaleString("en-US") + " more points" : condition(s.type)}
+        </span></span>
+        <span className="perk-price">{s.cost.toLocaleString("en-US")} pts</span>
+        {locked && <LockKeyhole size={14} />}
+      </div>
+    );
     return (
       <button
         type="button"
@@ -131,7 +143,7 @@ export function MemberRewards({
         className="choose-reward"
         onClick={() => modal.current?.showModal()}
       >
-        <Gift size={19} /> Choose a reward <ChevronRight size={18} />
+        <Gift size={19} /> {staffRedemption ? "View rewards · " + ready.length + " available" : "Choose a reward"} <ChevronRight size={18} />
       </button>
       <dialog className="member-rewards" ref={modal} aria-label="Your rewards">
         <header>
@@ -199,7 +211,8 @@ export function MemberRewards({
                   Ready to redeem <span>{ready.length}</span>
                 </h3>
                 <p>
-                  <QrCode size={16} /> Tap a reward to show its QR at reception.
+                  {staffRedemption ? "Show this list to reception and tell them which reward you want." :
+                    <><QrCode size={16} /> Tap a reward to show its QR at reception.</>}
                 </p>
                 {ready.map(option)}
               </>
