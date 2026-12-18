@@ -77,6 +77,44 @@ async function handle(req: NextRequest) {
     return json({ error: "Assigned branch required" }, 403);
   const scan = rewardScan(token ?? "");
   if (req.method === "GET") {
+    // Reception can find members without a QR. Only resolve the selected card;
+    // never include card tokens, loyalty history or full phone numbers in a list.
+    if (req.nextUrl.searchParams.get("view") === "directory") {
+      if (admin || user.role !== "CASHIER") return json({ error: "Reception access required" }, 403);
+      const member = req.nextUrl.searchParams.get("member");
+      if (member !== null) {
+        if (!member || member.length > 80) return json({ error: "Invalid member" }, 400);
+        const found = await prisma.customer.findFirst({
+          where: { cafeId: id, id: member },
+          select: { publicToken: true },
+        });
+        return found ? json({ token: found.publicToken }) : json({ error: "Member not found" }, 404);
+      }
+      const search = (req.nextUrl.searchParams.get("search") ?? "").trim();
+      const page = Number(req.nextUrl.searchParams.get("page") ?? "0");
+      if (search.length > 100 || !Number.isInteger(page) || page < 0 || page > 2000)
+        return json({ error: "Invalid search or page" }, 400);
+      const digits = search.replace(/\D/g, "");
+      const instagram = search.replace(/^@+/, "");
+      const rows = await prisma.customer.findMany({
+        where: {
+          cafeId: id,
+          ...(search ? { OR: [
+            { name: { contains: search, mode: "insensitive" as const } },
+            { memberNumber: { contains: search, mode: "insensitive" as const } },
+            ...(instagram ? [{ instagram: { contains: instagram, mode: "insensitive" as const } }] : []),
+            ...(digits ? [{ phone: { contains: digits } }] : []),
+          ] } : {}),
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: page * 50,
+        take: 51,
+        select: { id: true, name: true, memberNumber: true, phone: true },
+      });
+      return json({ more: rows.length > 50, rows: rows.slice(0, 50).map(({ phone, ...row }) => ({
+        ...row, phoneEnding: phone ? phone.replace(/\D/g, "").slice(-4) : null,
+      })) });
+    }
     const members =
       studio || (owner && !token && req.nextUrl.searchParams.get("view") === "settings") || (!owner && !token)
         ? []

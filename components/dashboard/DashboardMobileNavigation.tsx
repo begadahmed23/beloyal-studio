@@ -19,7 +19,7 @@ export default function DashboardMobileNavigation({ items }: { items: readonly D
   const { theme, cafe } = useCafeTheme();
   const [open, setOpen] = useState(false);
   const available = items.filter(item => !item.desktopOnly);
-  const compact = available.length > 5 && (cafe.businessType === "PHARMACY" || cafe.loyaltyMode === "POINTS");
+  const compact = available.length > 5 && (cafe.businessType === "PHARMACY" || cafe.loyaltyMode === "POINTS" || cafe.loyaltyMode === "HYBRID");
   const extra = compact ? available.filter(item => ["/dashboard/customers", "/dashboard/settings", "/dashboard/missing-medications"].includes(item.href)) : [];
   const mobileItems = available.filter(item => !extra.includes(item));
   const inMore = extra.some(item => isDashboardCurrentPage(pathname, item.href));
