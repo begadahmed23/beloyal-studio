@@ -127,8 +127,8 @@ export const rulesSchema = z
   })
   .refine(
     (r) =>
-      r.milestones.every((m) => m.stamp <= r.target) &&
-      new Set(r.milestones.map((m) => m.stamp)).size === r.milestones.length &&
+      r.milestones.every((m) => !m.enabled || m.stamp <= r.target) &&
+      new Set(r.milestones.filter(m => m.enabled).map(m => m.stamp)).size === r.milestones.filter(m => m.enabled).length &&
       new Set(
         r.bonuses.map((b) =>
           b.kind === "monthly" ? b.kind + b.threshold : b.kind,
@@ -136,6 +136,23 @@ export const rulesSchema = z
       ).size === r.bonuses.length,
   );
 export type Rules = z.infer<typeof rulesSchema>;
+// Validate a new programme without rewriting any historical purchase or cycle.
+export function programmeProblem(r: Rules): string | undefined {
+  const outside = r.milestones.find(m => m.enabled && m.stamp > r.target);
+  if (outside) return 'Move or turn off "' + outside.name + '" at stamp ' + outside.stamp + ' before saving a ' + r.target + '-stamp cycle.';
+  const active = r.milestones.filter(m => m.enabled);
+  if (new Set(active.map(m => m.stamp)).size !== active.length)
+    return "Only one active reward is allowed at each stamp. Move or turn off the duplicate.";
+  const packages = r.packages.filter(p => p.enabled);
+  if (new Set(packages.map(p => [p.sessions, p.price, p.days].join(":"))).size !== packages.length)
+    return "Two active packages have identical sessions, price and validity.";
+  if (!validDiscounts(r)) return "Enter a positive discount in EGP or 1–100% (up to 99% for a paid single).";
+  const parsed = rulesSchema.safeParse(r);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return issue.path.length ? "Check " + issue.path.join(" · ") + ": " + issue.message : "Check duplicate bonus thresholds and programme values.";
+  }
+}
 const logo = "/brands/oja/logo.jpg";
 export const oja: Rules = {
   standard: {

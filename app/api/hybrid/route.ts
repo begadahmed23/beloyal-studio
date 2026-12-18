@@ -8,9 +8,9 @@ import { prisma } from "@/lib/prisma";
 import { requireActiveCafe } from "@/lib/require-active-cafe";
 import { requireSuperAdmin } from "@/lib/require-super-admin";
 import { applyPublicRateLimit } from "@/lib/public-api-security";
-import { scheduleWalletUpdate } from "@/lib/wallet/updates";
-import { check, Conflict, empty, replay } from "@/lib/hybrid/engine";
-import { rulesSchema, validDiscounts, command } from "@/lib/hybrid/rules";
+import { scheduleBusinessWalletUpdate, scheduleWalletUpdate } from "@/lib/wallet/updates";
+import { check, Conflict, empty, replay, hasOpenStampCycle, type Entry } from "@/lib/hybrid/engine";
+import { rulesSchema, programmeProblem, command } from "@/lib/hybrid/rules";
 import { record, stream, enabled } from "@/lib/hybrid/store";
 const json = (data: unknown, status = 200) =>
   NextResponse.json(data, {
@@ -20,7 +20,7 @@ const json = (data: unknown, status = 200) =>
 const body = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("save"),
-    rules: rulesSchema.refine(validDiscounts),
+    rules: z.unknown(),
     version: z.number().int(),
   }),
   z.object({
@@ -161,31 +161,85 @@ async function handle(req: NextRequest) {
   const b = parsed.data;
   if (b.action === "save") {
     check(admin && version === b.version, "Unauthorized or stale settings");
-    if (!studio) {
-      const current = rulesSchema.parse(rules);
-      for (const tier of ["standard","gold"] as const)
-        check(JSON.stringify(current[tier]) === JSON.stringify(b.rules[tier]), "Card designs are managed in Studio");
+    const valid = rulesSchema.safeParse(b.rules);
+    if (!valid.success) {
+      // Handle invalid or untrusted payloads without accessing missing arrays.
+      const issue = valid.error.issues[0];
+      return json({ error: issue.path.length ? "Check " + issue.path.join(" · ") + ": " + issue.message : "Check active stamp milestones and duplicate bonus thresholds." }, 400);
     }
-    await prisma.cafe.update({
-      where: { id },
-      data: {
-        hybrid: {
-          update: {
-            where: { version },
-            data: {
-              rules: b.rules,
-              version: { increment: 1 },
-              changes: { create: { actor: user.id, version, rules: b.rules } },
+    const problem = programmeProblem(valid.data);
+    if (problem) return json({ error: problem }, 400);
+    const updated = valid.data;
+    const current = rulesSchema.parse(rules);
+    if (!studio) {
+      for (const tier of ["standard","gold"] as const)
+        check(JSON.stringify(current[tier]) === JSON.stringify(updated[tier]), "Card designs are managed in Studio");
+    }
+    const stampChanged = current.target !== updated.target ||
+      JSON.stringify(current.milestones) !== JSON.stringify(updated.milestones);
+    await prisma.$transaction(async tx => {
+      // The same tenant lock used by checkout makes the rule revision and
+      // every affected member projection one atomic, ordered change.
+      await tx.$queryRaw`SELECT "cafeId" FROM "HybridConfig" WHERE "cafeId"=${id} FOR UPDATE`;
+      const locked = await tx.hybridConfig.findUniqueOrThrow({ where: { cafeId: id }, select: { version: true } });
+      check(locked.version === b.version, "Activity changed. Refresh before saving.");
+      if (stampChanged) {
+        const at = Date.now();
+        const events = await stream(tx, id);
+        const before = replay(events, at);
+        const revisions: Entry[] = [...before].filter(([, m]) => hasOpenStampCycle(m, at)).map(([who]) => ({
+          key: crypto.randomUUID(), who, at, actor: user.name + " · " + user.id,
+          branch: "Settings", zone: cafe.timezone, stampRevision: true,
+          op: command.parse({ kind: "notice", reason: "Stamp rules updated" }),
+          r: updated,
+        }));
+        if (revisions.length) {
+          const after = replay([...events, ...revisions], at);
+          await tx.hybridEvent.createMany({ data: revisions.map(e => ({
+            cafeId: id, customerId: e.who, key: e.key, at: new Date(at), branch: e.branch,
+            actor: e.actor, kind: e.op.kind,
+            payload: { op: e.op, r: e.r, zone: e.zone, stampRevision: true },
+          })) });
+          // Keep the legacy read cache aligned with the event projection.
+          const groups = new Map<number, string[]>();
+          for (const e of revisions) {
+            const stamps = after.get(e.who)!.stamps;
+            const ids = groups.get(stamps) ?? [];
+            ids.push(e.who);
+            groups.set(stamps, ids);
+          }
+          for (const [stamps, ids] of groups) {
+            await tx.customer.updateMany({ where: { cafeId: id, id: { in: ids } }, data: { stamps } });
+          }
+        }
+      }
+      await tx.cafe.update({
+        where: { id },
+        data: {
+          hybrid: {
+            update: {
+              where: { version },
+              data: {
+                rules: updated,
+                version: { increment: 1 },
+                changes: { create: { actor: user.id, version, rules: updated } },
+              },
             },
           },
+          logoUrl: updated.standard.logo || null,
+          rewardTarget: updated.target,
+          rewardName: updated.milestones.find(m => m.enabled && m.stamp === updated.target)?.name ?? "Stamp reward",
+          primaryColor: updated.standard.ink,
+          secondaryColor: updated.standard.accent,
+          backgroundColor: updated.standard.paper,
         },
-        logoUrl: b.rules.standard.logo || null,
-        rewardTarget: b.rules.target,
-        primaryColor: b.rules.standard.ink,
-        secondaryColor: b.rules.standard.accent,
-        backgroundColor: b.rules.standard.paper,
-      },
-    });
+      });
+    }, { timeout: 20000 });
+    // Reuse existing Wallet refresh after the settings transaction commits.
+    // Pure earning/expiry changes do not alter already-earned balances.
+    if (["standard", "gold", "target", "milestones", "shop"].some(key =>
+      JSON.stringify(current[key as keyof typeof current]) !== JSON.stringify(updated[key as keyof typeof updated])))
+      scheduleBusinessWalletUpdate(id);
   } else {
     check(
       !studio &&

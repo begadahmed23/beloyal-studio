@@ -220,15 +220,15 @@ export default function NewCustomerDialog({ hybridLocations, onCreated }: {
           setError("");
           setOpen(true);
         }}
-        className="flex h-11 w-full touch-manipulation items-center justify-center gap-2 px-5 text-sm font-semibold transition duration-150 active:opacity-80 hover:opacity-90 sm:w-auto"
-        style={{
+        className={hybrid ? "hy-add-member" : "flex h-11 w-full touch-manipulation items-center justify-center gap-2 px-5 text-sm font-semibold transition duration-150 active:opacity-80 hover:opacity-90 sm:w-auto"}
+        style={hybrid ? undefined : {
           backgroundColor: theme.accent,
           color: theme.buttonText,
           borderRadius: theme.radiusMedium,
         }}
       >
-        <Plus size={18} />
-        {t(isBarbershop ? "New Client" : "New Member")}
+        {hybrid ? <UserPlus size={19} strokeWidth={1.8} aria-hidden /> : <Plus size={18} />}
+        <span>{hybrid ? (arabic ? "إضافة عضو" : "Add member") : t(isBarbershop ? "New Client" : "New Member")}</span>
       </button>
 
       <Dialog

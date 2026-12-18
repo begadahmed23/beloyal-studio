@@ -195,3 +195,110 @@ test("dashboard mutation returns a committed projection, with cashier data scope
   assert.equal(patch.audit, undefined);
   assert.deepEqual(updates, ["member", "member"]);
 });
+
+test("Hybrid settings save validates conflicts, scope, versions, and schedules only relevant wallet refreshes", async () => {
+  const { NextRequest } = require("next/server");
+  const ruleModule = loadComponent("lib/hybrid/rules.ts");
+  const { oja } = ruleModule;
+  let rules = structuredClone(oja), version = 7;
+  let role = "CAFE_ADMIN";
+  const saves = [], refresh = [], revisions = [], caches = [];
+  const engine = loadComponent("lib/hybrid/engine.ts");
+  const events = [];
+  for (const [who,count] of [["six",6],["nine",9],["complete",10]]) {
+    for (let i=0;i<count;i++) events.push({key:"event"+events.length,who,at:Date.now()-10000,actor:"staff",branch:"main",zone:"Africa/Cairo",r:oja,op:ruleModule.command.parse({kind:"single",price:500,repeat:true})});
+  }
+  let locked = false, committed = false;
+  const prisma = {
+    $transaction: async run => {locked=false;committed=false; const response=await run(prisma); committed=true; return response;},
+    $queryRaw: async () => {locked=true;},
+    hybridConfig: {findUniqueOrThrow:async()=>{assert.ok(locked);return {version};}},
+    hybridEvent: {createMany:async({data})=>{assert.ok(locked); revisions.push(...data); events.push(...data.map(e=>({...e.payload,key:e.key,who:e.customerId,at:+e.at,actor:e.actor,branch:e.branch})));}},
+    customer: {updateMany: async ({where,data})=>{assert.ok(locked);assert.equal(where.cafeId,"tenant");caches.push({ids:where.id.in,stamps:data.stamps});}},
+    cafe: {
+      findUnique: async () => ({ slug: "oja", timezone:"Africa/Cairo", loyaltyMode: "HYBRID", hybrid: { version, rules }, locations: [{ id: "main" }] }),
+      update: async ({where, data}) => {
+        assert.ok(locked);
+        assert.deepEqual(where, {id:"tenant"});
+        assert.equal(data.hybrid.update.where.version, version);
+        const change=data.hybrid.update.data;
+        assert.equal(change.changes.create.actor,"staff");
+        assert.equal(change.changes.create.version,version);
+        rules=change.rules;
+        version++;
+        saves.push(data);
+      }
+    }
+  };
+  const { POST } = loadComponent("app/api/hybrid/route.ts", {
+    "@/lib/hybrid/reward-scan": { rewardScan: () => null },
+    "@/lib/hybrid/reward-qr": {},
+    "@/lib/prisma": { prisma },
+    "@/lib/require-active-cafe": { requireActiveCafe: async () => ({allowed:true,authData:{user:{id:"staff",name:"Owner",role,cashierLocationId:"main"},cafeId:"tenant"}}) },
+    "@/lib/require-super-admin": {},
+    "@/lib/public-api-security": { applyPublicRateLimit: async () => null },
+    "@/lib/wallet/updates": { scheduleBusinessWalletUpdate: id => {assert.ok(saves.length && committed); refresh.push(id);} },
+    "@/lib/hybrid/engine": engine,
+    "@/lib/hybrid/rules": ruleModule,
+    "@/lib/hybrid/store": { enabled: () => true, stream: async () => {assert.ok(locked);return events;} },
+  });
+  const post = (r, v=version) => POST(new NextRequest("https://example.com/api/hybrid", {
+    method:"POST",headers:{origin:"https://example.com","Content-Type":"application/json"},
+    body:JSON.stringify({action:"save",rules:r,version:v}),
+  }));
+  const next=structuredClone(oja);
+  next.target=8;
+  assert.equal((await post(next)).status,400);
+  assert.equal(saves.length,0);
+  next.milestones[3].enabled=false;
+  assert.equal((await post(next)).status,200);
+  assert.equal(saves[0].rewardTarget,8);
+  assert.equal(saves[0].rewardName,next.milestones[2].name);
+  assert.deepEqual(revisions.map(e=>e.customerId),["six","nine"]);
+  assert.ok(revisions.every(e=>e.cafeId==="tenant" && e.payload.stampRevision===true && e.kind==="notice"));
+  assert.deepEqual(caches,[{ids:["six"],stamps:6},{ids:["nine"],stamps:1}]);
+  const states=engine.replay(events,Date.now());
+  assert.equal(states.get("six").target,8);
+  assert.equal(states.get("nine").stamps,1);
+  assert.equal(states.get("complete").target,10);
+  assert.deepEqual(refresh,["tenant"]);
+  assert.equal((await post(next,7)).status,409);
+  role="CASHIER";
+  assert.equal((await post(next)).status,409);
+  role="CAFE_ADMIN";
+  const rate={...rules,rate:20};
+  assert.equal((await post(rate)).status,200);
+  assert.equal(rules.rate,20);
+  assert.equal(refresh.length,1);
+  assert.equal(revisions.length,2);
+  const altered=structuredClone(rules);
+  altered.standard.title="Unauthorized card";
+  assert.equal((await post(altered)).status,409);
+  assert.equal(saves.length,2);
+});
+
+test("Hybrid add-member trigger is distinct from legacy business styling and retains its accessible label", () => {
+  const { renderToStaticMarkup } = require("react-dom/server");
+  let hybrid = true, arabic = false;
+  const stub = () => null;
+  const { default: NewCustomerDialog } = loadComponent("components/customers/NewCustomerDialog.tsx", {
+    "@/lib/pharmacy/consent": {PHARMACY_CONSENT_VERSION:"test"},
+    "@/components/pharmacy/StaffConsentFields": {__esModule:true,default:stub,noStaffConsent:{}},
+    "@/components/hybrid/ReferralField": {ReferralField:stub},
+    "@/lib/hybrid/referral": {},
+    "@/lib/business/phone-digits": {},
+    "@/components/language/LanguageToggle": {useBeLoyalLanguage:()=>({t:s=>s,arabic})},
+    "@/components/theme/CafeThemeProvider": {useCafeTheme:()=>({theme:{accent:"#000000",buttonText:"#ffffff"},cafe:{slug:hybrid?"oja":"cafe",loyaltyMode:hybrid?"HYBRID":"STAMPS",businessType:hybrid?"PILATES":"CAFE"},userRole:"CAFE_ADMIN"})},
+    "@/components/ui/dialog": {Dialog:stub,DialogContent:stub,DialogHeader:stub,DialogTitle:stub},
+    "@/components/ui/action-button": {ActionButton:stub},
+    "@/components/ui/input": {Input:stub},
+  });
+  const render=()=>renderToStaticMarkup(React.createElement(NewCustomerDialog));
+  assert.match(render(),/class="hy-add-member"/);
+  assert.match(render(),/>Add member</);
+  arabic=true;
+  assert.match(render(),/>إضافة عضو</);
+  arabic=false;hybrid=false;
+  assert.match(render(),/>New Member</);
+  assert.doesNotMatch(render(),/hy-add-member/);
+});

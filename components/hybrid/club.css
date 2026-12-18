@@ -862,3 +862,28 @@ dialog.stamp-celebration {border:none;padding:0;width:min(92vw,390px);max-height
 .hy-spinner {flex-shrink:0;animation:hy-spin .85s linear infinite}
 @keyframes hy-spin {to {transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.hy-spinner {animation:none}}
+
+/* Hybrid member creation uses the same olive treatment as the programme. */
+.hy button.hy-add-member {
+  display: inline-flex; align-items: center; justify-content: center;
+  gap: 9px; flex-shrink: 0; width: auto; min-height: 46px;
+  padding: 11px 19px; margin: 0; border: 1px solid #335646;
+  border-radius: 14px; background: #335646; color: #fffdec;
+  font-size: 14px; font-weight: 650; white-space: nowrap;
+  box-shadow: 0 3px 9px #193f3020; transition: background .15s, transform .15s;
+}
+.hy button.hy-add-member:hover { background: #244638; }
+.hy button.hy-add-member:active { transform: scale(.98); }
+.hy button.hy-add-member:focus-visible { outline: 2px solid #527760; outline-offset: 3px; }
+.hy .programme-policy { color: #526c60; font-size: 13px; line-height: 1.55; margin: 8px 0 12px; }
+.hy .programme-warning { color: #854518; background: #fff3dc; border: 1px solid #efd6ad; border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+@media (max-width: 360px) { .hy button.hy-add-member { padding: 10px 12px; font-size: 13px; } }
+
+.hy .stamp-reward-upcoming {border-top:1px solid #d4dfd7;margin-top:16px;padding-top:12px}
+.hy .stamp-reward-upcoming h3 {font-size:15px;margin:0}
+.hy .stamp-reward-upcoming .line > b {font-size:13px;color:#496758}
+.hy .stamp-reward-next {display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid #e0e6dc;border-radius:12px;padding:12px;margin-top:8px;color:#254738}
+.hy .stamp-reward-next.is-next {background:#edf3e7;border-color:#c4d5bc}
+.hy .stamp-reward-next span {font-size:11px;font-weight:650;color:#31573e;background:#dce9d5;padding:5px 8px;border-radius:8px;white-space:nowrap}
+.hy .stamp-reward-next p,.hy .stamp-reward-ineligible p {margin:4px 0 0;color:#52685d;font-size:13px}
+.hy .stamp-reward-ineligible {background:#f6f5ef;color:#5b594e;border-radius:12px;padding:12px;margin-top:10px;font-size:13px}

@@ -37,6 +37,8 @@ export function MemberRewards({
   const [claim, show] = useState<{
     qr: string;
     index: number;
+    reward: string;
+    points: number;
   }>();
   const [loading, wait] = useState<number>();
   const [error, report] = useState("");
@@ -69,7 +71,7 @@ export function MemberRewards({
         return;
       }
       tick(300);
-      show({ index, qr: data.qr });
+      show({ index, qr: data.qr, reward: JSON.stringify(data.reward), points });
       modal.current?.scrollTo(0, 0);
     } catch {
       report("Couldn’t load your QR. Please try again.");
@@ -84,7 +86,8 @@ export function MemberRewards({
   if (!offers.length) return null;
   const ready = offers.filter((s) => s.cost <= points);
   const later = offers.slice(ready.length);
-  const selected = claim && shop[claim.index];
+  const selected = claim && claim.points === points && claim.reward === JSON.stringify(shop[claim.index])
+    && offers.some(s => s.index === claim.index) ? shop[claim.index] : undefined;
   function option(s: (typeof offers)[number]) {
     const locked = points < s.cost;
     const Icon =
@@ -133,7 +136,7 @@ export function MemberRewards({
       <dialog className="member-rewards" ref={modal} aria-label="Your rewards">
         <header>
           <div>
-            <h2>{claim ? "Your reward" : "Your rewards"}</h2>
+            <h2>{selected ? "Your reward" : "Your rewards"}</h2>
             <div className="perk-balance">
               ✦　{points.toLocaleString("en-US")} points available
             </div>
@@ -147,6 +150,7 @@ export function MemberRewards({
           </button>
         </header>
         {error && <p role="alert">{error}</p>}
+        {claim && !selected && <p role="alert">Your points or rewards changed. Choose a reward again for a fresh QR.</p>}
         {claim && selected ? (
           <div className="perk-claim">
             <h3>{selected.name}</h3>

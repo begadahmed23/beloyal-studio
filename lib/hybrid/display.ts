@@ -1,4 +1,4 @@
-import { balance, occupiesSlot, type Pack, type Member } from "./engine";
+import { available, balance, occupiesSlot, type Pack, type Member } from "./engine";
 import type { Rules } from "./rules";
 export function date(t: number, zone = "Africa/Cairo") {
   return t
@@ -44,6 +44,23 @@ export function bestReward(shop: Rules["shop"], points: number) {
   };
 }
 
+// Reception must distinguish an earned entitlement from a future or
+// ineligible milestone, especially the first-package discount.
+export function stampRewardProgress(m: Member, r: Rules, t: number) {
+  const stamps = m.end > t ? m.stamps : 0;
+  const target = stamps ? m.target : r.target;
+  const milestones = (stamps ? m.milestones : r.milestones)
+    .filter(g => g.enabled).sort((a,b) => a.stamp-b.stamp);
+  const earned = m.gifts.filter(g => g.cycle === m.cycle && stamps > 0);
+  const firstAvailable = available(m,t).some(g => g.type === "first");
+  const blocked = milestones.filter(g => g.type === "first" && m.packs.length > 0 &&
+    !earned.some(x => x.stamp === g.stamp));
+  const upcoming = milestones.filter(g => g.stamp > stamps && g.stamp <= target &&
+    !(g.type === "first" && (m.packs.length || firstAvailable)) &&
+    !earned.some(x => x.stamp === g.stamp));
+  return { stamps, target, upcoming, blocked, complete: stamps === target };
+}
+
 export function display(m: Member, r: Rules, t: number, zone?: string) {
   const gold = m.tier === "gold",
     d = r[m.tier],
@@ -60,7 +77,7 @@ export function display(m: Member, r: Rules, t: number, zone?: string) {
     .filter((g) => g.enabled && (standard || !(g.type === "first" && m.packs.length)))
     .sort((a, b) => a.stamp - b.stamp);
   const next = rewards.find((g) => g.stamp > m.stamps);
-  const offer = ojaGold ? bestReward(r.shop,points) : undefined;
+  const offer = ojaGold ? bestReward(r.shop.filter(item => item.type !== "first" || !m.packs.length),points) : undefined;
   return {
     offer,
     ...d,
