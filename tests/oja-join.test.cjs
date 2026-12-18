@@ -303,7 +303,7 @@ test("Hybrid add-member trigger is distinct from legacy business styling and ret
   assert.doesNotMatch(render(),/hy-add-member/);
 });
 
-test("OJA reception directory returns only scoped summaries and never checkout credentials", async () => {
+test("OJA reception can manage members without a scan but cannot access financial history or settings", async () => {
   const { NextRequest } = require("next/server");
   const { z } = require("zod");
   let role = "CASHIER", location = "main", tenant = "oja", reads = 0;
@@ -311,6 +311,7 @@ test("OJA reception directory returns only scoped summaries and never checkout c
     "@/lib/hybrid/reward-scan": { rewardScan: () => null },
     "@/lib/hybrid/reward-qr": {},
     "@/lib/prisma": { prisma: {
+      $transaction: async run => run({}),
       cafe: { findUnique: async () => ({ slug: tenant, loyaltyMode: "HYBRID", hybrid: { version: 1, rules: { standard: { title: "Standard" }, gold: { title: "Gold" } } }, locations: [{ id: "main" }] }) },
       customer: {
         findMany: async ({ where, select }) => {
@@ -318,8 +319,8 @@ test("OJA reception directory returns only scoped summaries and never checkout c
           assert.equal(where.cafeId, tenant);
           assert.equal(select.publicToken, undefined);
           if (where.publicToken) {
-            assert.equal(select.phone, role === "CAFE_ADMIN");
-            assert.equal(select.instagram, role === "CAFE_ADMIN");
+            assert.equal(select.phone, true);
+            assert.equal(select.instagram, true);
             return [{id:"member", name:"Sample"}];
           }
           assert.equal(select.phone, true); assert.equal(select.instagram, true);
@@ -330,14 +331,17 @@ test("OJA reception directory returns only scoped summaries and never checkout c
     "@/lib/require-active-cafe": { requireActiveCafe: async () => ({ allowed: true, authData: { user: { id: "staff", role, cashierLocationId: location }, cafeId: tenant } }) },
     "@/lib/require-super-admin": {},
     "@/lib/public-api-security": { applyPublicRateLimit: async () => null },
-    "@/lib/wallet/updates": {},
+    "@/lib/wallet/updates": {scheduleWalletUpdate: () => {}},
     "@/lib/hybrid/engine": {
       Conflict: Error, check: (ok, message) => { if (!ok) throw new Error(message); },
       empty: () => ({ tier: "standard", stamps: 0, lots: [], visits: [], packs: [], history:[{paid:890, discount:50, reason:"private",kind:"single"}] }),
       replay: () => new Map(),
     },
-    "@/lib/hybrid/rules": { rulesSchema: { parse: r => r }, command: z.object({kind:z.literal("single"),shop:z.array(z.string()).default([]),gifts:z.array(z.string()).default([])}) },
-    "@/lib/hybrid/store": { enabled: () => true, stream: async (_, id) => { assert.equal(id, tenant); return []; } },
+    "@/lib/hybrid/rules": { rulesSchema: { parse: r => r }, command: z.object({kind:z.enum(["single","adjust","extend","reverse"]),shop:z.array(z.string()).default([]),gifts:z.array(z.string()).default([])}) },
+    "@/lib/hybrid/store": { enabled: () => true, record: async (_, cafe, who, actor, branch, key, op, version, code, owner, staff) => {
+      assert.deepEqual([cafe,who,branch,owner,staff], ["oja","member","main",undefined,"staff"]);
+      return { ids: [] };
+    }, stream: async (_, id) => { assert.equal(id, tenant); return []; } },
   });
   const url = "https://example.com/api/hybrid?view=directory";
   const get = () => GET(new NextRequest(url));
@@ -345,10 +349,11 @@ test("OJA reception directory returns only scoped summaries and never checkout c
   assert.equal(response.status, 200);
   const directory = await response.json();
   assert.equal(directory.admin, false);
-  assert.equal(directory.members[0].id, "BL-1");
+  assert.equal(directory.members[0].id, "member");
+  assert.equal(directory.manageMembers, true);
   assert.equal(directory.members[0].m.tier, "standard");
   assert.deepEqual(directory.audit, []);
-  assert.equal(directory.members[0].m.history, undefined);
+  assert.deepEqual(directory.members[0].m.history, [{kind:"single"}]);
   assert.equal(directory.members[0].publicToken, undefined);
   assert.doesNotMatch(JSON.stringify(directory), /paid|discount|private|publicToken/);
   location = "other"; assert.equal((await get()).status, 403);
@@ -358,6 +363,18 @@ test("OJA reception directory returns only scoped summaries and never checkout c
   assert.equal((await POST(new NextRequest(url, {
     method: "POST", headers: { origin: "https://example.com", "Content-Type": "application/json" },
     body: JSON.stringify({ action:"post", id:"member", branch:"main", version:1, key:"00000000-0000-4000-8000-000000000000", op:{kind:"single"}, confirmed:true })
+  }))).status, 200);
+  for (const kind of ["adjust","extend","reverse"]) {
+    const action = branch => POST(new NextRequest(url, {
+      method:"POST", headers:{origin:"https://example.com","Content-Type":"application/json"},
+      body:JSON.stringify({action:"post", id:"member", branch, version:1, key:"00000000-0000-4000-8000-000000000000",op:{kind},confirmed:true})
+    }));
+    assert.equal((await action("main")).status, 200);
+    assert.equal((await action("other")).status, 409);
+  }
+  assert.equal((await POST(new NextRequest(url, {
+    method: "POST", headers: { origin: "https://example.com", "Content-Type":"application/json" },
+    body: JSON.stringify({action:"save",rules:{},version:1})
   }))).status, 409);
   assert.equal(reads, 1);
   const scanned = async () => (await (await GET(new NextRequest("https://example.com/api/hybrid", {headers:{"x-member":"sample"}}))).json());

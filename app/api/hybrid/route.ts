@@ -83,44 +83,17 @@ async function handle(req: NextRequest) {
   if (!admin && !locations.length)
     return json({ error: "Assigned branch required" }, 403);
   const scan = rewardScan(token ?? "");
+  const directory = req.nextUrl.searchParams.get("view") === "directory";
+  const manageMembers = !admin && user.role === "CASHIER" && cafe.slug === "oja" && !!enabled(cafe.slug);
+  if (directory && !manageMembers) return json({ error: "Reception directory unavailable" }, 403);
+  const direct = directory && manageMembers && !token;
   if (req.method === "GET") {
-    if (req.nextUrl.searchParams.get("view") === "directory") {
-      // Reception can look up members without exposing checkout tokens or
-      // unlocking the existing scan requirement for any write.
-      if (admin || studio || user.role !== "CASHIER" || cafe.slug !== "oja" || !enabled(cafe.slug)) {
-        return json({ error: "Reception directory unavailable" }, 403);
-      }
-      const rows = await prisma.customer.findMany({
-        where: { cafeId: id },
-        select: { id: true, name: true, memberNumber: true, phone: true, instagram: true, createdAt: true },
-      });
-      const now = Date.now();
-      const states = replay(await stream(prisma, id), now);
-      const programme = rulesSchema.parse(rules);
-      return json({
-        admin: false, enabled: true, locations, zone: cafe.timezone, version, audit: [],
-        rules: { standard: { title: programme.standard.title }, gold: { title: programme.gold.title } },
-        members: rows.map(({ id: memberId, ...customer }) => {
-          const m = states.get(memberId) ?? empty();
-          return {
-            ...customer, id: customer.memberNumber,
-            m: {
-              tier: m.tier, stamps: m.stamps,
-              lots: m.lots.map(({ left, end }) => ({ left, end })),
-              visits: m.visits.map(v => ({ at: v.at, pack: v.pack ? "package" : "" })),
-              packs: m.packs.map(({sessions, used, start, end, queued, frozenAt}) =>
-                ({ sessions, used, start, end, queued, frozenAt })),
-            },
-          };
-        }),
-      });
-    }
     const members =
-      studio || (owner && !token && req.nextUrl.searchParams.get("view") === "settings") || (!owner && !token)
+      studio || (owner && !token && req.nextUrl.searchParams.get("view") === "settings") || (!owner && !token && !direct)
         ? []
         : await prisma.customer.findMany({
             where: { cafeId: id, ...(scan ? { memberNumber: scan.memberNumber } : token ? { publicToken: token } : {}) },
-            select: { updatedAt: true, id: true, name: true, memberNumber: true, createdAt:true,phone:owner,instagram:owner },
+            select: { updatedAt: true, id: true, name: true, memberNumber: true, createdAt:true,phone:owner || manageMembers,instagram:owner || manageMembers },
           });
     if (scan && (!members[0] || !verifyReward(token!, id, members[0], rulesSchema.parse(rules))))
       return json({ error: "Reward QR expired or changed. Ask for a fresh QR." }, 409);
@@ -134,7 +107,7 @@ async function handle(req: NextRequest) {
       rules: rulesSchema.parse(rules),
       version,
       locations,
-      admin,
+      admin, manageMembers,
       zone: cafe.timezone,
       pilates: cafe.businessType === "PILATES",
       enabled: !!enabled(cafe.slug),
@@ -284,17 +257,17 @@ async function handle(req: NextRequest) {
       "Unauthorized action",
     );
     check(
-      owner ||
+      owner || manageMembers ||
         !["reverse", "adjust", "extend"].includes(
           b.op.kind,
         ),
       "Owner required",
     );
     const manualClaim = b.op.shop.length > 0 || b.op.gifts.length > 0;
-    if (!scan && (!owner || manualClaim)) {
-      check(owner || token, "Rescan member");
+    if (!scan && ((!owner && !direct) || manualClaim)) {
+      check(owner || direct || token, "Rescan member");
       const member = await prisma.customer.findFirst({
-        where: { id: b.id, cafeId: id, ...(!owner && { publicToken: token! }) },
+        where: { id: b.id, cafeId: id, ...(!owner && !direct && { publicToken: token! }) },
         select: { updatedAt: true },
       });
       check(member, "Rescan member");
@@ -323,7 +296,7 @@ async function handle(req: NextRequest) {
     result.ids.forEach(scheduleWalletUpdate);
     // The journal transaction already replayed the authoritative state.
     // Return it only after commit, and never expose other members to reception.
-    if (result.projection && !scan) {
+    if (result.projection && !scan && !direct) {
       const { states, event, version, at } = result.projection;
       const { r: eventRules, ...audit } = event;
       const own = states.get(b.id);

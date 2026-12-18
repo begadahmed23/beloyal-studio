@@ -66,6 +66,7 @@ type Data = {
   enabled: boolean;
   rules: Rules;
   admin: boolean;
+  manageMembers?: boolean;
   pilates: boolean;
   version: number;
   zone: string;
@@ -467,7 +468,7 @@ export default function Hybrid({
           ) ?? []
         ).sort((a, b) => rank(b) - rank(a))
       : [];
-  const nav = scanner
+  const nav = directory ? ["Members", "Packages", "Attendance", "Rewards"] : scanner
     ? ["Reception"]
     : studio
       ? ["Settings"]
@@ -526,7 +527,7 @@ export default function Hybrid({
             else { search(""); filterBy(""); setPackageStatus(""); void load().catch(() => tell("Member created. Refresh to see the new member.")); }
           }}/>}
       </div>}
-      {!studio && !scanner && !directory && (transport || initial === "Members") && (
+      {!studio && !scanner && (transport || initial === "Members") && (
         <nav aria-label="Hybrid loyalty">
           {nav
             .filter(
@@ -718,15 +719,15 @@ export default function Hybrid({
           )}
           {tab === "Packages" && (
             <>
-              <button onClick={() => navigate("Settings")}>
+              {d.admin && <button onClick={() => navigate("Settings")}>
                 Edit catalogue
-              </button>
+              </button>}
               {d.members.map((x) =>
                 x.m.packs.map((p, i) => (
                   <div key={p.key} className="box">
                     {x.name} · {status(p, t)} · {p.sessions - p.used}/
                     {p.sessions} left · {validity(p, d.zone)} ·{" "}
-                    {i ? "Renewal" : "First purchase"} · EGP {p.paid}
+                    {i ? "Renewal" : "First purchase"}{d.admin && <> · EGP {p.paid}</>}
                     <button
                       onClick={() => {
                         navigate("Members", x.id);
@@ -797,9 +798,9 @@ export default function Hybrid({
                     {bonusDetails(b,d.standardReferralStamps)}
                   </div>
                 ))}
-              <button onClick={() => navigate("Settings")}>
+              {d.admin && <button onClick={() => navigate("Settings")}>
                 Edit rewards & bonuses
-              </button>
+              </button>}
               <h3>Gifts issued & redeemed</h3>
               {[
                 ...new Set(
@@ -887,22 +888,7 @@ export default function Hybrid({
                 }
               </div>
             ))}
-          {u && directory && <section className="box">
-            <button className="quiet" onClick={() => navigate("Members")}><ArrowLeft size={15}/> All members</button>
-            <h3>{u.name}</h3>
-            <p>{u.memberNumber} · {r[u.m.tier].title}</p>
-            <p>Phone · {u.phone || "—"} · Instagram · {u.instagram || "—"}</p>
-            <p>{u.createdAt && "Joined " + date(Date.parse(u.createdAt), d.zone)}</p>
-            <p>{u.m.stamps} stamps · {balance(u.m,t)} points · {u.m.visits.length} visits</p>
-            {u.m.visits.length > 0 && <p>Last visit · {date(u.m.visits.at(-1)!.at,d.zone)}</p>}
-            <h3>Packages</h3>
-            {!u.m.packs.length && <p>No packages yet.</p>}
-            {u.m.packs.map((p,i) => <p key={i}>{status(p,t)} · {p.used}/{p.sessions} sessions used
-              {p.start > 0 && p.end > 0 && " · Ends " + date(p.end,d.zone)}</p>)}
-            <p>Scan the member’s card to record activity or redeem a reward.</p>
-            <div className="line"><a href="/dashboard/scanner/phone">Phone scanner</a><a href="/dashboard/scanner">USB scanner</a></div>
-          </section>}
-          {u && !directory && (
+          {u && (
             <>
               {!scanner && (
                 <button className="quiet" onClick={() => navigate("Members")}>
@@ -966,6 +952,7 @@ function Checkout({
   busy: boolean;
   post: (op: Partial<Command>, code?: string) => void;
 }) {
+  const canManage = d.admin || d.manageMembers;
   const { m } = u,
     r = d.rules,
     active = m.packs.find((p) => occupiesSlot(p, t)),
@@ -1048,7 +1035,7 @@ function Checkout({
     setTask(next);
   }
   const task = view === "store" ? "redeem" : view;
-  const allowance = d.admin ? 1000000 : receptionRemaining(m, r, t, d.zone);
+  const allowance = canManage ? 1000000 : receptionRemaining(m, r, t, d.zone);
   function send(op: Partial<Command>, title: string) {
     const repeat =
       ["attend", "single"].includes(op.kind!) &&
@@ -1215,7 +1202,7 @@ function Checkout({
                       >
                         {p.frozenAt !== undefined ? "Resume" : "Freeze"}
                       </button>
-                      {d.admin && r.packageExceptions && (
+                      {canManage && r.packageExceptions && (
                         <button
                           className="quiet"
                           disabled={busy}
@@ -1229,7 +1216,7 @@ function Checkout({
               </div>
             ),
         )}
-      {d.admin && active && action && (
+      {canManage && active && action && (
         <form
           className="package-row"
           ref={centerForm}
@@ -1306,7 +1293,7 @@ function Checkout({
           {
             key: "award",
             label: "Give bonus",
-            hint: d.admin
+            hint: canManage
               ? "Give or correct points"
               : allowance + " left today",
             icon: BadgePlus,
@@ -1324,7 +1311,7 @@ function Checkout({
               a.key === "redeem" || a.key === "store" ||
               (gold
                 ? a.key === "purchase" ||
-                  (a.key === "award" && (d.admin || r.receptionDailyLimit > 0))
+                  (a.key === "award" && (canManage || r.receptionDailyLimit > 0))
                 : a.key === "single"),
           )
           .map(({ key, label, hint, icon: Icon }) => (
@@ -1358,17 +1345,17 @@ function Checkout({
           {task === "award" ? (
             <>
               <b>
-                {d.admin
+                {canManage
                   ? "Give or correct points"
                   : "Give extra points · " + allowance + " left today"}
               </b>
               <p>
-                {d.admin
+                {canManage
                   ? "Use this for a special award or correction."
                   : "Add only an extra bonus approved by the studio. Enter a reason for the owner."}{" "}
                 Package and attendance bonuses are automatic.
               </p>
-              {d.admin && (
+              {canManage && (
                 <label>
                   Action
                   <select
@@ -1421,7 +1408,7 @@ function Checkout({
                 onClick={() =>
                   send(
                     {
-                      kind: d.admin ? "adjust" : "award",
+                      kind: canManage ? "adjust" : "award",
                       amount: (direction === "add" ? 1 : -1) * Number(manual),
                       reason: note.trim(),
                     },
@@ -1864,7 +1851,7 @@ function Checkout({
           </details>
         </details>
       )}
-      {gold && d.admin && m.history.some((h) => isException(h.kind)) && (
+      {gold && canManage && m.history.some((h) => isException(h.kind)) && (
         <details>
           <summary>Package adjustment history</summary>
           {m.history
@@ -1917,7 +1904,7 @@ function Checkout({
                 : "Expired / ineligible"}
           </p>
         ))}
-        {d.admin && (
+        {canManage && (
           <>
             <input
               placeholder="Correction reason"
@@ -1930,7 +1917,7 @@ function Checkout({
           <p key={h.key}>
             {date(h.at, d.zone)} · {h.kind} · {h.actor.split(" · ")[0]} ·{" "}
             {h.before} → {h.after}{d.admin && <> · EGP {h.paid} · {h.reason}</>}
-            {d.admin &&
+            {canManage &&
               !isException(h.kind) &&
               !["join", "reverse", "notice"].includes(h.kind) &&
               !h.kind.startsWith("Reversed") && (
