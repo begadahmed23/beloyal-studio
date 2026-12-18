@@ -146,7 +146,7 @@ test("dashboard mutation returns a committed projection, with cashier data scope
   let user = owner;
   let committed = false;
   const updates = [];
-  const member = { stamps: 3, history: [{ reason: "owner-only", key: "event" }] };
+  const member = { stamps: 3, packs: [{paid:700,price:800,used:1}], history: [{ paid:700, discount:100, reason: "owner-only", key: "event" }] };
   const states = new Map([["member", member], ["other", { stamps: 6, history: [] }]]);
   class Conflict extends Error {}
   const prisma = {
@@ -191,7 +191,7 @@ test("dashboard mutation returns a committed projection, with cashier data scope
   const cashierRes = await post();
   assert.equal(cashierRes.status, 200);
   const patch = (await cashierRes.json()).patch;
-  assert.deepEqual(patch.states, [{id:"member", m:{stamps:3,history:[{key:"event"}]}}]);
+  assert.deepEqual(patch.states, [{id:"member", m:{stamps:3,packs:[{used:1}],history:[{key:"event"}]}}]);
   assert.equal(patch.audit, undefined);
   assert.deepEqual(updates, ["member", "member"]);
 });
@@ -317,6 +317,11 @@ test("OJA reception directory returns only scoped summaries and never checkout c
           reads++;
           assert.equal(where.cafeId, tenant);
           assert.equal(select.publicToken, undefined);
+          if (where.publicToken) {
+            assert.equal(select.phone, role === "CAFE_ADMIN");
+            assert.equal(select.instagram, role === "CAFE_ADMIN");
+            return [{id:"member", name:"Sample"}];
+          }
           assert.equal(select.phone, undefined);
           assert.equal(take, 51); assert.equal(skip, 0);
           return [{ id: "member", name: "Sample", memberNumber: "BL-1" }];
@@ -329,7 +334,7 @@ test("OJA reception directory returns only scoped summaries and never checkout c
     "@/lib/wallet/updates": {},
     "@/lib/hybrid/engine": {
       Conflict: Error, check: (ok, message) => { if (!ok) throw new Error(message); },
-      empty: () => ({ tier: "standard", stamps: 0, packs: [] }),
+      empty: () => ({ tier: "standard", stamps: 0, packs: [], history:[{paid:890, discount:50, reason:"private",kind:"single"}] }),
       replay: () => new Map(),
     },
     "@/lib/hybrid/rules": { rulesSchema: { parse: r => r }, command: z.object({kind:z.literal("single"),shop:z.array(z.string()).default([]),gifts:z.array(z.string()).default([])}) },
@@ -349,4 +354,10 @@ test("OJA reception directory returns only scoped summaries and never checkout c
     body: JSON.stringify({ action:"post", id:"member", branch:"main", version:1, key:"00000000-0000-4000-8000-000000000000", op:{kind:"single"}, confirmed:true })
   }))).status, 409);
   assert.equal(reads, 1);
+  const scanned = async () => (await (await GET(new NextRequest("https://example.com/api/hybrid", {headers:{"x-member":"sample"}}))).json());
+  const staff = await scanned();
+  assert.deepEqual(staff.audit, []);
+  assert.deepEqual(staff.members[0].m.history, [{kind:"single"}]);
+  role = "CAFE_ADMIN";
+  assert.equal((await scanned()).members[0].m.history[0].paid, 890);
 });

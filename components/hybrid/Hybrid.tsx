@@ -1,6 +1,6 @@
 "use client";
 import { Revenue } from "./Revenue";
-import { customerCsv, packageFilter } from "@/lib/hybrid/reporting";
+import { customerCsv, packageFilter, salesSummary } from "@/lib/hybrid/reporting";
 import NewCustomerDialog from "@/components/customers/NewCustomerDialog";
 import { GiftPopup } from "./StampGift";
 import { rewardScan, rewardTask as usage } from "@/lib/hybrid/reward-scan";
@@ -452,7 +452,7 @@ export default function Hybrid({
     return x.m.visits.findLast((v) => !v.pack)?.at || 0;
   }
   const matches =
-    tab === "Members" && !u
+    (tab === "Members" || tab === "Customer Data") && !u
       ? (
           d?.members.filter(
             (x) =>
@@ -487,7 +487,7 @@ export default function Hybrid({
         location.assign("/dashboard/settings");
         return;
       }
-      if (initial === "Overview") {
+      if (initial === "Overview" || initial === "Customer Data") {
         location.assign(
           "/dashboard/members?section=" +
             page +
@@ -608,7 +608,7 @@ export default function Hybrid({
         <>
           {!d.enabled && <p>Review only · Transactions are locked.</p>}
           {tab === "Join QR" && <SignupPoster />}
-          {tab === "Overview" && <Overview data={d} t={t} open={navigate} />}
+          {tab === "Overview" && d.admin && <Overview data={d} t={t} open={navigate} />}
           {tab === "Revenue" && d.admin && <Revenue history={d.members.flatMap(x => x.m.history)} now={t} zone={d.zone} locations={d.locations} />}
           {tab === "Settings" && d.admin && (
             <Editor
@@ -623,10 +623,10 @@ export default function Hybrid({
               endpoint={endpoint}
             />
           )}
-          {tab === "Members" && !u && (
+          {(tab === "Members" || tab === "Customer Data") && !u && (
             <div className="box">
               <div className="line">
-                <h3>Customer data</h3>
+                <h3>{matches.length} {matches.length === 1 ? "customer" : "customers"}</h3>
                 {d.admin && <button type="button" disabled={!matches.length} onClick={() => {
                   const csv = customerCsv(matches, t, d.zone, { standard: r.standard.title, gold: r.gold.title });
                   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
@@ -682,7 +682,12 @@ export default function Hybrid({
                   >
                     <span>
                       <b>{x.name}</b>
-                      <span>{x.phone || x.instagram || x.memberNumber}</span>
+                      {tab === "Customer Data" && d.admin ? <>
+                        <span>{x.memberNumber}</span>
+                        <span>Phone · {x.phone || "—"}</span>
+                        <span>Instagram · {x.instagram || "—"}</span>
+                        <span>{x.m.visits.length} visits · EGP {salesSummary(x.m.history, d.zone).total.toLocaleString("en-US")} paid</span>
+                      </> : <span>{x.phone || x.instagram || x.memberNumber}</span>}
                       <span>{r[x.m.tier].title}</span>
                     </span>
                     <span>
@@ -1876,8 +1881,7 @@ function Checkout({
           ))}
         {m.packs.map((p) => (
           <p key={p.key}>
-            {status(p, t)} · {p.used}/{p.sessions} used · EGP {p.paid} of{" "}
-            {p.price} · {p.points}+{p.bonus} pts
+            {status(p, t)} · {p.used}/{p.sessions} used{d.admin && <> · EGP {p.paid} of {p.price}</>} · {p.points}+{p.bonus} pts
           </p>
         ))}
         {m.lots.map((l) => (
@@ -1908,7 +1912,7 @@ function Checkout({
         {[...m.history].reverse().map((h) => (
           <p key={h.key}>
             {date(h.at, d.zone)} · {h.kind} · {h.actor.split(" · ")[0]} ·{" "}
-            {h.before} → {h.after} · EGP {h.paid} · {h.reason}
+            {h.before} → {h.after}{d.admin && <> · EGP {h.paid} · {h.reason}</>}
             {d.admin &&
               !isException(h.kind) &&
               !["join", "reverse", "notice"].includes(h.kind) &&
