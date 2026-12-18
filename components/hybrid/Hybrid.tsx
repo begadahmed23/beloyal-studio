@@ -31,7 +31,7 @@ import {
   type Entry,
 } from "@/lib/hybrid/engine";
 import type { Rules, Command } from "@/lib/hybrid/rules";
-import { date, validity } from "@/lib/hybrid/display";
+import { date, validity, stampRewardProgress } from "@/lib/hybrid/display";
 import { ReferralField } from "./ReferralField";
 import { referralTarget } from "@/lib/hybrid/referral";
 import { pointSource, bonusTitles, bonusValue, bonusDetails, standardReferral, condition } from "@/lib/hybrid/bonus";
@@ -950,11 +950,10 @@ function Checkout({
   const stampGifts = m.gifts.filter(g => g.stamp);
   const redeemed = stampGifts.filter(g => g.used);
   const closedGifts = stampGifts.filter(g => !valid.includes(g)).reverse();
-  const missedFirst = m.packs.length > 0 && m.milestones.find(g =>
-    g.enabled && g.type === "first" && g.stamp <= m.stamps &&
-    !stampGifts.some(earned => earned.cycle === m.cycle && earned.stamp === g.stamp));
+  const progress = stampRewardProgress(m, r, t);
   const giftSummary = [valid.length ? valid.length + " available" : "",
-    redeemed.length ? redeemed.length + " redeemed" : ""].filter(Boolean).join(" · ") || "View stamp rewards";
+    redeemed.length ? redeemed.length + " redeemed" : ""].filter(Boolean).join(" · ") ||
+    (progress.upcoming[0] ? "Next at stamp " + progress.upcoming[0].stamp : "View stamp rewards");
   const justEarned = valid.find(g => g.key === unlocked);
   const firstOffer = valid.find(g => g.type === "first");
   const selectedRewards = [
@@ -1435,10 +1434,7 @@ function Checkout({
                 )) && (
                 <details open>
                   <summary>
-                    {gold && task === "redeem"
-                      ? "Earlier gifts"
-                      : "Stamp rewards"}{" "}
-                    ·{" "}
+                    Available stamp rewards ·{" "}
                     {
                       valid.filter(
                         (g) => task === "redeem" || task === usage(g.type),
@@ -1446,8 +1442,8 @@ function Checkout({
                     }
                   </summary>
                   {task === "redeem" && <p>{valid.length
-                    ? "Choose a gift and confirm with the member’s four-digit code."
-                    : "No gifts available right now. Redeemed gifts stay in history and stamps stay on the card."}</p>}
+                    ? "Choose a reward and confirm with the member’s four-digit code."
+                    : "No unlocked rewards available right now. See the next eligible reward below."}</p>}
                   {valid
                     .filter((g) => task === "redeem" || task === usage(g.type))
                     .map((g) => (
@@ -1502,9 +1498,29 @@ function Checkout({
                         )}
                       </div>
                     ))}
-                  {task === "redeem" && (closedGifts.length > 0 || missedFirst) && (
+                  {task === "redeem" && (
+                    <div className="stamp-reward-upcoming">
+                      <div className="line">
+                        <h3>Upcoming rewards</h3>
+                        <b>{progress.stamps} / {progress.target} stamps</b>
+                      </div>
+                      {progress.upcoming.length ? progress.upcoming.map((g, i) => (
+                        <div className={"stamp-reward-next" + (i === 0 ? " is-next" : "")} key={g.stamp}>
+                          <div><b>{g.name}</b><p>Stamp {g.stamp} · {g.stamp - progress.stamps} more {g.stamp - progress.stamps === 1 ? "stamp" : "stamps"}</p></div>
+                          {i === 0 && <span>Next reward</span>}
+                        </div>
+                      )) : <p>{progress.complete ? "Cycle completed. The next paid single starts a new stamp cycle." : "No further eligible milestones in this cycle."}</p>}
+                      {progress.blocked.map(g => (
+                        <div className="stamp-reward-ineligible" key={g.stamp}>
+                          <b>Stamp {g.stamp} · {g.name}</b>
+                          <p>Not eligible — first package already purchased.</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {task === "redeem" && closedGifts.length > 0 && (
                     <div className="gift-history">
-                      <h3>Gift history</h3>
+                      <h3>Reward history</h3>
                       {closedGifts.map(g => {
                         const used = m.history.find(h => h.key === g.used);
                         return <div key={g.key}>
@@ -1513,7 +1529,6 @@ function Checkout({
                             : g.end <= t ? "Expired · " + date(g.end,d.zone) : "First package already purchased"}</p>
                         </div>
                       })}
-                      {missedFirst && <div><b>Stamp {missedFirst.stamp} · {missedFirst.name}</b><p>First package already purchased</p></div>}
                     </div>
                   )}
                 </details>

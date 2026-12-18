@@ -856,3 +856,22 @@ test("a lower cycle target unlocks a newly reachable final gift, available from 
   a.equal(s.add("redeem",{gifts:[free.key]},t+5*day).stamps,6);
   a.throws(()=>s.add("redeem",{gifts:[free.key]},t+6*day),/used or expired/);
 });
+
+test("reception distinguishes unavailable first-package reward and next eligible milestone",()=>{
+  const {stampRewardProgress}=moduleAt("display");
+  const s=setup();
+  s.add("purchase",{index:0});
+  for(let i=0;i<3;i++) s.add("single",{price:500});
+  const m=s.read();
+  a.equal(available(m,t).length,0);
+  const p=stampRewardProgress(m,oja,t);
+  a.equal(p.stamps,3);
+  a.equal(p.blocked[0].stamp,3);
+  a.deepEqual(p.upcoming.map(g=>g.stamp),[5,8,10]);
+  for(let i=0;i<2;i++) s.add("single",{price:500});
+  a.ok(available(s.read(),t).some(g=>g.type==="socks"));
+  a.equal(stampRewardProgress(s.read(),oja,t).upcoming[0].stamp,8);
+  const expired=stampRewardProgress(s.read(t+121*day),oja,t+121*day);
+  a.equal(expired.stamps,0);
+  a.equal(expired.upcoming[0].stamp,5);
+});
