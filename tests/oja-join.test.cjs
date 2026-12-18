@@ -307,11 +307,27 @@ test("OJA reception can manage members without a scan but cannot access financia
   const { NextRequest } = require("next/server");
   const { z } = require("zod");
   let role = "CASHIER", location = "main", tenant = "oja", reads = 0;
+  const deleted = [];
+  const tx = {
+    $queryRaw: async () => [],
+    user: { findFirst: async ({where}) => where.isEnabled && where.role === role &&
+      (role === "CASHIER" ? where.cashierCafeId === "oja" && where.cashierLocationId === "main" : where.cafeId === "oja") ? {id:"staff"} : null },
+    hybridConfig: {updateMany: async ({where}) => ({count: Number(where.cafeId === "oja" && where.version === 1)})},
+    customer: {
+      findFirst: async ({where}) => where.cafeId === "oja" && where.memberNumber === "BL-1" && where.id === "member" ? {id:"member"} : null,
+      delete: async ({where}) => deleted.push(where.cafeId_id),
+    },
+    hybridActive: {deleteMany: async ({where}) => assert.deepEqual(where,{customerId:"member",cafeId:"oja"})},
+    hybridEvent: {updateMany: async ({where,data}) => {
+      assert.deepEqual(where,{customerId:"member",cafeId:"oja"});
+      assert.equal(data.customerId,null); assert.equal(data.archivedCustomerId,"member"); assert.equal(data.deletedBy,"staff");
+    }},
+  };
   const { GET, POST } = loadComponent("app/api/hybrid/route.ts", {
     "@/lib/hybrid/reward-scan": { rewardScan: () => null },
     "@/lib/hybrid/reward-qr": {},
     "@/lib/prisma": { prisma: {
-      $transaction: async run => run({}),
+      $transaction: async run => run(tx),
       cafe: { findUnique: async () => ({ slug: tenant, loyaltyMode: "HYBRID", hybrid: { version: 1, rules: { standard: { title: "Standard" }, gold: { title: "Gold" } } }, locations: [{ id: "main" }] }) },
       customer: {
         findMany: async ({ where, select }) => {
@@ -376,6 +392,21 @@ test("OJA reception can manage members without a scan but cannot access financia
     method: "POST", headers: { origin: "https://example.com", "Content-Type":"application/json" },
     body: JSON.stringify({action:"save",rules:{},version:1})
   }))).status, 409);
+  const remove = (overrides = {}, path = url) => POST(new NextRequest(path, {
+    method:"POST", headers:{origin:"https://example.com","Content-Type":"application/json"},
+    body:JSON.stringify({action:"deleteMember",id:"member",memberNumber:"BL-1",version:1,confirmed:true,...overrides})
+  }));
+  assert.equal((await remove({confirmed:false})).status,400);
+  assert.equal((await remove({memberNumber:"BL-2"})).status,409);
+  assert.equal((await remove({version:0})).status,409);
+  assert.equal((await remove({id:"other"})).status,409);
+  tenant="other"; assert.equal((await remove()).status,403); tenant="oja";
+  assert.equal(deleted.length,0);
+  assert.equal((await remove()).status,200);
+  role="CAFE_ADMIN";
+  assert.equal((await remove({}, "https://example.com/api/hybrid")).status,200);
+  assert.deepEqual(deleted,Array(2).fill({cafeId:"oja",id:"member"}));
+  role="CASHIER";
   assert.equal(reads, 1);
   const scanned = async () => (await (await GET(new NextRequest("https://example.com/api/hybrid", {headers:{"x-member":"sample"}}))).json());
   const staff = await scanned();

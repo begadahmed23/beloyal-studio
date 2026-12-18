@@ -26,6 +26,11 @@ const json = (data: unknown, status = 200) =>
   });
 const body = z.discriminatedUnion("action", [
   z.object({
+    action: z.literal("deleteMember"), id: z.string().min(1).max(80),
+    memberNumber: z.string().min(1).max(100), version: z.number().int(),
+    confirmed: z.literal(true),
+  }),
+  z.object({
     action: z.literal("save"),
     rules: z.unknown(),
     version: z.number().int(),
@@ -99,9 +104,12 @@ async function handle(req: NextRequest) {
       return json({ error: "Reward QR expired or changed. Ask for a fresh QR." }, 409);
     if (token && !members.length)
       return json({ error: "Member not found" }, 404);
-    const events = members.length ? await stream(prisma, id) : [],
+    const events = members.length || (owner && !token && !studio && req.nextUrl.searchParams.get("view") !== "settings") ? await stream(prisma, id) : [],
       states = replay(events, Date.now());
+    const archived = new Set(events.filter(e => e.archived).map(e => e.who));
     return json({
+      archivedSales: owner && !token ? [...archived].flatMap(key =>
+        states.get(key)?.history.filter(h => h.kind === "single" || h.kind === "purchase") ?? []) : [],
       standardReferralStamps: cafe.slug === "oja",
       rewardIndex: scan?.index,
       rules: rulesSchema.parse(rules),
@@ -115,7 +123,7 @@ async function handle(req: NextRequest) {
         const m = states.get(u.id) ?? empty();
         return { ...u, m: owner ? m : receptionState(m) };
       }),
-      audit: owner ? events.map(({ r, ...e }) => ({ ...e, rate: r.rate })) : [],
+      audit: owner ? events.filter(e => !e.archived).map(({ r, ...e }) => ({ ...e, rate: r.rate })) : [],
     });
   }
   if (req.headers.get("origin") !== req.nextUrl.origin) return json({}, 403);
@@ -168,6 +176,38 @@ async function handle(req: NextRequest) {
       400,
     );
   const b = parsed.data;
+  if (b.action === "deleteMember") {
+    if (studio || token || cafe.slug !== "oja" || !enabled(cafe.slug) || !(owner || direct))
+      return json({ error: "Member deletion unavailable" }, 403);
+    await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "cafeId" FROM "HybridConfig" WHERE "cafeId"=${id} FOR UPDATE`;
+      const staff = await tx.user.findFirst({
+        where: { id: user.id, isEnabled: true, ...(owner
+          ? { role: "CAFE_ADMIN" as const, cafeId: id }
+          : { role: "CASHIER" as const, cashierCafeId: id, cashierLocationId: user.cashierLocationId,
+              cashierLocation: { cafeId: id, archivedAt: null } }) },
+        select: { id: true },
+      });
+      check(staff, "Account no longer authorized");
+      const changed = await tx.hybridConfig.updateMany({
+        where: { cafeId: id, version: b.version, cafe: { slug: "oja", isActive: true, loyaltyMode: "HYBRID" } },
+        data: { version: { increment: 1 } },
+      });
+      check(changed.count === 1, "Activity changed. Refresh before deleting.");
+      const member = await tx.customer.findFirst({
+        where: { cafeId: id, id: b.id, memberNumber: b.memberNumber }, select: { id: true },
+      });
+      check(member, "Member not found. Check the member number.");
+      const where = { cafeId: id, customerId: b.id };
+      await tx.hybridActive.deleteMany({ where });
+      // Preserve event order and referral links without retaining a live profile.
+      await tx.hybridEvent.updateMany({ where, data: {
+        customerId: null, archivedCustomerId: b.id, deletedBy: user.id, deletedAt: new Date(),
+      } });
+      await tx.customer.delete({ where: { cafeId_id: { cafeId: id, id: b.id } } });
+    });
+    return json({ ok: true });
+  }
   if (b.action === "save") {
     check(admin && version === b.version, "Unauthorized or stale settings");
     const valid = rulesSchema.safeParse(b.rules);
@@ -196,7 +236,8 @@ async function handle(req: NextRequest) {
         const at = Date.now();
         const events = await stream(tx, id);
         const before = replay(events, at);
-        const revisions: Entry[] = [...before].filter(([, m]) => hasOpenStampCycle(m, at)).map(([who]) => ({
+        const archived = new Set(events.filter(e => e.archived).map(e => e.who));
+        const revisions: Entry[] = [...before].filter(([key, m]) => !archived.has(key) && hasOpenStampCycle(m, at)).map(([who]) => ({
           key: crypto.randomUUID(), who, at, actor: user.name + " · " + user.id,
           branch: "Settings", zone: cafe.timezone, stampRevision: true,
           op: command.parse({ kind: "notice", reason: "Stamp rules updated" }),

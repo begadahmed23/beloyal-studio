@@ -62,6 +62,7 @@ type Data = {
   standardReferralStamps?: boolean;
   rewardIndex?: number;
   members: Person[];
+  archivedSales?: Member["history"];
   locations: { id: string; name: string }[];
   enabled: boolean;
   rules: Rules;
@@ -84,7 +85,7 @@ function Overview({
   const all = d.members.map((u) => u.m),
     packs = all.flatMap((m) => m.packs),
     visits = all.flatMap((m) => m.visits),
-    history = all.flatMap((m) => m.history),
+    history = all.flatMap((m) => m.history).concat(d.archivedSales ?? []),
     gifts = all.flatMap((m) => m.gifts);
   const gold = all.filter((m) => m.tier === "gold").length,
     buyers = all.filter((m) => m.packs.length).length;
@@ -341,6 +342,39 @@ export default function Hybrid({
       });
     return () => a.abort();
   }, [load]);
+  async function deleteMember(member: Person) {
+    if (inFlight.current || !data) return;
+    const number = window.prompt(
+      "Permanently delete " + member.name + " (" + member.memberNumber + ")?\n\n" +
+      "This removes the profile, unused sessions and rewards, and disables the card. Past sales and referral history stay on record. This cannot be undone.\n\nType " + member.memberNumber + " to confirm."
+    );
+    if (number === null) return;
+    if (number.trim() !== member.memberNumber) {
+      window.alert("Member number did not match. Nothing was deleted.");
+      return;
+    }
+    inFlight.current = true;
+    wait(true);
+    setSaving("Deleting member…");
+    try {
+      const res = await request(endpoint, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "deleteMember", id: member.id, memberNumber: number.trim(),
+          version: data.version, confirmed: true }),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.ok) {
+        window.alert(result.error || "Could not delete member. Refresh and try again.");
+        return;
+      }
+      window.location.replace("/dashboard/members");
+    } catch {
+      window.alert("Could not confirm deletion. Refresh Members before trying again.");
+    } finally {
+      inFlight.current = false;
+      wait(false);
+    }
+  }
   async function submit(body: object) {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -612,7 +646,7 @@ export default function Hybrid({
           {!d.enabled && <p>Review only · Transactions are locked.</p>}
           {tab === "Join QR" && <SignupPoster />}
           {tab === "Overview" && d.admin && <Overview data={d} t={t} open={navigate} />}
-          {tab === "Revenue" && d.admin && <Revenue history={d.members.flatMap(x => x.m.history)} now={t} zone={d.zone} locations={d.locations} />}
+          {tab === "Revenue" && d.admin && <Revenue history={d.members.flatMap(x => x.m.history).concat(d.archivedSales ?? [])} now={t} zone={d.zone} locations={d.locations} />}
           {tab === "Settings" && d.admin && (
             <Editor
               standardReferralStamps={d.standardReferralStamps}
@@ -925,6 +959,13 @@ export default function Hybrid({
                   })
                 }
               />
+              {!scanner && !studio && !transport && d.enabled && d.standardReferralStamps &&
+                (d.admin || (directory && d.manageMembers)) && (
+                <div className="box">
+                  <button type="button" disabled={busy} style={{color:"#a51d27", background:"#fff5f5", border:"1px solid #e5b5b8"}}
+                    onClick={() => deleteMember(u)}>Delete member</button>
+                </div>
+              )}
             </>
           )}
         </>
