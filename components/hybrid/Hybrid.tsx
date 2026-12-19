@@ -41,6 +41,7 @@ import { pointSource, bonusTitles, bonusValue, bonusDetails, standardReferral, c
 
 import "./club.css";
 const Editor = dynamic(() => import("./Editor").then(m => m.Editor));
+const BranchSignup = dynamic(() => import("@/components/dashboard/JoinQRCode"), { ssr: false });
 const SignupPoster = dynamic(
   () => import("@/components/dashboard/StoreJoinQRCodes"),
   { ssr: false },
@@ -50,6 +51,7 @@ const Scanner = dynamic(
   { ssr: false },
 );
 type Person = {
+  updatedAt?: string;
   createdAt?: string;
   phone?: string;
   instagram?: string;
@@ -302,6 +304,7 @@ export default function Hybrid({
         headers: { "x-member": token },
       });
       const d = await res.json();
+      if (signal?.aborted) return;
       if (!res.ok) {
         tell(d.error || "Access unavailable");
         set(undefined);
@@ -343,23 +346,63 @@ export default function Hybrid({
       });
     return () => a.abort();
   }, [load]);
+  async function refreshMembers(id = selected) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    wait(true);
+    setSaving("Refreshing members…");
+    try {
+      const latest = await load();
+      if (!latest) return;
+      if (id && !latest.members.some(x => x.id === id)) {
+        pick("");
+        tell("Member no longer available");
+      } else tell(id === selected ? "Member details updated" : "");
+    } catch {
+      tell("Could not refresh. Check your connection.");
+    } finally {
+      inFlight.current = false;
+      wait(false);
+    }
+  }
   async function deleteMember(member: Person) {
     if (inFlight.current || !data) return;
     inFlight.current = true;
     wait(true);
-    setSaving("Deleting member…");
+    setSaving("Checking member…");
     try {
+      const latest = await load();
+      if (!latest) return;
+      const current = latest.members.find(x => x.id === member.id);
+      if (!current) {
+        pick("");
+        tell("Member already removed");
+        return;
+      }
+      if (!current.updatedAt || current.updatedAt !== member.updatedAt ||
+          current.memberNumber !== member.memberNumber || current.name !== member.name ||
+          current.m.history.length !== member.m.history.length) {
+        window.alert("Member details changed. Review the updated profile before deleting.");
+        return;
+      }
+      setSaving("Deleting member…");
       const res = await request(endpoint, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "deleteMember", id: member.id, memberNumber: member.memberNumber,
-          version: data.version, confirmed: true }),
+          version: latest.version, confirmed: true }),
       });
       const result = await res.json();
       if (!res.ok || !result.ok) {
+        if (res.status === 409) await load();
         window.alert(result.error || "Could not delete member. Refresh and try again.");
         return;
       }
-      window.location.replace("/dashboard/members");
+      pick("");
+      tell("Member deleted");
+      set({ ...latest, members: latest.members.filter(x => x.id !== member.id), version: latest.version + 1 });
+      if (!directory) window.history.replaceState(null, "", "/dashboard/members");
+      window.scrollTo({ top: 0 });
+      await load().catch(() => tell("Member deleted. Refresh to update activity."));
     } catch {
       window.alert("Could not confirm deletion. Refresh Members before trying again.");
     } finally {
@@ -400,7 +443,7 @@ export default function Hybrid({
         let fresh: Data | undefined;
         const patch = result.patch as { version: number; at: number; states: { id: string; m: Member }[];
           audit?: Data["audit"][number] } | undefined;
-        if (res.ok && data && patch && patch.version === data.version + 1 && "id" in body &&
+        if (res.ok && data && patch && (scanner || transport || studio || initial !== "Members") && patch.version === data.version + 1 && "id" in body &&
             patch.states.some(state => state.id === body.id)) {
           const states = new Map(patch.states.map(state => [state.id, state.m]));
           fresh = { ...data, version: patch.version,
@@ -425,6 +468,7 @@ export default function Hybrid({
                 ? "Referral linked"
                 : entry.kind === "redeem"
                   ? "Gift recorded"
+                  : entry.kind === "purchase" ? "Package saved · " + balance(current, Date.now()) + " points total"
                   : "Saved",
               ...current.gifts
                 .filter((g) => g.used === entry.key)
@@ -530,6 +574,7 @@ export default function Hybrid({
     go(page);
     pick(id);
     tell("");
+    if (page === "Members" && id && !transport && !studio && !scanner) void refreshMembers(id);
     if (page === "Attendance") range(todayOnly ? "Day" : "Month");
     window.scrollTo({ top: 0 });
   }
@@ -588,7 +633,11 @@ export default function Hybrid({
           </select>
         </nav>
       )}
-      {scanner && (
+      {(scanner || directory) && !transport && d?.manageMembers && !token && !u && d.locations[0] &&
+        <button type="button" className="active" onClick={() => navigate(tab === "Join QR" ? (scanner ? "Reception" : "Members") : "Join QR")}>
+          {tab === "Join QR" ? (scanner ? "Back to scanner" : "Back to members") : "Join QR"}
+        </button>}
+      {scanner && tab !== "Join QR" && (
         <div className="box">
           {!phone && !token && (
             <form
@@ -636,7 +685,7 @@ export default function Hybrid({
       {d && r && (
         <>
           {!d.enabled && <p>Review only · Transactions are locked.</p>}
-          {tab === "Join QR" && <SignupPoster />}
+          {tab === "Join QR" && (d.admin ? <SignupPoster /> : d.manageMembers && d.locations[0] ? <BranchSignup location={d.locations[0]} /> : null)}
           {tab === "Overview" && d.admin && <Overview data={d} t={t} open={navigate} />}
           {tab === "Revenue" && d.admin && <Revenue history={d.members.flatMap(x => x.m.history).concat(d.archivedSales ?? [])} now={t} zone={d.zone} locations={d.locations} />}
           {tab === "Settings" && d.admin && (
@@ -921,6 +970,7 @@ export default function Hybrid({
                   <ArrowLeft size={15} /> All members
                 </button>
               )}
+              {!transport && !studio && <button type="button" disabled={busy} onClick={() => void refreshMembers()}>Refresh member</button>}
               <label hidden={d.locations.length === 1}>
                 Branch
                 <select value={branch} onChange={(e) => choose(e.target.value)}>
@@ -1475,6 +1525,9 @@ function Checkout({
                 </p>
               )}
 
+              {task === "purchase" && selectedRewards.length > 0 && plan && matches("purchase") &&
+                <p role="status" className="package-row"><b>{selectedRewards.map(g => g.name).join(" · ")} selected</b><br/>
+                  Pay EGP {due(plan.price)} instead of EGP {plan.price}. Confirm the package purchase to use this reward.</p>}
               {task === "purchase" && (
                   <label>
                     Package

@@ -232,6 +232,7 @@ export default function DigitalCardPage() {
   const [newStampIndex, setNewStampIndex] =
     useState<number | null>(null);
 
+  const [syncWarning, setSyncWarning] = useState("");
   const [error, setError] = useState("");
 
   const [rewardForScan, setRewardForScan] = useState<{ id: string; name: string } | null>(null);
@@ -327,8 +328,13 @@ export default function DigitalCardPage() {
       const controller =
         new AbortController();
 
-      activeController.current =
-        controller;
+      activeController.current = controller;
+      const timeout = window.setTimeout(() => {
+        if (activeController.current === controller && !controller.signal.aborted && liveCard.current?.token === token) {
+          controller.abort();
+          setSyncWarning("Update timed out. Showing the last saved balance.");
+        }
+      }, 15000);
 
       try {
         if (showRefreshing) {
@@ -352,7 +358,17 @@ export default function DigitalCardPage() {
           },
         );
 
-        if (controller.signal.aborted || response.status === 204) return;
+        if (controller.signal.aborted) return;
+        if (response.status === 204) {
+          setSyncWarning("");
+          return;
+        }
+        if (live && response.status === 404) {
+          liveCard.current = null;
+          setCustomer(null);
+          setError("This membership card is unavailable.");
+          return;
+        }
         if (live && response.status===429) live.retryAt=Date.now()+1000*(Number(response.headers.get("Retry-After"))||5);
         const data = await response.json();
         if (controller.signal.aborted) return;
@@ -458,6 +474,7 @@ export default function DigitalCardPage() {
 
         hasLoadedCard.current = true;
 
+        setSyncWarning("");
         setCustomer(incomingCustomer);
         setWalletEnabled(data.appleWalletEnabled === true);
         setGoogleEnabled(data.googleWalletEnabled === true);
@@ -469,7 +486,8 @@ export default function DigitalCardPage() {
           caughtError.name ===
             "AbortError";
 
-        if (!requestWasAborted) {
+        if (!requestWasAborted && !controller.signal.aborted) {
+          if (liveCard.current?.token === token) setSyncWarning("Couldn’t update. Showing the last saved balance.");
           console.error(
             "Card loading failed:",
             caughtError,
@@ -486,6 +504,7 @@ export default function DigitalCardPage() {
           }
         }
       } finally {
+        window.clearTimeout(timeout);
         if (
           activeController.current ===
           controller
@@ -1431,6 +1450,10 @@ const visibleStamps = rewardReady
             `,
       }}
     >
+      {customer.hybrid && <div className="mx-auto mb-3 flex w-full max-w-md flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-4 py-2 text-sm text-slate-900">
+        <span role="status">{syncWarning || (refreshing ? "Updating…" : "Points & sessions")}</span>
+        <button type="button" disabled={refreshing} className="min-h-10 font-semibold underline" onClick={() => void loadCard(true, true)}>Refresh card</button>
+      </div>}
       <LoyaltyCard
         walletEnabled={walletEnabled}
         googleEnabled={googleEnabled}

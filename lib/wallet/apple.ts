@@ -268,6 +268,11 @@ export async function createAppleWalletPass(
   if(hybrid){
     pass.headerFields.push({key:"membership",label:(ojaLogo?hybrid.title.replace(/^OJA\s+/i,""):hybrid.title).toUpperCase(),value:hybrid.value+(hybrid.gold?" pts":" stamps")});
     pass.secondaryFields.push({key:"name",label:"MEMBER",value:member.name},{key:"expiry",label:(hybrid.expiryLabel??"Expires").toUpperCase(),value:hybrid.expiry})
+    if(ojaLogo && hybrid.gold && hybrid.pack) {
+      const remaining = hybrid.pack.sessions - hybrid.pack.used;
+      pass.auxiliaryFields.push({key:"sessions",label:"SESSIONS LEFT",value:remaining+" of "+hybrid.pack.sessions});
+      pass.backFields.push({key:"packageBalance",label:"PACKAGE & POINTS",value:hybrid.savedPoints+" points · "+remaining+" of "+hybrid.pack.sessions+" sessions left · "+hybrid.expiry});
+    }
     if(ojaLogo && hybrid.gold && hybrid.pack && !hybrid.pack.start)
       pass.backFields.push({key:"activation",label:"PACKAGE VALIDITY",value:hybrid.pack.days+" days from first session"});
     pass.backFields.push({key:"club",label:"CLUB UPDATE",value:hybrid.message||hybrid.title,changeMessage:"%@"},{key:"online",label:ojaLogo?"Rewards & Referrals":"Rewards and history",value:cardUrl},{key:"news",label:"NEWS",value:walletCampaignFieldValue(message),changeMessage:"%@"})
