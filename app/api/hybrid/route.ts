@@ -183,9 +183,9 @@ async function handle(req: NextRequest) {
     await prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT "cafeId" FROM "HybridConfig" WHERE "cafeId"=${id} FOR UPDATE`;
       const staff = await tx.user.findFirst({
-        where: { id: user.id, isEnabled: true, ...(owner
-          ? { role: "CAFE_ADMIN" as const, cafeId: id }
-          : assignedReceptionist(user.id, id, user.cashierLocationId)) },
+        where: owner
+          ? { id: user.id, isEnabled: true, role: "CAFE_ADMIN", cafeId: id }
+          : assignedReceptionist(user.id, id, user.cashierLocationId),
         select: { id: true },
       });
       check(staff, "Account no longer authorized");
