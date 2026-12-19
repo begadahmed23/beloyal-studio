@@ -291,6 +291,7 @@ export default function Hybrid({
     [packageStatus, setPackageStatus] = useState(""),
     [period, range] = useState("Month"),
     [t, time] = useState(0);
+  const [addingMember, setAddingMember] = useState(false);
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const inFlight = useRef(false);
   const request = transport ?? fetch;
@@ -501,7 +502,7 @@ export default function Hybrid({
     }
   }
   function scanned(value: string) {
-    if (inFlight.current) return;
+    if (inFlight.current || addingMember) return;
     const code = parseLoyaltyScan(value);
     const input = rewardScan(value.trim()) ? value.trim() : code?.kind === "member" ? code.token : "";
     if (!input) {
@@ -590,11 +591,21 @@ export default function Hybrid({
           <small>BeLoyal / {scanner ? "Reception" : "Hybrid loyalty"}</small>
           <h2>{u && !scanner ? "Member details" : tab}</h2>
         </div>
-        {!studio && !transport && d?.enabled && !u && (d.admin || scanner || directory) &&
-          ["Overview", "Members", "Reception"].includes(tab) && <NewCustomerDialog hybridLocations={d.locations}
+        {!studio && !transport && d?.enabled && (!u || d.manageMembers) && (d.admin || scanner || directory) &&
+          (["Overview", "Members", "Reception"].includes(tab) || d.manageMembers) && <NewCustomerDialog hybridLocations={d.locations} onDialogChange={setAddingMember}
           onCreated={customer => {
             tell("Member created");
-            if (scanner) { scan(customer.publicToken); pick(""); }
+            setUnlocked("");
+            if (scanner) {
+              go("Reception");
+              scan(customer.publicToken);
+              pick("");
+            } else if (directory) {
+              go("Members");
+              search(""); filterBy(""); setPackageStatus("");
+              pick(customer.id);
+              void refreshMembers(customer.id);
+            }
             else { search(""); filterBy(""); setPackageStatus(""); void load().catch(() => tell("Member created. Refresh to see the new member.")); }
           }}/>}
       </div>}
@@ -637,7 +648,7 @@ export default function Hybrid({
         <button type="button" className="active" onClick={() => navigate(tab === "Join QR" ? (scanner ? "Reception" : "Members") : "Join QR")}>
           {tab === "Join QR" ? (scanner ? "Back to scanner" : "Back to members") : "Join QR"}
         </button>}
-      {scanner && tab !== "Join QR" && (
+      {scanner && !addingMember && tab !== "Join QR" && (
         <div className="box">
           {!phone && !token && (
             <form

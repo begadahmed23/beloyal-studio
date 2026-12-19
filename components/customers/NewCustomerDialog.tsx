@@ -26,7 +26,8 @@ import {
 import { ActionButton } from "@/components/ui/action-button";
 import { Input } from "@/components/ui/input";
 
-export default function NewCustomerDialog({ hybridLocations, onCreated }: {
+export default function NewCustomerDialog({ hybridLocations, onCreated, onDialogChange }: {
+  onDialogChange?: (open: boolean) => void;
   hybridLocations?: { id: string; name: string }[];
   onCreated?: (customer: { id: string; publicToken: string }) => void;
 } = {}) {
@@ -73,6 +74,8 @@ export default function NewCustomerDialog({ hybridLocations, onCreated }: {
   }
 
   function closeDialog() {
+    if (requestInFlight.current) return;
+    onDialogChange?.(false);
     const member = createdMember.current;
     createdMember.current = null;
     resetForm();
@@ -184,7 +187,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated }: {
         if (data.walletHandoff) link.hash = `wallet=${data.walletHandoff}`;
         setWalletToken(link.href);
       }
-      else setOpen(false);
+      else { setOpen(false); onDialogChange?.(false); }
 
       if (data.id && data.publicToken) {
         if (hybrid) createdMember.current = { id: data.id, publicToken: data.publicToken };
@@ -218,6 +221,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated }: {
         type="button"
         onClick={() => {
           setError("");
+          onDialogChange?.(true);
           setOpen(true);
         }}
         className={hybrid ? "hy-add-member" : "flex h-11 w-full touch-manipulation items-center justify-center gap-2 px-5 text-sm font-semibold transition duration-150 active:opacity-80 hover:opacity-90 sm:w-auto"}
@@ -307,7 +311,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated }: {
             </DialogHeader>
           </div>
 
-          {walletToken ? <div className="space-y-3 px-4 py-5 sm:px-6">
+          {walletToken ? <div className="min-h-0 overflow-y-auto space-y-3 px-4 py-5 sm:px-6">
             <p className="font-semibold">Member created</p>
             <p className="text-sm text-muted-foreground">{hybrid ? "Send this private membership card link directly to the member so they can add it to their Wallet." : "Send this private card link directly to the customer. The Wallet invitation expires after 24 hours and can only be claimed once. Do not forward it."}</p>
             <Input value={walletToken} readOnly dir="ltr" aria-label="Private customer card link" onFocus={event => event.target.select()} />
@@ -315,10 +319,10 @@ export default function NewCustomerDialog({ hybridLocations, onCreated }: {
               try { await navigator.clipboard.writeText(walletToken); setLinkCopied(true); }
               catch { setLinkCopied(false); }
             }}>{linkCopied ? "Copied" : "Copy customer card link"}</button>
-            <button type="button" className="min-h-11 rounded-xl bg-primary px-4 text-primary-foreground" onClick={closeDialog}>Done</button>
+            <button type="button" className="min-h-11 rounded-xl bg-primary px-4 text-primary-foreground" onClick={closeDialog}>{oja && userRole === "CASHIER" ? (arabic ? "فتح العضوية" : "Open member") : "Done"}</button>
           </div> : <>
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
-            {error && (
+            {error && !oja && (
               <div
                 className="flex items-start gap-3 border px-4 py-3 text-sm"
                 style={{
@@ -527,6 +531,10 @@ export default function NewCustomerDialog({ hybridLocations, onCreated }: {
               boxShadow: `0 -12px 28px ${theme.surface}F2`,
             }}
           >
+            {oja && error && <p role="alert" className="mb-2 text-sm" style={{color:theme.danger}}>{t(error)}</p>}
+            {oja && !error && !allConsentsChecked && <p className="mb-2 text-sm">
+              {arabic ? "سجّل موافقة العضو على الخانتين لتفعيل الزر." : "Record the member’s agreement to both checkboxes to enable Create member."}
+            </p>}
             <ActionButton
               type="button"
               onClick={createMember}
