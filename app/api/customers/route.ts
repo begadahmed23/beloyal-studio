@@ -1,3 +1,4 @@
+import { assignedReceptionist } from "@/lib/hybrid/reception-access";
 import { createWalletEnrollment, pharmacyWalletEnrollmentEnabled, walletPairingCodePattern } from "@/lib/pharmacy/wallet-enrollment";
 import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
 import { auditStaffConsent, staffConsentFields, staffConsentInput } from "@/lib/pharmacy/record-consent";
@@ -569,7 +570,7 @@ export async function POST(
     const oja = hybrid && (cafe.slug === "oja" || cafe.slug === "oja-demo");
     const { hybridLocationId, referral } = validationResult.data;
     if (!hybrid && (hybridLocationId || referral)) return jsonResponse({ message: "Invalid membership details." }, 400);
-    if (hybrid && (user.role !== "CAFE_ADMIN" && (user.role !== "CASHIER" || !user.cashierLocationId || user.cashierCafeId !== cafeId))) {
+    if (hybrid && (user.role !== "CAFE_ADMIN" && (user.role !== "CASHIER" || !user.cashierLocationId || (user.staffCafeId ?? user.cashierCafeId) !== cafeId))) {
       return jsonResponse({ message: "Owner or assigned receptionist required." }, 403);
     }
     const hybridStore = hybrid ? await import("@/lib/hybrid/store") : null;
@@ -759,6 +760,13 @@ export async function POST(
             },
           });
         const customer = hybridStore ? await prisma.$transaction(async tx => {
+          if (user.role === "CASHIER") {
+            const assigned = await tx.user.findFirst({
+              where: assignedReceptionist(user.id, cafeId, joinLocationId),
+              select: { id: true },
+            });
+            if (!assigned) throw new (await import("@/lib/hybrid/engine")).Conflict("Assigned receptionist required");
+          }
           const created = await createCustomer(tx);
           await hybridStore.enroll(tx, cafeId, created.id, joinLocationId ?? "staff", referral, user.name + " · " + user.id);
           return created;

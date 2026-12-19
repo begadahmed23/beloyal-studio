@@ -1,3 +1,4 @@
+import { assignedReceptionist } from "@/lib/hybrid/reception-access";
 import { rewardScan } from "@/lib/hybrid/reward-scan";
 import { verifyReward } from "@/lib/hybrid/reward-qr";
 import { put } from "@vercel/blob";
@@ -184,8 +185,7 @@ async function handle(req: NextRequest) {
       const staff = await tx.user.findFirst({
         where: { id: user.id, isEnabled: true, ...(owner
           ? { role: "CAFE_ADMIN" as const, cafeId: id }
-          : { role: "CASHIER" as const, cashierCafeId: id, cashierLocationId: user.cashierLocationId,
-              cashierLocation: { cafeId: id, archivedAt: null } }) },
+          : assignedReceptionist(user.id, id, user.cashierLocationId)) },
         select: { id: true },
       });
       check(staff, "Account no longer authorized");

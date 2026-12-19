@@ -1,3 +1,4 @@
+import { assignedReceptionist } from "@/lib/hybrid/reception-access";
 import { requiresRewardCode } from "./reward-scan";
 import { referralTarget } from "./referral";
 import { isDeepStrictEqual } from "node:util";
@@ -81,14 +82,7 @@ export async function record(
   if (ojaReception || op.kind === "award" || (!ownerId && ["freeze","resume"].includes(op.kind))) {
     check(cashierId, "Reception account required");
     const cashier = await tx.user.findFirst({
-      where: {
-        id: cashierId,
-        role: "CASHIER",
-        isEnabled: true,
-        cashierCafeId: cafeId,
-        cashierLocationId: branch,
-        cashierLocation: { cafeId, archivedAt: null },
-      },
+      where: assignedReceptionist(cashierId, cafeId, branch),
       select: { name: true },
     });
     check(cashier, "Assigned receptionist required");
