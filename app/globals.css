@@ -267,7 +267,22 @@
   border-color: #dfbd7b !important;
 }
 
-.louran-join .oja-enroll > div:first-child { position:static; justify-content:center; margin-bottom:18px }
+.louran-join > section { position:relative }
+.louran-join .oja-enroll { position:static }
+.louran-join .oja-enroll > div:first-child {
+  position:absolute;
+  inset:10px 12px auto auto;
+  margin:0;
+  z-index:2;
+}
+.louran-join .oja-enroll:dir(rtl) > div:first-child { right:auto; left:12px }
+.louran-join .oja-enroll > div:first-child button {
+  color:#e5c68d;
+  border:1px solid #55432b;
+  border-radius:999px;
+  min-width:44px;
+  font-size:13px;
+}
 .louran-join .oja-start { border-color:#55432b; margin-top:22px }
 .louran-join .oja-start button:first-child,
 .louran-join .oja-modal form button[type=submit],
