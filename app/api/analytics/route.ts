@@ -192,16 +192,32 @@ export async function GET(request: NextRequest) {
 
     const showRevenue = isBarberSummary && authData.cafe.slug === "mr-louran" &&
       authData.user.role === "CAFE_ADMIN";
-    const revenueFor = async (range?: { gte: Date; lt: Date }) => {
-      const result = await prisma.stampTransaction.aggregate({
-        where: {
-          cafeId, type: "ADD", purchaseAmount: { not: null },
-          ...(range ? { createdAt: range } : {}),
-        },
-        _sum: { purchaseAmount: true },
-      });
-      return result._sum.purchaseAmount?.toFixed(2) ?? "0.00";
-    };
+    async function revenueReport() {
+      const [branches, rows] = await Promise.all([
+        prisma.cafeLocation.findMany({
+          where: { cafeId, archivedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" },
+        }),
+        prisma.$queryRaw<Array<{
+          branch: string | null; month: string; today: boolean; cents: string;
+          visits: number; priced: number; redeemed: number;
+        }>>`
+          SELECT "locationId" AS branch,
+            to_char(("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timeZone}, 'YYYY-MM') AS month,
+            ("createdAt" >= ${startOfToday}::timestamp AND "createdAt" < ${startOfTomorrow}::timestamp) AS today,
+            (coalesce(sum("purchaseAmount") FILTER (WHERE type = 'ADD'), 0) * 100)::bigint::text AS cents,
+            (count(*) FILTER (WHERE type = 'ADD'))::int AS visits,
+            (count("purchaseAmount") FILTER (WHERE type = 'ADD'))::int AS priced,
+            (count(*) FILTER (WHERE type = 'REDEEM'))::int AS redeemed
+          FROM "StampTransaction"
+          WHERE "cafeId" = ${cafeId} AND type IN ('ADD','REDEEM')
+          GROUP BY 1,2,3 ORDER BY 2 DESC
+        `,
+      ]);
+      const currentMonth = new Intl.DateTimeFormat("sv-SE", {
+        timeZone, year: "numeric", month: "2-digit",
+      }).format(new Date());
+      return { branches, rows, currentMonth };
+    }
 
     const [
       totalMembers,
@@ -326,11 +342,7 @@ export async function GET(request: NextRequest) {
           },
         },
       }),
-      showRevenue ? Promise.all([
-        revenueFor({ gte: startOfToday, lt: startOfTomorrow }),
-        revenueFor({ gte: startOfMonth, lt: startOfNextMonth }),
-        revenueFor(),
-      ]) : null,
+      showRevenue ? revenueReport() : null,
     ]);
 
     const ratingBreakdown = {
@@ -364,7 +376,7 @@ export async function GET(request: NextRequest) {
     );
 
     return NextResponse.json({
-      ...(revenue ? { revenue: { today: revenue[0], month: revenue[1], total: revenue[2] } } : {}),
+      ...(revenue ? { revenueReport: revenue } : {}),
       totalMembers,
       newMembersToday,
       activeMembersThisMonth: activeMemberGroups.length,

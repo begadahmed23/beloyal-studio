@@ -37,7 +37,7 @@ type RecentRating = {
 };
 
 type AnalyticsData = {
-  revenue?: { today: string; month: string; total: string };
+  revenueReport?: RevenueReport;
   totalMembers: number;
   newMembersToday: number;
   activeMembersThisMonth: number;
@@ -73,7 +73,7 @@ function formatRatingDate(value: string) {
 
 export default function BarberAnalytics() {
   const { t, arabic } = useBeLoyalLanguage();
-  const { cafe, theme } = useCafeTheme();
+  const { cafe, theme, userRole } = useCafeTheme();
   const cachedData =
     barberAnalyticsCache?.businessId === cafe.id
       ? barberAnalyticsCache.data
@@ -236,21 +236,8 @@ export default function BarberAnalytics() {
         </button>
       </div>
 
-        {cafe.slug === "mr-louran" && data.revenue && (
-          <article dir={arabic ? "rtl" : "ltr"} className="mb-4 rounded-[22px] border border-[#594930] bg-linear-to-br from-[#211d15] to-black p-5">
-            <h2 className="font-serif text-2xl text-[#f2d6a2]">{arabic ? "الإيرادات المسجلة" : "Recorded revenue"}</h2>
-            <p className="mt-1 text-xs text-[#cec4b4]">{arabic ? "مبالغ الزيارات المسجلة بالجنيه المصري" : "Visit amounts entered in BeLoyal · EGP"}</p>
-            <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
-              {([["today","Today","اليوم"],["month","This month","هذا الشهر"],["total","All time","الإجمالي"]] as const).map(([key,en,ar]) => (
-                <div key={key} className="last:col-span-2 sm:last:col-span-1">
-                  <dt className="text-sm text-[#dac8a7]">{arabic ? ar : en}</dt>
-                  <dd className="mt-1 wrap-anywhere text-xl font-semibold tabular-nums text-white sm:text-2xl">
-                    {Number(data.revenue?.[key]).toLocaleString(arabic ? "ar-EG" : "en-GB", { maximumFractionDigits: 2 })}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </article>
+        {userRole === "CAFE_ADMIN" && cafe.slug === "mr-louran" && data.revenueReport && (
+          <RevenuePanel report={data.revenueReport} arabic={arabic} />
         )}
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {cards.map((card) => {
@@ -482,4 +469,67 @@ export default function BarberAnalytics() {
       </section>
     </div>
   );
+}
+
+type RevenueReport = {
+  branches: { id: string; name: string }[];
+  currentMonth: string;
+  rows: { branch: string | null; today: boolean; month: string; cents: string;
+    visits: number; priced: number; redeemed: number }[];
+};
+
+function summarize(rows: RevenueReport["rows"]) {
+  return rows.reduce((sum, row) => ({
+    cents: sum.cents + Number(row.cents), visits: sum.visits + row.visits,
+    priced: sum.priced + row.priced, redeemed: sum.redeemed + row.redeemed,
+  }), { cents: 0, visits: 0, priced: 0, redeemed: 0 });
+}
+
+function RevenuePanel({ report, arabic }: { report: RevenueReport; arabic: boolean }) {
+  const [period, setPeriod] = useState("today");
+  const [month, setMonth] = useState("");
+  const [branch, setBranch] = useState("");
+  const locale = arabic ? "ar-EG" : "en-GB";
+  const money = (cents: number) => (cents / 100).toLocaleString(locale, { maximumFractionDigits: 2 });
+  const months = Array.from(new Set([report.currentMonth, ...report.rows.map(r => r.month)])).sort().reverse();
+  const selectedMonth = months.includes(month) ? month : report.currentMonth;
+  const rows = report.rows.filter(r => period === "today" ? r.today : period === "month" ? r.month === selectedMonth : true);
+  const branches = [...report.branches];
+  for (const r of report.rows) {
+    if (!branches.some(b => b.id === (r.branch ?? "none"))) {
+      branches.push({ id: r.branch ?? "none", name: r.branch ? (arabic ? "فرع مؤرشف" : "Archived branch") : (arabic ? "بدون فرع" : "Unassigned") });
+    }
+  }
+  const selected = branches.some(b => b.id === branch) ? branch : "";
+  const stats = summarize(rows.filter(r => !selected || (r.branch ?? "none") === selected));
+  const control = "min-h-11 min-w-0 rounded-xl border border-[#625036] bg-[#151411] px-3 text-sm text-[#f7eaca]";
+  return <article dir={arabic ? "rtl" : "ltr"} className="mb-5 rounded-[22px] border border-[#594930] bg-linear-to-br from-[#211d15] to-black p-4 text-[#f7eaca] sm:p-6">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="font-serif text-2xl">{arabic ? "الإيرادات المسجلة" : "Recorded revenue"}</h2>
+      <select className={control} aria-label={arabic ? "الفرع" : "Revenue branch"} value={selected} onChange={e=>setBranch(e.target.value)}>
+        <option value="">{arabic ? "كل الفروع" : "All branches"}</option>
+        {branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
+      </select>
+    </div>
+    <div className="my-4 grid grid-cols-3 gap-1 rounded-2xl bg-black/40 p-1">
+      {[["today","Today","اليوم"],["month","Monthly","شهري"],["all","All time","الكل"]].map(([key,en,ar])=>
+        <button key={key} type="button" aria-pressed={period===key} onClick={()=>setPeriod(key)}
+          className={"min-h-11 rounded-xl text-sm font-semibold "+(period===key?"bg-[#e8c891] text-black":"text-[#ecdbbc]")}>{arabic?ar:en}</button>)}
+    </div>
+    {period==="month" && <select className={control+" mb-4 w-full"} aria-label={arabic?"الشهر":"Revenue month"} value={selectedMonth} onChange={e=>setMonth(e.target.value)}>
+      {months.map(key=><option value={key} key={key}>{new Date(key+"-01T12:00:00Z").toLocaleDateString(locale,{year:"numeric",month:"long",timeZone:"UTC"})}</option>)}
+    </select>}
+    <div aria-live="polite">
+      <p className="text-3xl font-semibold tabular-nums wrap-anywhere">{money(stats.cents)} <span className="text-sm text-[#dfbe83]">{arabic?"ج.م":"EGP"}</span></p>
+      <dl className="my-4 grid grid-cols-3 gap-2 text-xs text-[#deceb3]">
+        {[[arabic?"الزيارات":"Visits",stats.visits],[arabic?"متوسط الإنفاق":"Avg. spend",stats.priced ? money(stats.cents/stats.priced) : "—"],[arabic?"المكافآت":"Redeemed",stats.redeemed]].map(([label,value])=>
+          <div key={label}><dt>{label}</dt><dd className="mt-1 text-base font-semibold text-white wrap-anywhere">{value}</dd></div>)}
+      </dl>
+      {!selected && branches.map(b=>{
+        const part = summarize(rows.filter(r=>(r.branch ?? "none")===b.id));
+        return <div key={b.id} className="flex flex-wrap justify-between gap-2 border-t border-white/10 py-3 text-sm"><bdi>{b.name}</bdi><span>{money(part.cents)} {arabic?"ج.م":"EGP"}</span></div>;
+      })}
+      <p className="text-xs leading-5 text-[#c7bda9]">{arabic ? `الإجمالي والمتوسط حسب المبالغ المسجلة في ${stats.priced} من ${stats.visits} زيارة بتوقيت القاهرة.` : `Total and average use amounts recorded for ${stats.priced} of ${stats.visits} visits · Cairo time`}</p>
+    </div>
+  </article>;
 }
