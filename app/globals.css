@@ -219,3 +219,50 @@
     to { opacity: 1; }
   }
 }
+
+/* MR.Louran membership and front desk */
+.louran-join > section {
+  border-radius: 30px;
+  border-color: #58472d !important;
+  background: linear-gradient(165deg, #161511, #050505 34%, #0d0d0d) !important;
+  box-shadow: inset 0 1px #e5c68d30;
+}
+.louran-join [lang] h1,
+.louran-desk header h1,
+.louran-desk main .space-y-7 > section:first-child h2 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -.015em;
+  color: #f3e3c4 !important;
+  text-wrap: balance;
+}
+.louran-join [lang] h1 { font-size: clamp(1.4rem, 6vw, 1.8rem); line-height: 1.25; }
+.louran-join [lang] .mb-6.mt-5 { text-align: center; }
+.louran-join input:not([type=checkbox]):not([type=radio]) {
+  border-radius: 15px;
+  border-color: #52452f !important;
+  font-size: 16px;
+}
+.louran-join input:focus-visible { outline: 2px solid #dfbd7b; outline-offset: 2px; }
+.louran-join button[aria-pressed=true],
+.louran-join button[type=submit]:enabled {
+  color: #100d08 !important;
+  background: linear-gradient(110deg,#caa669,#efd69f 54%,#d4b274) !important;
+  box-shadow: inset 0 1px #fff5;
+}
+.louran-desk header h1 { font-size: 1.45rem; }
+.louran-desk main .space-y-7 > section:first-child.relative {
+  background: linear-gradient(120deg,#191712,#070707 76%) !important;
+  border-color: #594930 !important;
+  box-shadow: inset 0 1px #dfbd7b26 !important;
+}
+.louran-desk main .space-y-7 > section:first-child h2 {
+  font-size: clamp(1.8rem,3.4vw,2.75rem);
+  line-height: 1.12;
+}
+.louran-desk main .space-y-7 a.group {
+  border-radius: 22px;
+}
+.louran-desk main .space-y-7 a.group:is(:hover,:focus-visible) {
+  border-color: #dfbd7b !important;
+}

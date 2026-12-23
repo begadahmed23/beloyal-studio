@@ -120,7 +120,7 @@ export default async function JoinPage({
   return (
     <main data-loyalty-join className="min-h-dvh px-3 py-4 min-[380px]:px-4 sm:px-6 sm:py-10"
       style={{ ...dashboardThemeVariables(businessTheme), background: louran ? "#000000" : blackGold ? "radial-gradient(ellipse at top, #231908, #000 55%)" : businessTheme.pageBackground, accentColor: businessTheme.accent }}>
-      <div className={louran ? "mx-auto max-w-lg font-sans" : "mx-auto max-w-md"}>
+      <div className={louran ? "louran-join mx-auto max-w-lg font-sans" : "mx-auto max-w-md"}>
         <section className={cardFrame} style={{
           borderColor: businessTheme.border,
           background: louran ? LOURAN_SURFACE : businessTheme.shellBackground,
@@ -140,13 +140,16 @@ export default async function JoinPage({
               {branch && <p className="mt-3 text-sm" dir="auto">{branch.name}</p>}
             </header>
           ) : louran ? (
-            <header className="relative flex items-center gap-5 px-5 py-6 sm:gap-7 sm:px-8 sm:py-8" style={{ background: LOURAN_SURFACE }}>
+            <header className="grid justify-items-center px-4 pt-6 pb-3 text-center sm:pt-9">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={LOURAN_CREST_PATH} alt="" width={96} height={96} className="size-[4.5rem] shrink-0 object-contain sm:size-24" />
-              <div className="min-w-0 border-s border-[#C9AE7C] ps-4 sm:ps-6">
-                <h1 className="font-serif text-[clamp(1.4rem,6.5vw,2.15rem)] leading-none text-[#C9AE7C]">{LOURAN_NAME}</h1>
-                {branch && <p className="mt-2 text-xs font-medium tracking-widest text-[#C9AE7C]">{branch.name}</p>}
+              <img src={LOURAN_CREST_PATH} alt="" width={96} height={96} className="size-20 object-contain sm:size-24" />
+              <h1 dir="ltr" className="mt-3 font-serif text-[clamp(1.9rem,8vw,2.6rem)] leading-none tracking-wide uppercase text-[#e5c68d]">{LOURAN_NAME}</h1>
+              <div className="mt-4 flex items-center gap-3 text-[#c9ae7c]" aria-hidden="true">
+                <span className="h-px w-14 bg-linear-to-r from-transparent to-current" />
+                <span className="size-1.5 rotate-45 bg-current" />
+                <span className="h-px w-14 bg-linear-to-l from-transparent to-current" />
               </div>
+              {branch && <p dir="auto" className="mt-3 text-xs font-medium tracking-widest text-[#e5d6bb]">{branch.name}</p>}
             </header>
           ) : gourmeal ? (
             <header className="grid aspect-[2.6] w-full place-items-center border-b-8"
@@ -162,7 +165,7 @@ export default async function JoinPage({
               </header>
             ) : <CardBrandHeader business={cafe} logoUrl={cafe.logoUrl} inheritColors />
           )}
-          <div className={`px-4 pb-6 pt-5 min-[380px]:px-5 sm:px-6 ${gourmeal || alma ? "" : "border-t"}`}
+          <div className={`px-4 pb-6 pt-5 min-[380px]:px-5 sm:px-6 ${gourmeal || alma || louran ? "" : "border-t"}`}
             style={{ borderColor: businessTheme.border }}>
             <JoinForm
               cafeSlug={cafe.slug}

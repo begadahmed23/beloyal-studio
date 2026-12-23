@@ -11,7 +11,11 @@ import { barberNavigation } from "./barber-navigation";
 export default function BarberDashboardShell({ children }: { children: ReactNode }) {
   const { cafe, theme, userRole } = useCafeTheme();
   const items = barberNavigation.filter((item) => userRole !== "CASHIER" || !("adminOnly" in item));
-  const mark = cafe.logoUrl ? (
+  const louran = cafe.slug === "mr-louran";
+  const mark = louran ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src="/brands/mr-louran/crest.png" alt="" className="size-11 shrink-0 object-contain" />
+  ) : cafe.logoUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={cafe.logoUrl} alt="" className="size-10 shrink-0 rounded-xl border object-cover" style={{ borderColor: theme.border }} />
   ) : (
@@ -20,5 +24,6 @@ export default function BarberDashboardShell({ children }: { children: ReactNode
     </span>
   );
 
-  return <DashboardFrame items={items} name={cafe.name} subtitle="Barber loyalty" mark={mark}>{children}</DashboardFrame>;
+  const frame = <DashboardFrame items={items} name={cafe.name} subtitle="Barber loyalty" mark={mark}>{children}</DashboardFrame>;
+  return louran ? <div className="louran-desk contents">{frame}</div> : frame;
 }
