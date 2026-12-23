@@ -28,10 +28,10 @@ function dispatchStatus(campaign: WalletCampaign, count: ReturnType<typeof total
   if (!count.accepted) return count.failed ? "Dispatch failed" : "No notifications dispatched";
   return count.failed || count.skipped || count.partial ? "Partially accepted" : "Accepted by Wallet";
 }
-export default function WalletCampaigns({ hybridMode=false,businesses, initialCafeId, studio = false, branded = false, businessCanSend = false, pointsMode = false, pharmacyMode = false }: { hybridMode?:boolean; businesses: Business[]; initialCafeId: string; studio?: boolean; branded?: boolean; businessCanSend?: boolean; pointsMode?: boolean; pharmacyMode?: boolean }) {
+export default function WalletCampaigns({ louran=false, hybridMode=false,businesses, initialCafeId, studio = false, branded = false, businessCanSend = false, pointsMode = false, pharmacyMode = false }: { louran?:boolean; hybridMode?:boolean; businesses: Business[]; initialCafeId: string; studio?: boolean; branded?: boolean; businessCanSend?: boolean; pointsMode?: boolean; pharmacyMode?: boolean }) {
   const { t, arabic } = useBeLoyalLanguage();
   const [panel, setPanel] = useState(pharmacyMode && branded && !studio ? "auto" : "send");
-  const split = branded && (hybridMode || pointsMode || pharmacyMode) && !studio;
+  const split = branded && (louran || hybridMode || pointsMode || pharmacyMode) && !studio;
   const canSend = studio || businessCanSend;
   const [cafeId, setCafeId] = useState(initialCafeId);
   const [data, setData] = useState<Audience | null>(null);
@@ -142,7 +142,7 @@ export default function WalletCampaigns({ hybridMode=false,businesses, initialCa
       {studio && <div className="w-full sm:w-64"><label htmlFor="campaign-business" className="mb-2 block text-xs font-medium text-[var(--wallet-secondary,#52525b)]">Business</label>
         <select id="campaign-business" className={field} value={cafeId} disabled={!!busy} onChange={event => changeBusiness(event.target.value)}>{businesses.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>}
     </header>}
-    {hybridMode && <header className="mb-4 rounded-3xl bg-linear-to-br from-[#10382f] to-[#295849] p-5 text-[#fff9e8] sm:p-7">
+    {(hybridMode || louran) && <header className="mb-4 rounded-3xl bg-linear-to-br from-[#10382f] to-[#295849] p-5 text-[#fff9e8] sm:p-7">
       <p className="text-xs font-medium tracking-wide text-[#ffe29d]">{business} · Wallet</p>
       <h1 className="mt-2 font-serif text-3xl">{arabic?"الحملات":"Campaigns"}</h1>
       <p className="mt-2 text-sm">{arabic?"اختار الأعضاء واكتب الرسالة وراجعها قبل الإرسال.":"Choose your audience, write a message and review it before sending."}</p>

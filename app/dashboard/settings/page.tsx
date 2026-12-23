@@ -34,14 +34,15 @@ export default function SettingsPage() {
   }
 
   const hybrid=cafe.loyaltyMode==="HYBRID";
-  if (hybrid || pharmacy || cafe.loyaltyMode === "POINTS") {
+  const louran = cafe.slug === "mr-louran" && cafe.loyaltyMode === "STAMPS";
+  if (louran || hybrid || pharmacy || cafe.loyaltyMode === "POINTS") {
     const tabs = [
       ["rewards",hybrid?"Loyalty":"Rewards",hybrid?"الولاء":"المكافآت",Gift], ["business","Business","النشاط",Store],
       ["brand","Appearance","المظهر",Palette], ["branches","Branches","الفروع",MapPin],
       ["birthdays","Birthdays","أعياد الميلاد",Cake], ["team","Staff","الموظفون",Users],
       ["feedback","Feedback","التقييمات",MessageCircle], ["account","Account","الحساب",CreditCard],
     ] as const;
-    return <div dir={dir} className="min-w-0 space-y-5 text-foreground">
+    return <div data-louran-panel={louran || undefined} dir={dir} className="min-w-0 space-y-5 text-foreground">
       <header><p className="text-sm text-muted-foreground">{cafe.name}</p>
         <h1 className="text-3xl font-semibold tracking-tight">{arabic ? "الإعدادات" : "Settings"}</h1>
       </header>
@@ -53,8 +54,8 @@ export default function SettingsPage() {
         </button>)}
       </nav>
       {hybrid&&<div hidden={tab!=="rewards"}><Hybrid initial="Settings"/></div>}
-      {!pharmacy&&!hybrid && <div hidden={tab !== "rewards"}><PointsDashboard view="rewards"/></div>}
-      {!hybrid&&<div hidden={!["business","brand","feedback"].includes(tab)}><CafeSettingsForm panel={tab}/></div>}
+      {!pharmacy&&!hybrid&&!louran && <div hidden={tab !== "rewards"}><PointsDashboard view="rewards"/></div>}
+      {!hybrid&&<div hidden={!(louran ? ["rewards","business","brand","feedback"] : ["business","brand","feedback"]).includes(tab)}><CafeSettingsForm panel={louran && tab==="rewards" ? "stamps" : tab}/></div>}
       <div hidden={tab !== "branches"}>{(!hybrid||tab==="branches")&&<StoreLocations key={cafe.id}/>}</div>
       <div hidden={tab !== "birthdays"}>{!hybrid&&cafe.businessType !== "PHARMACY" && <BirthdayRewardsSettings/>}</div>
       <div hidden={tab !== "team"}>{(!hybrid||tab==="team")&&<StaffManagementPanel endpoint="/api/cafe/staff" title={arabic ? "الموظفون ونشاط الكاشير" : "Staff & cashier activity"}/>}</div>

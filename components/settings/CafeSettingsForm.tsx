@@ -602,7 +602,7 @@ export default function CafeSettingsForm({ panel }: { panel?: string }) {
           {saveControls("branding", "Save appearance")}
         </form>
 
-        <form hidden={!!panel && panel !== "business"} onSubmit={(event) => handleSubmit(event, "loyalty")}
+        <form hidden={!!panel && panel !== (cafe.slug === "mr-louran" && cafe.loyaltyMode === "STAMPS" ? "stamps" : "business")} onSubmit={(event) => handleSubmit(event, "loyalty")}
           className="border p-5 sm:p-7"
           style={cardStyle}
         >
