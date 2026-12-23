@@ -190,6 +190,19 @@ export async function GET(request: NextRequest) {
     const { startOfMonth, startOfNextMonth } =
       getCurrentMonthRange(timeZone);
 
+    const showRevenue = isBarberSummary && authData.cafe.slug === "mr-louran" &&
+      authData.user.role === "CAFE_ADMIN";
+    const revenueFor = async (range?: { gte: Date; lt: Date }) => {
+      const result = await prisma.stampTransaction.aggregate({
+        where: {
+          cafeId, type: "ADD", purchaseAmount: { not: null },
+          ...(range ? { createdAt: range } : {}),
+        },
+        _sum: { purchaseAmount: true },
+      });
+      return result._sum.purchaseAmount?.toFixed(2) ?? "0.00";
+    };
+
     const [
       totalMembers,
       newMembersToday,
@@ -199,6 +212,7 @@ export async function GET(request: NextRequest) {
       ratingGroups,
       recentRatings,
       recentFeedback,
+      revenue,
     ] = await Promise.all([
       prisma.customer.count({
         where: {
@@ -312,6 +326,11 @@ export async function GET(request: NextRequest) {
           },
         },
       }),
+      showRevenue ? Promise.all([
+        revenueFor({ gte: startOfToday, lt: startOfTomorrow }),
+        revenueFor({ gte: startOfMonth, lt: startOfNextMonth }),
+        revenueFor(),
+      ]) : null,
     ]);
 
     const ratingBreakdown = {
@@ -345,6 +364,7 @@ export async function GET(request: NextRequest) {
     );
 
     return NextResponse.json({
+      ...(revenue ? { revenue: { today: revenue[0], month: revenue[1], total: revenue[2] } } : {}),
       totalMembers,
       newMembersToday,
       activeMembersThisMonth: activeMemberGroups.length,

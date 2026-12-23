@@ -37,6 +37,7 @@ type RecentRating = {
 };
 
 type AnalyticsData = {
+  revenue?: { today: string; month: string; total: string };
   totalMembers: number;
   newMembersToday: number;
   activeMembersThisMonth: number;
@@ -71,7 +72,7 @@ function formatRatingDate(value: string) {
 }
 
 export default function BarberAnalytics() {
-  const { t } = useBeLoyalLanguage();
+  const { t, arabic } = useBeLoyalLanguage();
   const { cafe, theme } = useCafeTheme();
   const cachedData =
     barberAnalyticsCache?.businessId === cafe.id
@@ -235,6 +236,22 @@ export default function BarberAnalytics() {
         </button>
       </div>
 
+        {cafe.slug === "mr-louran" && data.revenue && (
+          <article dir={arabic ? "rtl" : "ltr"} className="mb-4 rounded-[22px] border border-[#594930] bg-linear-to-br from-[#211d15] to-black p-5">
+            <h2 className="font-serif text-2xl text-[#f2d6a2]">{arabic ? "الإيرادات المسجلة" : "Recorded revenue"}</h2>
+            <p className="mt-1 text-xs text-[#cec4b4]">{arabic ? "مبالغ الزيارات المسجلة بالجنيه المصري" : "Visit amounts entered in BeLoyal · EGP"}</p>
+            <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
+              {([["today","Today","اليوم"],["month","This month","هذا الشهر"],["total","All time","الإجمالي"]] as const).map(([key,en,ar]) => (
+                <div key={key} className="last:col-span-2 sm:last:col-span-1">
+                  <dt className="text-sm text-[#dac8a7]">{arabic ? ar : en}</dt>
+                  <dd className="mt-1 wrap-anywhere text-xl font-semibold tabular-nums text-white sm:text-2xl">
+                    {Number(data.revenue?.[key]).toLocaleString(arabic ? "ar-EG" : "en-GB", { maximumFractionDigits: 2 })}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </article>
+        )}
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {cards.map((card) => {
           const Icon = card.icon;

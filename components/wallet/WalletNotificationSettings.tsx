@@ -104,7 +104,7 @@ export default function WalletNotificationSettings({ cafeId, section, manageLoca
       <span className="block font-medium">{item.label}</span>
       <textarea dir="auto" rows={3} maxLength={100} disabled={saving} className="w-full rounded-xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#fff)] p-3" value={data.settings[item.key] ?? DEFAULT_PHARMACY_MESSAGES[item.key]} onChange={event => edit(item.key, event.target.value)} />
       <span className="block text-xs opacity-75">{item.help}</span>
-    </label>)}</div>}{!pharmacyMode && !points && <div className="mt-6 grid gap-5 xl:grid-cols-3">{([
+    </label>)}</div>}{!pharmacyMode && !points && section !== "nearby" && <div className="mt-6 grid gap-5 xl:grid-cols-3">{([
       { key: "stampSuffix", label: "After a stamp", placeholder: "Thanks for your visit", ready: false, reset: false },
       { key: "rewardSuffix", label: "When a reward is ready", placeholder: "Your next treat is on us 🎉", ready: true, reset: false },
       { key: "resetSuffix", label: "When the card starts over", placeholder: "A fresh start towards your next reward ✨", ready: false, reset: true },
