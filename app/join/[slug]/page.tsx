@@ -39,6 +39,7 @@ export default async function JoinPage({
     },
     select: {
       id: true,
+      createdAt: true,
       name: true,
       slug: true,
       businessType: true,
@@ -109,13 +110,15 @@ export default async function JoinPage({
     }
   }
 
+  // Keep existing custom enrollment pages on their previous flow.
+  const guidedJoin = cafe.createdAt >= new Date("2026-12-25T22:00:00Z");
   if(cafe.loyaltyMode==="HYBRID"){
     const r=rulesSchema.parse((await prisma.hybridConfig.findUniqueOrThrow({where:{cafeId:cafe.id}})).rules)
     const {paper,ink,accent}=r.standard
     const theme={...businessTheme,border:accent+"60",accentSoft:accent+"24",primary:ink,secondary:accent,accent:ink,foreground:ink,surface:paper,light:true,background:paper,shellBackground:paper,textMuted:ink,textPrimary:ink,textSecondary:ink,inputBackground:"#ffffff",inputBorder:accent,surfaceRaised:paper,buttonText:paper,accentForeground:paper}
     const oja = r.standard.logo === "/brands/oja/logo.jpg";
     return <main className="club-join" data-loyalty-join style={{...dashboardThemeVariables(theme),background:oja?`radial-gradient(ellipse at 50% 0%,#f2efdb 0%,${paper} 64%)`:paper,color:ink,minHeight:"100dvh",padding:"16px 20px 40px"}}><div style={{maxWidth:oja?500:430,margin:"auto"}}>
-    <JoinForm hybrid club={{standard:r.standard,gold:r.gold,branch:branch?.name}} cafeSlug={slug} locationId={locationId} cafeName={cafe.name} businessType={cafe.businessType} theme={theme} rewardTarget={r.target} rewardName={r.milestones.find(m => m.enabled && m.stamp === r.target)?.name??"Stamp reward"}/></div></main>
+    <JoinForm guidedJoin={guidedJoin} hybrid club={{standard:r.standard,gold:r.gold,branch:branch?.name}} cafeSlug={slug} locationId={locationId} cafeName={cafe.name} businessType={cafe.businessType} theme={theme} rewardTarget={r.target} rewardName={r.milestones.find(m => m.enabled && m.stamp === r.target)?.name??"Stamp reward"}/></div></main>
   }
   return (
     <main data-loyalty-join className="min-h-dvh px-3 py-4 min-[380px]:px-4 sm:px-6 sm:py-10"
@@ -168,6 +171,7 @@ export default async function JoinPage({
           <div className={`px-4 pb-6 pt-5 min-[380px]:px-5 sm:px-6 ${gourmeal || alma || louran ? "" : "border-t"}`}
             style={{ borderColor: businessTheme.border }}>
             <JoinForm
+              guidedJoin={guidedJoin}
               cafeSlug={cafe.slug}
               locationId={locationId}
               cafeName={louran ? LOURAN_NAME : cafe.name}

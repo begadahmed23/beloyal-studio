@@ -364,3 +364,15 @@ main[data-loyalty-join]:has(> .louran-join) {
 }
 [data-louran-panel] nav button { border-radius:16px; min-height:54px }
 [data-louran-panel] nav button svg { flex-shrink:0 }
+
+.business-enroll.oja-enroll > div:first-child { position:static; margin-bottom:16px }
+.business-enroll .oja-start button:first-child,
+.business-enroll .oja-modal form button[type=submit] {
+  background:var(--join-primary)!important;
+  color:var(--join-button-text)!important;
+}
+.business-enroll .oja-modal { background:white; color:#202124; color-scheme:light }
+.business-enroll .oja-modal .oja-line input:not([type=checkbox]) { color:#202124!important }
+.business-enroll .oja-modal .oja-line label,
+.business-enroll .oja-modal label:has(input[type=checkbox]) { color:#313337!important }
+.business-enroll .oja-modal .oja-progress i[data-done=true] { background:#272727 }
