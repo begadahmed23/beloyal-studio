@@ -71,6 +71,8 @@ const nearbyMessageSchema = z.object({
     latitude: z.number().min(-90).max(90),
     longitude: z.number().min(-180).max(180),
     previousMessage: suffix,
+    mapsUrl: z.string().trim().min(1).max(1200).optional(),
+    previousUrl: z.string().max(1200).optional(),
     message: nearbyMessage,
   }).strict()).min(1).max(10).refine(edits => new Set(edits.map(edit => edit.index)).size === edits.length),
 }).strict();
@@ -92,6 +94,7 @@ async function handle(request: NextRequest) {
   if (typeof cafeId !== "string" || (!auth.isSuperAdmin && cafeId !== auth.cafeId)) return json({ message: "Business access denied." }, 403);
   const cafe = await prisma.cafe.findFirst({ where: { id: cafeId, isActive: true } });
   if (!cafe) return json({ message: "Active business not found." }, 404);
+  const canEditPin = cafe.id === "cmy4wd4wq0000l908syn4o27p" && cafe.businessType === "BARBERSHOP";
   if (request.method === "PATCH") {
     const parsed = nearbyMessageSchema.safeParse(body);
     if (!parsed.success) return json({ message: "Enter a nearby message of 1–100 characters." }, 400);
@@ -100,16 +103,28 @@ async function handle(request: NextRequest) {
     const locations = configuredWalletLocations(current);
     const edits = new Map(parsed.data.edits.map(edit => [edit.index, edit]));
     for (const [index, edit] of edits) {
+      if (edit.mapsUrl && !canEditPin) return json({message:"Location is managed by BeLoyal Studio."},403);
       const location = locations[index];
-      if (!location || location.name !== edit.name || location.latitude !== edit.latitude ||
+      if (!location || (edit.mapsUrl && edit.previousUrl !== (location.mapsUrl ?? "")) || location.name !== edit.name || location.latitude !== edit.latitude ||
         location.longitude !== edit.longitude || location.message.trim() !== edit.previousMessage) {
         return json({ message: "Nearby settings changed. Refresh the page and try again." }, 409);
       }
     }
-    if (current && parsed.data.edits.some(edit => edit.message !== edit.previousMessage)) {
+    if (current && parsed.data.edits.some(edit => edit.mapsUrl || edit.message !== edit.previousMessage)) {
+      const pins = new Map<number, {mapsUrl:string; latitude:number; longitude:number}>();
+      for (const [index, edit] of edits) {
+        if (!edit.mapsUrl) continue;
+        if (!current.nearbyLocations) return json({message:"Refresh the branch list."},409);
+        try {
+          const point = await resolveMapsLink(edit.mapsUrl);
+          pins.set(index, {mapsUrl:edit.mapsUrl, ...point});
+        } catch {
+          return json({message:"Use a Google Maps link with an exact pin."},400);
+        }
+      }
       const settings = current.nearbyLocations
         ? { ...current, nearbyLocations: locations.map((location, index) => ({
-            ...location, message: edits.get(index)?.message ?? location.message,
+            ...location, ...pins.get(index), message: edits.get(index)?.message ?? location.message,
           })) }
         : { ...current, nearbyMessage: edits.get(0)?.message ?? current.nearbyMessage };
       if (!await saveWalletNotificationSettings(cafeId, settings, cafe.updatedAt)) {
@@ -144,7 +159,7 @@ async function handle(request: NextRequest) {
       scheduleBusinessWalletUpdate(cafeId);
     }
   }
-  return json({ points: cafe.loyaltyMode === "POINTS", firey: cafe.slug === "firey-nash",
+  return json({ canEditPin, points: cafe.loyaltyMode === "POINTS", firey: cafe.slug === "firey-nash",
     pharmacyGoogleNoticesEnabled: cafe.businessType === "PHARMACY" && process.env.PHARMACY_GOOGLE_GENERIC_NOTICES === "true" && googleWalletEnabled(), settings: { ...(cafe.businessType === "PHARMACY" ? DEFAULT_PHARMACY_MESSAGES : {}), ...(await getWalletNotificationSettings(cafeId) ?? DEFAULT_WALLET_NOTIFICATIONS) }, rewardName: getRewardName(cafe), target: getLoyaltyProgressTarget(cafe) });
 }
 async function respond(request: NextRequest) {

@@ -5,7 +5,7 @@ import { ActionButton } from "@/components/ui/action-button";
 import { Bell, Loader2, LockKeyhole, Save } from "lucide-react";
 import { pointsChangeMessage, configuredWalletLocations, walletNotificationPreview, DEFAULT_PHARMACY_MESSAGES, type WalletLocation, type WalletNotificationSettings } from "@/lib/wallet/notification-text";
 
-type Data = { points?: boolean; firey?: boolean; settings: WalletNotificationSettings; rewardName: string; target: number; pharmacyGoogleNoticesEnabled?: boolean };
+type Data = { canEditPin?: boolean; points?: boolean; firey?: boolean; settings: WalletNotificationSettings; rewardName: string; target: number; pharmacyGoogleNoticesEnabled?: boolean };
 export default function WalletNotificationSettings({ cafeId, section, manageLocation = false, editNearbyMessages = false, pointsMode = false, pharmacyMode = false }: {
   cafeId: string;
   section?: string;
@@ -15,6 +15,7 @@ export default function WalletNotificationSettings({ cafeId, section, manageLoca
   pharmacyMode?: boolean;
 }) {
   const { t, arabic } = useBeLoyalLanguage();
+  const [pinDrafts, setPinDrafts] = useState<Record<number,string>>({});
   const [nearbyDrafts, setNearbyDrafts] = useState<Record<number, string>>({});
   const [data, setData] = useState<Data | null>(null);
   const points = pointsMode || data?.points;
@@ -48,14 +49,16 @@ export default function WalletNotificationSettings({ cafeId, section, manageLoca
   }
   const locations = configuredWalletLocations(data?.settings);
   const nearbyEdits = locations.flatMap((location, index) => {
-    const message = nearbyDrafts[index]?.trim();
-    if (message === undefined || message === location.message.trim()) return [];
+    const message = (nearbyDrafts[index] ?? location.message).trim();
+    const mapsUrl = data?.canEditPin ? pinDrafts[index]?.trim() : undefined;
+    const changed = mapsUrl !== undefined && mapsUrl !== (location.mapsUrl ?? "");
+    if (!changed && message === location.message.trim()) return [];
     return [{ index, name: location.name, latitude: location.latitude, longitude: location.longitude,
-      previousMessage: location.message, message }];
+      ...(changed ? {mapsUrl,previousUrl:location.mapsUrl ?? ""} : {}), previousMessage: location.message, message }];
   });
 
   async function saveNearbyMessages() {
-    if (!data || savingRef.current || !nearbyEdits.length || nearbyEdits.some(edit => !edit.message)) return;
+    if (!data || savingRef.current || !nearbyEdits.length || nearbyEdits.some(edit => !edit.message || edit.mapsUrl === "")) return;
     savingRef.current = true;
     setSaving(true);
     setError("");
@@ -77,6 +80,7 @@ export default function WalletNotificationSettings({ cafeId, section, manageLoca
         },
       });
       setNearbyDrafts({});
+      setPinDrafts({});
       setStatus(t("Nearby messages saved. Existing passes will refresh automatically."));
     } catch (reason) {
       setError(reason instanceof Error ? t(reason.message) : t("Could not save."));
@@ -147,7 +151,19 @@ export default function WalletNotificationSettings({ cafeId, section, manageLoca
         </div>
         <p className="text-sm text-[var(--wallet-muted,#71717a)]">{t("Wallet may show a saved card near a branch, depending on device permissions. Apple Wallet uses your wording. Google Wallet chooses its own wording.")}</p>
         {locations.map((location, index) => (
-          <label key={index} className="block text-sm font-semibold">
+          <div key={index}>
+          {data.canEditPin && <label className="mb-3 block text-sm font-semibold">
+            {arabic ? "رابط الفرع على خرائط جوجل" : "Branch Google Maps link"}
+            <input type="url" dir="ltr" maxLength={1200} disabled={saving}
+              value={pinDrafts[index] ?? location.mapsUrl ?? ""}
+              onChange={event => {
+                const value = event.target.value;
+                setPinDrafts(previous => ({...previous, [index]:value}));
+                setStatus("");
+              }}
+              className="mt-2 min-h-12 w-full rounded-xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] px-3 text-base sm:text-sm" />
+          </label>}
+          <label className="block text-sm font-semibold">
             {location.name}
             <input type="text" dir="auto" maxLength={100} disabled={saving}
               value={nearbyDrafts[index] ?? location.message}
@@ -162,11 +178,12 @@ export default function WalletNotificationSettings({ cafeId, section, manageLoca
               <span dir="auto" className="block break-words">{nearbyDrafts[index] ?? location.message}</span>
             </span>
           </label>
+          </div>
         ))}
         {locations.length > 0 && <button type="button" onClick={saveNearbyMessages}
-          disabled={saving || !nearbyEdits.length || nearbyEdits.some(edit => !edit.message)}
+          disabled={saving || !nearbyEdits.length || nearbyEdits.some(edit => !edit.message || edit.mapsUrl === "")}
           className="min-h-11 rounded-xl border border-[var(--wallet-border,#e4e4e7)] px-4 text-sm font-medium disabled:opacity-50">
-          {t("Save nearby messages")}
+          {data.canEditPin ? (arabic ? "حفظ الموقع والرسالة" : "Save location and message") : t("Save nearby messages")}
         </button>}
       </div>
     )}
