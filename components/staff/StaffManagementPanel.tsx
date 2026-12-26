@@ -2,6 +2,7 @@
 
 import { isStrongPassword, passwordRequirements } from "@/lib/auth/password-policy";
 import {
+  Eye, EyeOff,
   Activity,
   CheckCircle2,
   LoaderCircle,
@@ -93,6 +94,33 @@ function formatDateTime(value: string | null) {
   }).format(date);
 }
 
+function StaffPasswordInput({ className, ...props }: React.ComponentPropsWithRef<"input">) {
+  const { arabic } = useBeLoyalLanguage();
+  const [visible, setVisible] = useState(false);
+  const Icon = visible ? EyeOff : Eye;
+  const label = visible ? (arabic ? "إخفاء كلمة المرور" : "Hide password")
+    : (arabic ? "إظهار كلمة المرور" : "Show password");
+  return (
+    <div className="relative min-w-0" onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setVisible(false);
+    }}>
+      <input {...props} type={visible ? "text" : "password"} autoComplete="new-password"
+        spellCheck={false} autoCapitalize="none" autoCorrect="off"
+        className={`w-full min-w-0 ps-3 pe-12 ${className ?? ""}`} />
+      <button type="button" title={label} aria-label={label}
+        onMouseDown={event => event.preventDefault()}
+        onClick={event => {
+          if (!event.currentTarget.parentElement?.contains(document.activeElement)) event.currentTarget.focus();
+          setVisible(value => !value);
+        }}
+        className="absolute inset-y-0 end-0 grid w-11 place-items-center rounded-lg focus-visible:outline-2"
+        style={{color:props.style?.color ?? "#44444A"}}>
+        <Icon size={19} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 export default function StaffManagementPanel({
   endpoint,
   canCreateAdmins = false,
@@ -125,7 +153,7 @@ export default function StaffManagementPanel({
   const emailField = useRef<HTMLInputElement>(null);
   const passwordField = useRef<HTMLInputElement>(null);
   const confirmationField = useRef<HTMLInputElement>(null);
-  const [showPasswords, setShowPasswords] = useState(false);
+  const [passwordVersion, setPasswordVersion] = useState(0);
   const [role, setRole] =
     useState<Role>("CASHIER");
   const selectingCashier = !canCreateAdmins || role === "CASHIER";
@@ -323,6 +351,7 @@ export default function StaffManagementPanel({
       if (emailField.current) emailField.current.value = "";
       if (passwordField.current) passwordField.current.value = "";
       if (confirmationField.current) confirmationField.current.value = "";
+      setPasswordVersion(v => v + 1);
       setRole("CASHIER");
       setLocationId("");
       setSuccess("Account created successfully.");
@@ -613,24 +642,12 @@ export default function StaffManagementPanel({
             }}
           />
 
-          <input
-            type={showPasswords ? "text" : "password"}
-            ref={passwordField}
-            autoComplete="new-password" placeholder="Temporary password"
-            className={`h-11 border px-3 text-base outline-none sm:text-sm ${
-              themed
-                ? ""
-                : "rounded-xl border-black/[0.10] bg-white"
-            }`}
-            style={{
-              ...inputStyle,
-              borderRadius: themed
-                ? theme!.radiusMedium
-                : undefined,
-            }}
-          />
-
-          <input ref={confirmationField} type={showPasswords ? "text" : "password"} autoComplete="new-password" placeholder="Confirm temporary password" className="h-11 rounded-xl border border-black/10 px-3 text-base" style={inputStyle} />
+          <StaffPasswordInput key={`password-${passwordVersion}`} ref={passwordField}
+            placeholder={arabic ? "كلمة المرور المؤقتة" : "Temporary password"}
+            className="h-11 rounded-xl border border-black/10 text-base sm:text-sm" style={inputStyle} />
+          <StaffPasswordInput key={`confirmation-${passwordVersion}`} ref={confirmationField}
+            placeholder={arabic ? "تأكيد كلمة المرور المؤقتة" : "Confirm temporary password"}
+            className="h-11 rounded-xl border border-black/10 text-base sm:text-sm" style={inputStyle} />
           {canCreateAdmins ? (
             <select
               value={role}
@@ -727,7 +744,7 @@ export default function StaffManagementPanel({
           }`}
           style={mutedStyle}
         >
-          <button type="button" onClick={() => setShowPasswords(v => !v)} className="underline mr-2">{showPasswords ? "Hide passwords" : "Show passwords"}</button> {passwordRequirements}
+          {passwordRequirements}
         </p>
       </div>
 
@@ -891,15 +908,13 @@ export default function StaffManagementPanel({
                     </p>
 
                     <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                      <input
-                        type={showPasswords ? "text" : "password"}
+                      <StaffPasswordInput
                         name="staffNewPassword" autoComplete="new-password" placeholder="New password"
-                        className="h-10 rounded-lg border border-black/[0.10] bg-white px-3 text-base outline-none sm:text-xs"
+                        className="h-10 rounded-lg border border-black/[0.10] bg-white text-base text-zinc-900 sm:text-xs"
                       />
-                      <input
-                        type={showPasswords ? "text" : "password"}
+                      <StaffPasswordInput
                         name="staffConfirmPassword" autoComplete="new-password" placeholder="Confirm password"
-                        className="h-10 rounded-lg border border-black/[0.10] bg-white px-3 text-base outline-none sm:text-xs"
+                        className="h-10 rounded-lg border border-black/[0.10] bg-white text-base text-zinc-900 sm:text-xs"
                       />
                     </div>
 
