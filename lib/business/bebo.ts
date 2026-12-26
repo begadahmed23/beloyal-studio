@@ -13,7 +13,7 @@ export function beboStrip(stamps: number, target: number) {
     const earned = i < filled;
     return `<g transform="translate(${x} 61.5)">
       <circle r="${r}" fill="${earned ? '#fff' : '#19191b'}" stroke="${earned ? '#fff':'#77777a'}" stroke-width="1"/>
-      <g transform="scale(${r/22}) translate(-12 -12)">${earned ? '<path d="M4 12l5 5L20 6" fill="none" stroke="#121214" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' : scissorsArtwork('#f3f3f4')}</g>
+      <g transform="scale(${r/22}) translate(-12 -12)">${scissorsArtwork(earned ? '#121214' : '#f3f3f4')}</g>
     </g>`;
   }).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369" viewBox="0 0 375 123">
