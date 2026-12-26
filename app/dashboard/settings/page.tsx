@@ -42,7 +42,7 @@ export default function SettingsPage() {
       ["birthdays","Birthdays","أعياد الميلاد",Cake], ["team","Staff","الموظفون",Users],
       ["feedback","Feedback","التقييمات",MessageCircle], ["account","Account","الحساب",CreditCard],
     ] as const;
-    return <div data-louran-panel={stamps || undefined} dir={dir} className="min-w-0 space-y-5 text-foreground">
+    return <div data-louran-panel={louran || undefined} dir={dir} className="min-w-0 space-y-5 text-foreground">
       <header><p className="text-sm text-muted-foreground">{cafe.name}</p>
         <h1 className="text-3xl font-semibold tracking-tight">{arabic ? "الإعدادات" : "Settings"}</h1>
       </header>

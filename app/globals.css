@@ -376,3 +376,18 @@ main[data-loyalty-join]:has(> .louran-join) {
 .business-enroll .oja-modal .oja-line label,
 .business-enroll .oja-modal label:has(input[type=checkbox]) { color:#313337!important }
 .business-enroll .oja-modal .oja-progress i[data-done=true] { background:#272727 }
+
+main[data-loyalty-join][data-bebo] {
+  display:flex; flex-direction:column; min-height:100dvh;
+  font-family:system-ui,sans-serif; padding: max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));
+}
+main[data-bebo] > div { margin:auto; width:100%; max-width:404px }
+main[data-bebo] > div > section { position:relative; box-shadow:0 18px 45px #19191912; border-radius:28px }
+main[data-bebo] header { padding-top:clamp(42px,7dvh,62px) }
+main[data-bebo] header img { width:clamp(146px,24dvh,198px); height:auto; max-width:65% }
+main[data-bebo] .business-enroll { position:static }
+main[data-bebo] .business-enroll > div:first-child { position:absolute; inset-inline-end:14px; top:10px; margin:0 }
+main[data-bebo] .business-enroll > .text-center > p:first-child { font-size:11px; text-transform:uppercase; letter-spacing:.15em; font-weight:600 }
+main[data-bebo] .business-enroll:dir(rtl) > .text-center > p:first-child { letter-spacing:normal }
+main[data-bebo] .business-enroll .oja-start { margin-top:20px; padding-top:18px; border-color:#ddd }
+main[data-bebo] .business-enroll .oja-start button:last-child { min-height:40px }

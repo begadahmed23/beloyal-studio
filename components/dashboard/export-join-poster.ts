@@ -14,7 +14,7 @@ export async function exportJoinPoster(
   tagline: string,
   progress: string,
   reward: string,
-  brand?: "oja" | "mb-vape" | "gourmeal" | "firey-nash" | "black-gold",
+  brand?: "bebo" | "oja" | "mb-vape" | "gourmeal" | "firey-nash" | "black-gold",
 ): Promise<Blob> {
   const qr = poster.querySelector("svg");
   const modules = qr?.viewBox.baseVal.width;
@@ -42,7 +42,25 @@ export async function exportJoinPoster(
 
   const logo = poster.querySelector("img");
   if (logo) await logo.decode().catch(() => {});
-  if (brand === "oja") {
+  if (brand === "bebo") {
+    if (!logo?.naturalWidth) throw new Error("BEBO logo unavailable");
+    context.fillStyle = "#101011";
+    context.fillRect(0,0,420,720);
+    context.fillStyle = "white";
+    context.beginPath();
+    context.roundRect(16,16,388,584,22);
+    context.fill();
+    context.drawImage(logo,128,32,164,114);
+    text(tagline,169,12,600,"#555");
+    context.fillStyle="#ccc";
+    context.fillRect(60,191,300,1);
+    text("S C A N   T O   J O I N",219,14,700);
+    text(progress,524,16,500,"#525252");
+    context.font="bold 29px Georgia, serif";
+    context.fillStyle="#111";
+    context.fillText(reward || "Member rewards",210,560,330);
+    drawJoinPosterCredit(context,210,632,"#fff","#bcbcbc");
+  } else if (brand === "oja") {
     if (!logo?.naturalWidth) throw new Error("OJA wordmark unavailable.");
     const bg = context.createLinearGradient(0, 0, 420, 720);
     bg.addColorStop(0, "#244A3B");
@@ -156,12 +174,12 @@ export async function exportJoinPoster(
   }
 
   // Use whole output pixels per module. The Firey Nash panel reserves four white modules per side.
-  const pixelsPerModule = Math.floor(scale * (brand === "oja" ? Math.min(242 / modules, 294 / (modules + 8)) : brand === "firey-nash" || brand === "black-gold" ? Math.min(210 / modules, 244 / (modules + 8)) : 210 / modules));
+  const pixelsPerModule = Math.floor(scale * (brand === "bebo" ? Math.min(222/modules,264/(modules+8)) : brand === "oja" ? Math.min(242 / modules, 294 / (modules + 8)) : brand === "firey-nash" || brand === "black-gold" ? Math.min(210 / modules, 244 / (modules + 8)) : 210 / modules));
   const qrSize = modules * pixelsPerModule;
   context.save();
   context.setTransform(pixelsPerModule, 0, 0, pixelsPerModule,
     Math.floor((canvas.width - qrSize) / 2),
-    brand ? Math.floor((({ oja: 388, gourmeal: 378, "mb-vape": 363, "firey-nash": 351, "black-gold": 390 })[brand]) * scale - qrSize / 2) : 251 * scale);
+    brand ? Math.floor((({ bebo: 367, oja: 388, gourmeal: 378, "mb-vape": 363, "firey-nash": 351, "black-gold": 390 })[brand]) * scale - qrSize / 2) : 251 * scale);
   context.fillStyle = brand === "oja" ? "#183A30" : brand === "gourmeal" ? GOURMEAL.green : "#111";
   context.fill(new Path2D(path));
   context.restore();

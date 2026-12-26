@@ -6,6 +6,7 @@ import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { CheckCircle2, Clock3, LoaderCircle, X } from "lucide-react";
 import { loyaltyScanValue, rewardScanValue } from "@/lib/business/loyalty-scan";
+import { isBebo } from "@/lib/business/bebo";
 import QRCode from "react-qr-code";
 
 type QrCodeModalProps = {
@@ -341,7 +342,10 @@ export default function QrCodeModal({
         </button>
 
         <div className="relative text-center">
-          {isLoretto ? (
+          {isBebo({businessType,slug:cafeSlug}) ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src="/brands/bebo/logo.png" alt="BEBO Barbershop" className="mx-auto h-20 w-auto rounded-md" />
+          ) : isLoretto ? (
             <div className="mx-auto inline-flex flex-col items-end" aria-label="LORETTO">
               <div className="flex items-baseline font-serif text-[2.4rem] font-bold uppercase leading-none tracking-[0.02em]" style={{ color: textPrimary }}>
                 <span>L</span>
