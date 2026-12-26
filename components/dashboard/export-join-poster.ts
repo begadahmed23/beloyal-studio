@@ -47,8 +47,12 @@ export async function exportJoinPoster(
     // The supplied logo already includes the full BEBO Barbershop name.
     context.drawImage(logo, 99, 40, 222, 154);
     if (tagline !== "Member rewards") text(tagline, 220, 14, 500, "#555");
-    text("Scan to join", 586, 25, 600);
-    text("Powered by getbeloyal.app", 677, 12, 400, "#676767");
+    text("Scan to join", 573, 25, 600);
+    text([progress, reward].join(" "), 610, 17, 500, "#444");
+    context.fillStyle = "#080808";
+    context.fillRect(0, 652, POSTER_WIDTH, POSTER_HEIGHT - 652);
+    text("Powered by BeLoyal", 676, 15, 600, "#fff");
+    text("getbeloyal.app", 698, 12, 400, "#ccc");
   } else if (brand === "oja") {
     if (!logo?.naturalWidth) throw new Error("OJA wordmark unavailable.");
     const bg = context.createLinearGradient(0, 0, 420, 720);
