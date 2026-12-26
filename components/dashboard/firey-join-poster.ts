@@ -1,8 +1,8 @@
 import { drawJoinPosterCredit } from "./join-poster-credit";
 
 export const fireyJoinPosterCopy = {
-  title: "Collect your Flames",
-  instruction: "Scan to join and start earning.",
+  title: "Unlock rewards.",
+  instruction: "Scan to join and start collecting.",
 };
 
 export function drawFireyJoinPoster(ctx: CanvasRenderingContext2D, wordmark: HTMLImageElement, branch: string) {

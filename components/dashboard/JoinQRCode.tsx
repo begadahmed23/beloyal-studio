@@ -15,7 +15,6 @@ import { BLACK_GOLD_THEME, BLACK_GOLD_COLORS, LOURAN_CREST_PATH, LOURAN_LOGO_PAT
 import { isMbVape, MB_VAPE_LOGO_URL } from "@/lib/business/mb-vape";
 import { isGourmeal } from "@/lib/business/gourmeal";
 import { fireyNashBrand } from "@/lib/business/points";
-import { getLoyaltyProgressTarget } from "@/lib/business/loyalty-target";
 import { useCafeTheme } from "@/components/theme/CafeThemeProvider";
 
 import { exportJoinPoster, POSTER_HEIGHT, POSTER_WIDTH } from "./export-join-poster";
@@ -37,13 +36,11 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
   const posterLogoUrl = oja ? "/brands/oja/logo.jpg" : logoUrl === `https://getbeloyal.app${LOURAN_LOGO_PATH}` ? LOURAN_CREST_PATH : logoUrl;
   const isBarbershop = cafe.businessType === "BARBERSHOP";
 
-  const tagline = location?.name ?? (bebo ? "MEMBERSHIP" : firey || gourmeal ? "Loyalty card" : isBarbershop ? "Sharp style. Loyal clients." : cafe.businessType === "CAFE" ? "Let coffee connect us" : "Member rewards");
+  const tagline = location?.name ?? (bebo ? "Member rewards" : firey || gourmeal ? "Loyalty card" : isBarbershop ? "Sharp style. Loyal clients." : cafe.businessType === "CAFE" ? "Let coffee connect us" : "Member rewards");
   const points = cafe.loyaltyMode === "POINTS";
-  const progress = bebo && !points ? `Complete ${getLoyaltyProgressTarget(cafe)} paid visits` : hybrid ? "Stamps for singles." : firey ? "" : points ? "Join the rewards program." : gourmeal ? `Collect ${getLoyaltyProgressTarget(cafe)} stamps.` : `Collect ${isBarbershop ? "visits" : "stamps"}.`;
-  const rewardName = cafe.rewardName?.trim() || "a reward";
-  const reward = bebo && !points ? rewardName : hybrid ? "Points for packages." : points ? "" : gourmeal && rewardName.toLowerCase() === "free drink"
-    ? "Get a free drink."
-    : mbVape ? `Earn ${/[.!?]$/.test(rewardName) ? rewardName : rewardName + "."}` : `Earn ${rewardName.toLowerCase()}.`;
+  // Printed posters must stay valid when the owner changes the offer.
+  const progress = hybrid ? "Earn with every visit." : points ? "Collect points." : "Collect stamps.";
+  const reward = "Unlock rewards.";
   const filename = gourmeal
     ? `Gourmeal-${tagline.replace(/[^\p{L}\p{N}]+/gu, "-")}-QR.png`
     : `${cafe.slug}${location ? `-${location.id}` : ""}-${isBarbershop ? "barber" : "loyalty"}-qr.png`;
@@ -91,7 +88,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
   const currentPreview = brandedPreview?.key === posterKey ? brandedPreview : null;
   const brandedPosterUrl = currentPreview?.url;
   const saveUrl = brand ? brandedPosterUrl : downloadUrl;
-  const posterAlt = oja ? `${cafe.name} · ${tagline}. Scan to join. Stamps for singles and points for packages.` : firey
+  const posterAlt = oja ? `${cafe.name} · ${tagline}. Scan to join. ${progress} ${reward}` : firey
     ? `${cafe.name} loyalty signup poster. ${tagline}. ${fireyJoinPosterCopy.title}. ${fireyJoinPosterCopy.instruction}`
     : `${cafe.name} loyalty signup poster. ${progress} ${reward} ${JOIN_POSTER_CREDIT.title} ${JOIN_POSTER_CREDIT.domain}.`;
 
