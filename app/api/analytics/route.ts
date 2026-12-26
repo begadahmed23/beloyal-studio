@@ -190,7 +190,7 @@ export async function GET(request: NextRequest) {
     const { startOfMonth, startOfNextMonth } =
       getCurrentMonthRange(timeZone);
 
-    const showRevenue = isBarberSummary && authData.cafe.slug === "mr-louran" &&
+    const showRevenue = isBarberSummary &&
       authData.user.role === "CAFE_ADMIN";
     async function revenueReport() {
       const [branches, rows] = await Promise.all([

@@ -55,9 +55,9 @@ export default function JoinForm({
 }: JoinFormProps) {
   const { t, dir, lang, arabic } = useBeLoyalLanguage();
   const router = useRouter();
-  const louran = cafeSlug === "mr-louran" && !hybrid && !pointsMode;
-  const reviewStep = louran ? 3 : 4;
-  const oja = louran || club?.standard.logo === "/brands/oja/logo.jpg";
+  const barberSteps = businessType === "BARBERSHOP" && !hybrid && !pointsMode;
+  const reviewStep = barberSteps ? 3 : 4;
+  const oja = barberSteps || club?.standard.logo === "/brands/oja/logo.jpg";
   const ojaPhoneRequired = cafeSlug === "oja" || cafeSlug === "oja-demo";
   const modal = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState(0);
@@ -194,7 +194,7 @@ export default function JoinForm({
     }
 
     if(guided && step<reviewStep){
-      if(!louran && cleanPhone && !/^01[0-9]{9}$/.test(cleanPhone))return setError(t("Please enter a valid 11-digit phone number."));
+      if(cafeSlug !== "mr-louran" && cleanPhone && !/^01[0-9]{9}$/.test(cleanPhone))return setError(t("Please enter a valid 11-digit phone number."));
       if(step===2 && (!birthday || isFutureBirthday(birthday)))return setError(t("Please select your birthday."));
       return move(step+1);
     }
@@ -296,20 +296,20 @@ export default function JoinForm({
     color: theme.textPrimary,
   };
 
-  const questions=louran
+  const questions=barberSteps
     ? arabic ? ["اسمك إيه؟","نتواصل معاك إزاي؟","عيد ميلادك إمتى؟","بياناتك صح؟"]
       : ["What’s your name?","What’s your number?","When’s your birthday?","Does this look right?"]
     : arabic
     ? ["اسمك إيه؟","نتواصل معاكي إزاي؟","عيد ميلادك إمتى؟","معاكي كود دعوة؟","كل حاجة تمام؟"]
     : ["What’s your name?","How can we reach you?","When’s your birthday?","Have a friend’s code?","Does this look right?"];
-  const SymbolIcon=guided ? (louran ? [UserRound,Phone,CakeSlice,Heart] : [UserRound,AtSign,CakeSlice,Gift,Heart])[step] : Phone;
+  const SymbolIcon=guided ? (barberSteps ? [UserRound,Phone,CakeSlice,Heart] : [UserRound,AtSign,CakeSlice,Gift,Heart])[step] : Phone;
   const questionBody=(<>
         {oja && <div className="oja-question">
           <div className="oja-ornament"><SymbolIcon size={27} strokeWidth={1.6}/><Sparkles size={17}/></div>
           <h2 id="oja-question" tabIndex={-1}>{guided?questions[step]:t("Open your existing card")}</h2>
           {!guided && <p>{t("Enter the phone number you used to create your card.")}</p>}
-          {guided && step===2 && <p>{arabic?(louran?"علشان نحتفل بعيد ميلادك.":"علشان نحتفل معاكي في عيد ميلادك."):"So we can celebrate your special day."}</p>}
-          {guided && !louran && step===3 && <p>{arabic?"اكتبي الكود أو الصقيه هنا.":"Type or paste the code below."}</p>}
+          {guided && step===2 && <p>{arabic?(barberSteps?"علشان نحتفل بعيد ميلادك.":"علشان نحتفل معاكي في عيد ميلادك."):"So we can celebrate your special day."}</p>}
+          {guided && !barberSteps && step===3 && <p>{arabic?"اكتبي الكود أو الصقيه هنا.":"Type or paste the code below."}</p>}
         </div>}
         {mode === "join" && (!guided || step===0) && (
           <div className={oja ? "oja-line" : undefined}>
@@ -410,16 +410,16 @@ export default function JoinForm({
           </div>
         )}
 
-        {guided && step===1 && <p className="oja-contact">{ojaPhoneRequired ? t("Your phone number is required to reopen your card later.") : arabic?(louran?"رقم الموبايل أو إنستجرام كفاية. بالموبايل تقدر تفتح الكارت تاني.":"رقم الموبايل أو إنستجرام كفاية. بالموبايل تقدري تفتحي الكارت تاني."):"Phone or Instagram is enough. Use your phone to reopen your card later."}</p>}
+        {guided && step===1 && <p className="oja-contact">{ojaPhoneRequired ? t("Your phone number is required to reopen your card later.") : arabic?(barberSteps?"رقم الموبايل أو إنستجرام كفاية. بالموبايل تقدر تفتح الكارت تاني.":"رقم الموبايل أو إنستجرام كفاية. بالموبايل تقدري تفتحي الكارت تاني."):"Phone or Instagram is enough. Use your phone to reopen your card later."}</p>}
         {guided && step===2 && (
           <label className="oja-birthday">
             <CalendarDays size={21} aria-hidden/>
             <span aria-hidden>{birthday
               ? new Intl.DateTimeFormat(arabic?"ar-EG":"en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(birthday))
-              : arabic?(louran?"اختار تاريخ ميلادك":"اختاري تاريخ ميلادك"):"Choose your birthday"}</span>
+              : arabic?(barberSteps?"اختار تاريخ ميلادك":"اختاري تاريخ ميلادك"):"Choose your birthday"}</span>
             <ChevronDown size={18} aria-hidden/>
             <input id="customer-birthday" name="birthday" type="date" autoComplete="bday" required
-              aria-label={arabic?(louran?"اختار تاريخ ميلادك":"اختاري تاريخ ميلادك"):"Choose your birthday"}
+              aria-label={arabic?(barberSteps?"اختار تاريخ ميلادك":"اختاري تاريخ ميلادك"):"Choose your birthday"}
               value={birthday} onChange={event=>setBirthday(event.target.value)}
               onClick={event=>{
                 const input=event.currentTarget;
@@ -514,7 +514,7 @@ export default function JoinForm({
       <form onSubmit={handleSubmit} className="space-y-5">
         {oja && <div className="oja-modal-bar">
           {guided && step>0 ? <button type="button" aria-label={arabic?"رجوع":"Back"} disabled={formBusy} onClick={()=>move(step-1)}><ArrowLeft size={19} className="rtl:rotate-180"/></button> : <span/>}
-          {guided ? <div className="oja-progress" aria-label={arabic?"خطوة "+(step+1)+" من "+(louran?"٤":"٥"):"Step "+(step+1)+" of "+questions.length}>
+          {guided ? <div className="oja-progress" aria-label={arabic?"خطوة "+(step+1)+" من "+(barberSteps?"٤":"٥"):"Step "+(step+1)+" of "+questions.length}>
             {questions.map((q,i)=><i key={q} data-done={step>=i}/>)}
           </div> : <span/>}
           <button type="button" disabled={formBusy} aria-label={arabic?"إغلاق":"Close"} onClick={()=>modal.current?.close()}><X size={18}/></button>
@@ -595,15 +595,15 @@ export default function JoinForm({
   return (
     <div className={oja?"oja-enroll":undefined} lang={lang} dir={dir}>
       <div className="mb-3 flex justify-end"><LanguageToggle /></div>
-      {louran && <div className="text-center">
-        <p className="text-xs tracking-wide text-[#d6be91]">{arabic?"مكافأة الزيارات":"Your visit reward"}</p>
-        <h2 className="mt-2 font-serif text-3xl text-[#f8e5bc]"><bdi>{rewardName}</bdi></h2>
-        <p className="mt-2 text-sm leading-6 text-[#d1c9bb]">{arabic ? `بعد ${loyaltyTarget} زيارات مدفوعة، استلم مكافأتك في الزيارة التالية.` : `Complete ${loyaltyTarget} paid visits and redeem on your next visit.`}</p>
+      {barberSteps && <div className="text-center">
+        <p className="text-xs tracking-wide opacity-80">{arabic?"مكافأة الزيارات":"Your visit reward"}</p>
+        <h2 className="mt-2 font-serif text-3xl text-inherit"><bdi>{rewardName}</bdi></h2>
+        <p className="mt-2 text-sm leading-6 opacity-80">{arabic ? `بعد ${loyaltyTarget} زيارات مدفوعة، استلم مكافأتك في الزيارة التالية.` : `Complete ${loyaltyTarget} paid visits and redeem on your next visit.`}</p>
       </div>}
       {club && <Welcome name={cafeName} {...club} arabic={arabic}/>}
       {oja ? <div className="oja-start">
         <button type="button" onClick={()=>{changeMode("join");modal.current?.showModal()}}>
-          {step ? (arabic?(louran?"كمّل التسجيل":"كمّلي التسجيل"):"Continue signup") : t("Create a card")} <ArrowRight size={19} className="rtl:rotate-180"/>
+          {step ? (arabic?(barberSteps?"كمّل التسجيل":"كمّلي التسجيل"):"Continue signup") : t("Create a card")} <ArrowRight size={19} className="rtl:rotate-180"/>
         </button>
         <button type="button" onClick={()=>{changeMode("recover");modal.current?.showModal()}}>{t("I have a card")}</button>
       </div> : <div

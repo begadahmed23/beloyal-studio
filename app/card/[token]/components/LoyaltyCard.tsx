@@ -1,4 +1,5 @@
 "use client";
+import { isBebo } from "@/lib/business/bebo";
 import {ClubCard} from "@/components/hybrid/Card";
 import { LOURAN_NAME, LOURAN_CREST_PATH, LOURAN_SURFACE, louranStripPath } from "@/lib/business/black-gold";
 import LanguageToggle, { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
@@ -144,7 +145,13 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
           fontFamily: demoBrand || louran || points ? "system-ui, sans-serif" : undefined,
         }}
       >
-        {louran ? (
+        {isBebo(cafe) ? (
+          <header className="flex items-center justify-between gap-3 border-b border-black/10 bg-white px-5 py-3 text-black">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brands/bebo/logo.png" width={144} height={100} alt="BEBO Barbershop" className="w-[45%] max-w-36" />
+            <p className="text-end text-sm font-semibold tabular-nums">{points ? (customer.pointsBalance ?? "0")+" "+copy("Points","نقاط") : rewardReady ? t("Reward ready") : visibleStamps+"/"+rewardTarget+" "+t("Visits")}</p>
+          </header>
+        ) : louran ? (
           <header style={{ background: LOURAN_SURFACE }}>
             <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
               <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">

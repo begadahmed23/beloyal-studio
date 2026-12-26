@@ -236,7 +236,7 @@ export default function BarberAnalytics() {
         </button>
       </div>
 
-        {userRole === "CAFE_ADMIN" && cafe.slug === "mr-louran" && data.revenueReport && (
+        {userRole === "CAFE_ADMIN" && cafe.businessType === "BARBERSHOP" && data.revenueReport && (
           <RevenuePanel report={data.revenueReport} arabic={arabic} />
         )}
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -502,8 +502,8 @@ function RevenuePanel({ report, arabic }: { report: RevenueReport; arabic: boole
   }
   const selected = branches.some(b => b.id === branch) ? branch : "";
   const stats = summarize(rows.filter(r => !selected || (r.branch ?? "none") === selected));
-  const control = "min-h-11 min-w-0 rounded-xl border border-[#625036] bg-[#151411] px-3 text-sm text-[#f7eaca]";
-  return <article dir={arabic ? "rtl" : "ltr"} className="mb-5 rounded-[22px] border border-[#594930] bg-linear-to-br from-[#211d15] to-black p-4 text-[#f7eaca] sm:p-6">
+  const control = "min-h-11 min-w-0 rounded-xl border border-border bg-card px-3 text-sm text-card-foreground";
+  return <article dir={arabic ? "rtl" : "ltr"} className="mb-5 rounded-[22px] border border-border bg-card p-4 text-card-foreground sm:p-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="font-serif text-2xl">{arabic ? "الإيرادات المسجلة" : "Recorded revenue"}</h2>
       <select className={control} aria-label={arabic ? "الفرع" : "Revenue branch"} value={selected} onChange={e=>setBranch(e.target.value)}>
@@ -511,25 +511,25 @@ function RevenuePanel({ report, arabic }: { report: RevenueReport; arabic: boole
         {branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
       </select>
     </div>
-    <div className="my-4 grid grid-cols-3 gap-1 rounded-2xl bg-black/40 p-1">
+    <div className="my-4 grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1">
       {[["today","Today","اليوم"],["month","Monthly","شهري"],["all","All time","الكل"]].map(([key,en,ar])=>
         <button key={key} type="button" aria-pressed={period===key} onClick={()=>setPeriod(key)}
-          className={"min-h-11 rounded-xl text-sm font-semibold "+(period===key?"bg-[#e8c891] text-black":"text-[#ecdbbc]")}>{arabic?ar:en}</button>)}
+          className={"min-h-11 rounded-xl text-sm font-semibold "+(period===key?"bg-primary text-primary-foreground":"text-foreground")}>{arabic?ar:en}</button>)}
     </div>
     {period==="month" && <select className={control+" mb-4 w-full"} aria-label={arabic?"الشهر":"Revenue month"} value={selectedMonth} onChange={e=>setMonth(e.target.value)}>
       {months.map(key=><option value={key} key={key}>{new Date(key+"-01T12:00:00Z").toLocaleDateString(locale,{year:"numeric",month:"long",timeZone:"UTC"})}</option>)}
     </select>}
     <div aria-live="polite">
-      <p className="text-3xl font-semibold tabular-nums wrap-anywhere">{money(stats.cents)} <span className="text-sm text-[#dfbe83]">{arabic?"ج.م":"EGP"}</span></p>
-      <dl className="my-4 grid grid-cols-3 gap-2 text-xs text-[#deceb3]">
+      <p className="text-3xl font-semibold tabular-nums wrap-anywhere">{money(stats.cents)} <span className="text-sm text-primary">{arabic?"ج.م":"EGP"}</span></p>
+      <dl className="my-4 grid grid-cols-3 gap-2 text-xs text-muted-foreground">
         {[[arabic?"الزيارات":"Visits",stats.visits],[arabic?"متوسط الإنفاق":"Avg. spend",stats.priced ? money(stats.cents/stats.priced) : "—"],[arabic?"المكافآت":"Redeemed",stats.redeemed]].map(([label,value])=>
-          <div key={label}><dt>{label}</dt><dd className="mt-1 text-base font-semibold text-white wrap-anywhere">{value}</dd></div>)}
+          <div key={label}><dt>{label}</dt><dd className="mt-1 text-base font-semibold text-foreground wrap-anywhere">{value}</dd></div>)}
       </dl>
       {!selected && branches.map(b=>{
         const part = summarize(rows.filter(r=>(r.branch ?? "none")===b.id));
-        return <div key={b.id} className="flex flex-wrap justify-between gap-2 border-t border-white/10 py-3 text-sm"><bdi>{b.name}</bdi><span>{money(part.cents)} {arabic?"ج.م":"EGP"}</span></div>;
+        return <div key={b.id} className="flex flex-wrap justify-between gap-2 border-t border-border py-3 text-sm"><bdi>{b.name}</bdi><span>{money(part.cents)} {arabic?"ج.م":"EGP"}</span></div>;
       })}
-      <p className="text-xs leading-5 text-[#c7bda9]">{arabic ? `الإجمالي والمتوسط حسب المبالغ المسجلة في ${stats.priced} من ${stats.visits} زيارة بتوقيت القاهرة.` : `Total and average use amounts recorded for ${stats.priced} of ${stats.visits} visits · Cairo time`}</p>
+      <p className="text-xs leading-5 text-muted-foreground">{arabic ? `الإجمالي والمتوسط حسب المبالغ المسجلة في ${stats.priced} من ${stats.visits} زيارة بتوقيت القاهرة.` : `Total and average use amounts recorded for ${stats.priced} of ${stats.visits} visits · Cairo time`}</p>
     </div>
   </article>;
 }
