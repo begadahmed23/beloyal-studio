@@ -88,7 +88,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
   const currentPreview = brandedPreview?.key === posterKey ? brandedPreview : null;
   const brandedPosterUrl = currentPreview?.url;
   const saveUrl = brand ? brandedPosterUrl : downloadUrl;
-  const posterAlt = oja ? `${cafe.name} · ${tagline}. Scan to join. ${progress} ${reward}` : firey
+  const posterAlt = bebo ? `${cafe.name}. Scan to join${location ? " · " + location.name : ""}.` : oja ? `${cafe.name} · ${tagline}. Scan to join. ${progress} ${reward}` : firey
     ? `${cafe.name} loyalty signup poster. ${tagline}. ${fireyJoinPosterCopy.title}. ${fireyJoinPosterCopy.instruction}`
     : `${cafe.name} loyalty signup poster. ${progress} ${reward} ${JOIN_POSTER_CREDIT.title} ${JOIN_POSTER_CREDIT.domain}.`;
 

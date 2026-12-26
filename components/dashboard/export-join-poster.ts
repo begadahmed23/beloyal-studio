@@ -44,27 +44,11 @@ export async function exportJoinPoster(
   if (logo) await logo.decode().catch(() => {});
   if (brand === "bebo") {
     if (!logo?.naturalWidth) throw new Error("BEBO logo unavailable");
-    context.drawImage(logo, 120, 16, 180, 125);
-    context.fillStyle = "#141414";
-    context.font = "bold 32px Georgia, serif";
-    context.fillText(progress, 210, 177, 366);
-    context.font = "italic 32px Georgia, serif";
-    context.fillText(reward, 210, 213, 366);
-
-    // A dark arch frames the code without touching its white scan margin.
-    context.fillStyle = "#101011";
-    context.beginPath();
-    context.roundRect(0, 252, 420, 500, [60, 60, 0, 0]);
-    context.fill();
-    context.fillStyle = "#fff";
-    context.beginPath();
-    context.roundRect(67, 285, 286, 286, 21);
-    context.fill();
-    text("Scan to join", 606, 23, 600, "#fff");
-    if (tagline !== "Member rewards") text(tagline, 633, 14, 500, "#ddd");
-    context.fillStyle = "#494949";
-    context.fillRect(67, 655, 286, 1);
-    text("Powered by getbeloyal.app", 684, 12, 500, "#c6c6c6");
+    // The supplied logo already includes the full BEBO Barbershop name.
+    context.drawImage(logo, 99, 40, 222, 154);
+    if (tagline !== "Member rewards") text(tagline, 220, 14, 500, "#555");
+    text("Scan to join", 586, 25, 600);
+    text("Powered by getbeloyal.app", 677, 12, 400, "#676767");
   } else if (brand === "oja") {
     if (!logo?.naturalWidth) throw new Error("OJA wordmark unavailable.");
     const bg = context.createLinearGradient(0, 0, 420, 720);
@@ -178,12 +162,12 @@ export async function exportJoinPoster(
   }
 
   // Use whole output pixels per module. The Firey Nash panel reserves four white modules per side.
-  const pixelsPerModule = Math.floor(scale * (brand === "bebo" ? Math.min(232/modules,274/(modules+8)) : brand === "oja" ? Math.min(242 / modules, 294 / (modules + 8)) : brand === "firey-nash" || brand === "black-gold" ? Math.min(210 / modules, 244 / (modules + 8)) : 210 / modules));
+  const pixelsPerModule = Math.floor(scale * (brand === "bebo" ? Math.min(274/modules,340/(modules+8)) : brand === "oja" ? Math.min(242 / modules, 294 / (modules + 8)) : brand === "firey-nash" || brand === "black-gold" ? Math.min(210 / modules, 244 / (modules + 8)) : 210 / modules));
   const qrSize = modules * pixelsPerModule;
   context.save();
   context.setTransform(pixelsPerModule, 0, 0, pixelsPerModule,
     Math.floor((canvas.width - qrSize) / 2),
-    brand ? Math.floor((({ bebo: 428, oja: 388, gourmeal: 378, "mb-vape": 363, "firey-nash": 351, "black-gold": 390 })[brand]) * scale - qrSize / 2) : 251 * scale);
+    brand ? Math.floor((({ bebo: 394, oja: 388, gourmeal: 378, "mb-vape": 363, "firey-nash": 351, "black-gold": 390 })[brand]) * scale - qrSize / 2) : 251 * scale);
   context.fillStyle = brand === "oja" ? "#183A30" : brand === "gourmeal" ? GOURMEAL.green : "#111";
   context.fill(new Path2D(path));
   context.restore();
