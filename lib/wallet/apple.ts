@@ -232,7 +232,18 @@ export async function createAppleWalletPass(
     .composite([{ input: await textImage(initials, 66, 60), left: 10, top: 13 }]).png().toBuffer();
   const logoWidth = bebo ? 144 : hybrid&&customLogo?80:louran ? LOURAN_HEADER_WIDTH : firey ? 106 : gourmeal ? 118 : mbVape ? 60 : customLogo ? 40 : 32;
   const logoHeight = bebo ? 44 : hybrid&&customLogo?42:louran ? LOURAN_HEADER_HEIGHT : gourmeal || mbVape ? 42 : 32;
-  const logo = bebo ? await sharp(path.join(process.cwd(),"public/brands/bebo/logo.png")).extract({left:155,top:200,width:469,height:167}).resize(432,132,{fit:"contain",background}).ensureAlpha().unflatten().png().toBuffer() : louran ? await renderLouranHeader() : firey ? await renderFireyWalletMark("wordmark", logoWidth * 3, logoHeight * 3) : gourmeal ? await renderGourmealWordmark(logoWidth * 3, logoHeight * 3, "left") : demoBrand ? await renderDemoCafeIcon(demoBrand, logoWidth * 3) : mbVape ? await renderMbVapeLogo(logoWidth * 3, logoHeight * 3, background) : customLogo ?? await sharp(icon)
+  async function beboHeader() {
+    // Fit the face and wordmark side by side in the short Apple Wallet header.
+    const source = sharp(path.join(process.cwd(), "public/brands/bebo/logo.png"));
+    const [face, lettering] = await Promise.all([
+      source.clone().extract({left:0,top:0,width:155,height:434}).resize({height:132}).png().toBuffer(),
+      source.clone().extract({left:155,top:200,width:469,height:167}).resize({width:363}).png().toBuffer(),
+    ]);
+    return sharp({create:{width:432,height:132,channels:3,background:"#ffffff"}})
+      .composite([{input:face,left:0,top:0},{input:lettering,left:62,top:1}])
+      .png().toBuffer().then(buffer => sharp(buffer).ensureAlpha().unflatten().png().toBuffer());
+  }
+  const logo = bebo ? await beboHeader() : louran ? await renderLouranHeader() : firey ? await renderFireyWalletMark("wordmark", logoWidth * 3, logoHeight * 3) : gourmeal ? await renderGourmealWordmark(logoWidth * 3, logoHeight * 3, "left") : demoBrand ? await renderDemoCafeIcon(demoBrand, logoWidth * 3) : mbVape ? await renderMbVapeLogo(logoWidth * 3, logoHeight * 3, background) : customLogo ?? await sharp(icon)
     .resize(logoWidth * 3, logoHeight * 3).png().toBuffer();
   const stripHeight = medicationOnFront || (!points && vapeShop) ? 144 : 123;
   const locations = hybrid || member.marketingConsentAt === null ? [] : walletLocations(notificationSettings);
