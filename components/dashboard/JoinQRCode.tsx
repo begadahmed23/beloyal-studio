@@ -2,6 +2,7 @@
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isJo } from "@/lib/business/jo";
 import { isBebo } from "@/lib/business/bebo";
 import QRCode from "react-qr-code";
 import {
@@ -31,12 +32,13 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
   const hybrid = cafe.loyaltyMode === "HYBRID";
   const oja = hybrid && (cafe.slug === "oja" || cafe.slug === "oja-demo" || cafe.logoUrl === "/brands/oja/logo.jpg");
   const bebo = isBebo(cafe);
-  const brand = bebo ? "bebo" : oja ? "oja" : blackGold ? "black-gold" : firey ? "firey-nash" : gourmeal ? "gourmeal" : mbVape ? "mb-vape" : undefined;
+  const jo = isJo(cafe);
+  const brand = jo ? "jo" : bebo ? "bebo" : oja ? "oja" : blackGold ? "black-gold" : firey ? "firey-nash" : gourmeal ? "gourmeal" : mbVape ? "mb-vape" : undefined;
   const logoUrl = cafe.logoUrl;
   const posterLogoUrl = oja ? "/brands/oja/logo.jpg" : logoUrl === `https://getbeloyal.app${LOURAN_LOGO_PATH}` ? LOURAN_CREST_PATH : logoUrl;
   const isBarbershop = cafe.businessType === "BARBERSHOP";
 
-  const tagline = location?.name ?? (bebo ? "Member rewards" : firey || gourmeal ? "Loyalty card" : isBarbershop ? "Sharp style. Loyal clients." : cafe.businessType === "CAFE" ? "Let coffee connect us" : "Member rewards");
+  const tagline = location?.name ?? (jo || bebo ? "Member rewards" : firey || gourmeal ? "Loyalty card" : isBarbershop ? "Sharp style. Loyal clients." : cafe.businessType === "CAFE" ? "Let coffee connect us" : "Member rewards");
   const points = cafe.loyaltyMode === "POINTS";
   // Printed posters must stay valid when the owner changes the offer.
   const progress = hybrid ? "Earn with every visit." : points ? "Collect points." : "Collect stamps.";
@@ -88,7 +90,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
   const currentPreview = brandedPreview?.key === posterKey ? brandedPreview : null;
   const brandedPosterUrl = currentPreview?.url;
   const saveUrl = brand ? brandedPosterUrl : downloadUrl;
-  const posterAlt = bebo ? `${cafe.name}. Scan to join${location ? " · " + location.name : ""}. ${progress} ${reward}` : oja ? `${cafe.name} · ${tagline}. Scan to join. ${progress} ${reward}` : firey
+  const posterAlt = jo || bebo ? `${cafe.name}. Scan to join${location ? " · " + location.name : ""}. ${progress} ${reward}` : oja ? `${cafe.name} · ${tagline}. Scan to join. ${progress} ${reward}` : firey
     ? `${cafe.name} loyalty signup poster. ${tagline}. ${fireyJoinPosterCopy.title}. ${fireyJoinPosterCopy.instruction}`
     : `${cafe.name} loyalty signup poster. ${progress} ${reward} ${JOIN_POSTER_CREDIT.title} ${JOIN_POSTER_CREDIT.domain}.`;
 
@@ -348,9 +350,9 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
             {brand ? (
               <>
                 <div ref={posterRef} className="sr-only" aria-hidden="true">
-                  {(bebo || oja || mbVape || firey || (blackGold && logoUrl)) && (
+                  {(jo || bebo || oja || mbVape || firey || (blackGold && logoUrl)) && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={bebo ? "/brands/bebo/logo.png" : oja ? posterLogoUrl ?? undefined : firey ? fireyNashBrand.wordmark : blackGold ? posterLogoUrl ?? undefined : MB_VAPE_LOGO_URL} crossOrigin={blackGold ? "anonymous" : undefined} alt="" />
+                    <img src={jo ? "/brands/jo/header.png" : bebo ? "/brands/bebo/logo.png" : oja ? posterLogoUrl ?? undefined : firey ? fireyNashBrand.wordmark : blackGold ? posterLogoUrl ?? undefined : MB_VAPE_LOGO_URL} crossOrigin={blackGold ? "anonymous" : undefined} alt="" />
                   )}
                   <QRCode value={joinUrl} size={210} level="H" />
                 </div>

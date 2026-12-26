@@ -1,4 +1,5 @@
 "use client";
+import { isJo } from "@/lib/business/jo";
 import { isBebo } from "@/lib/business/bebo";
 import { referralTarget } from "@/lib/hybrid/referral";
 import { ReferralField } from "@/components/hybrid/ReferralField";
@@ -58,7 +59,7 @@ export default function JoinForm({
 }: JoinFormProps) {
   const { t, dir, lang, arabic } = useBeLoyalLanguage();
   const router = useRouter();
-  const bebo = isBebo({ businessType, slug: cafeSlug });
+  const barberCopy = isJo({businessType,slug:cafeSlug}) || isBebo({ businessType, slug: cafeSlug });
   const standardSteps = !hybrid && (guidedJoin || (businessType === "BARBERSHOP" && !pointsMode));
   const themed = standardSteps && cafeSlug !== "mr-louran";
   const reviewStep = hybrid ? 4 : 3;
@@ -608,9 +609,9 @@ export default function JoinForm({
         </p>
       </div>}
       {standardSteps && isBarbershop && !pointsMode && <div className="text-center">
-        <p className="text-xs tracking-wide opacity-80">{bebo ? (arabic ? "مكافأتك" : "Your reward") : arabic?"مكافأة الزيارات":"Your visit reward"}</p>
+        <p className="text-xs tracking-wide opacity-80">{barberCopy ? (arabic ? "مكافأتك" : "Your reward") : arabic?"مكافأة الزيارات":"Your visit reward"}</p>
         <h2 className="mt-2 font-serif text-3xl text-inherit"><bdi>{rewardName}</bdi></h2>
-        <p className="mt-2 text-sm leading-6 opacity-80">{bebo ? (arabic
+        <p className="mt-2 text-sm leading-6 opacity-80">{barberCopy ? (arabic
           ? `كل زيارة مدفوعة ليها ختم. اجمع ${loyaltyTarget === 1 ? "ختم واحد" : loyaltyTarget === 2 ? "ختمين" : loyaltyTarget + (loyaltyTarget <= 10 ? " أختام" : " ختم")} واستمتع بمكافأتك في الزيارة اللي بعدها.`
           : `Collect ${loyaltyTarget} ${loyaltyTarget === 1 ? "stamp" : "stamps"}, one per paid visit. Enjoy your reward on your next visit.`)
           : arabic ? `بعد ${loyaltyTarget} زيارات مدفوعة، استلم مكافأتك في الزيارة التالية.` : `Complete ${loyaltyTarget} paid visits and redeem on your next visit.`}</p>
@@ -618,9 +619,9 @@ export default function JoinForm({
       {club && <Welcome name={cafeName} {...club} arabic={arabic}/>}
       {oja ? <div className="oja-start">
         <button type="button" onClick={()=>{changeMode("join");modal.current?.showModal()}}>
-          {step ? (arabic?(standardSteps?"كمّل التسجيل":"كمّلي التسجيل"):"Continue signup") : bebo ? (arabic ? "سجّل دلوقتي" : "Get my card") : t("Create a card")} <ArrowRight size={19} className="rtl:rotate-180"/>
+          {step ? (arabic?(standardSteps?"كمّل التسجيل":"كمّلي التسجيل"):"Continue signup") : barberCopy ? (arabic ? "سجّل دلوقتي" : "Get my card") : t("Create a card")} <ArrowRight size={19} className="rtl:rotate-180"/>
         </button>
-        <button type="button" onClick={()=>{changeMode("recover");modal.current?.showModal()}}>{bebo ? (arabic ? "عندي كارت" : "I already have a card") : t("I have a card")}</button>
+        <button type="button" onClick={()=>{changeMode("recover");modal.current?.showModal()}}>{barberCopy ? (arabic ? "عندي كارت" : "I already have a card") : t("I have a card")}</button>
       </div> : <div
         className="grid grid-cols-2 rounded-2xl border p-1"
         style={{
@@ -660,7 +661,7 @@ export default function JoinForm({
               mode === "recover"
                 ? theme.buttonText : theme.textMuted,
           }}
-        >{bebo ? (arabic ? "عندي كارت" : "I already have a card") : t("I have a card")}</button>
+        >{barberCopy ? (arabic ? "عندي كارت" : "I already have a card") : t("I have a card")}</button>
       </div>}
 
       {oja ? null : club ? <p className="my-5 text-sm">{mode==="recover" && t("Enter the phone number you used to create your card.")}</p> : <div className="mb-6 mt-5">

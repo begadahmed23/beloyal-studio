@@ -1,4 +1,5 @@
 "use client";
+import { isJo, joStrip } from "@/lib/business/jo";
 import { isBebo, beboStrip } from "@/lib/business/bebo";
 import {ClubCard} from "@/components/hybrid/Card";
 import { LOURAN_NAME, LOURAN_CREST_PATH, LOURAN_SURFACE, louranStripPath } from "@/lib/business/black-gold";
@@ -127,6 +128,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
   const copy = (en: string, ar: string) => lang === "ar" ? ar : en;
   const firey = cafe.slug === fireyNashBrand.slug;
   const louran = cafe.slug === "mr-louran" && cafe.theme === "BLACK_GOLD" && !points;
+  const jo = isJo(cafe);
   const flameCard = firey && points;
   const unit = firey ? copy("flames", "لهب") : copy("points", "نقطة");
   const defaultRule = cafe.businessType === "BARBERSHOP" ? "One visit per eligible service." : "One stamp per eligible purchase.";
@@ -142,13 +144,13 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
           borderColor: cardBorder,
           color: textPrimary,
           colorScheme: cardIsLight ? "light" : "dark",
-          fontFamily: isBebo(cafe) || demoBrand || louran || points ? "system-ui, sans-serif" : undefined,
+          fontFamily: jo || isBebo(cafe) || demoBrand || louran || points ? "system-ui, sans-serif" : undefined,
         }}
       >
-        {isBebo(cafe) ? (
+        {jo || isBebo(cafe) ? (
           <header className="flex items-center justify-between gap-3 border-b border-black/10 bg-white px-5 py-3 text-black">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brands/bebo/logo.png" width={144} height={100} alt="BEBO Barbershop" className="w-[40%] max-w-28" />
+            <img src={jo ? "/brands/jo/header.png" : "/brands/bebo/logo.png"} alt={jo ? "JO Barbershop" : "BEBO Barbershop"} className={jo ? "w-[60%] max-w-56" : "w-[40%] max-w-28"} />
             <p className="text-end text-sm font-semibold uppercase tracking-widest tabular-nums">{points ? (customer.pointsBalance ?? "0")+" "+copy("Points","نقاط") : rewardReady ? t("Reward ready") : visibleStamps+"/"+rewardTarget+" "+t("Visits")}</p>
           </header>
         ) : louran ? (
@@ -170,11 +172,11 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
           <CardBrandHeader business={cafe} balance={points ? { value: customer.pointsBalance ?? "0", label: firey ? copy("Flames", "اللهب") : copy("Points balance", "رصيد النقاط") } : undefined} progress={points ? undefined : { target: rewardTarget, stamps: visibleStamps, label: t(rewardReady ? "Reward ready" : cafe.businessType === "BARBERSHOP" ? "Visits" : "Stamps") }}
           logoUrl={props.showLogo ? props.logoUrl : null}
           onLogoError={props.logoUrl ? () => props.onLogoError(props.logoUrl!) : undefined} />}
-        {!points && isBebo(cafe) && (
+        {!points && (jo || isBebo(cafe)) && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img className="block h-auto w-full" alt="" width={1125} height={369} src={"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(beboStrip(visibleStamps,rewardTarget))}/>
+          <img className="block h-auto w-full" alt="" width={1125} height={369} src={"data:image/svg+xml;charset=utf-8,"+encodeURIComponent((jo ? joStrip : beboStrip)(visibleStamps,rewardTarget))}/>
         )}
-        {!points && !louran && !isBebo(cafe) && <CardStampStrip business={cafe} target={rewardTarget} stamps={visibleStamps} accent={props.primaryColor}
+        {!points && !jo && !louran && !isBebo(cafe) && <CardStampStrip business={cafe} target={rewardTarget} stamps={visibleStamps} accent={props.primaryColor}
           ink={textPrimary} background={cardBackground} newStampIndex={props.newStampIndex} />}
 
         <div data-card-body className={points ? "space-y-4 px-5 py-5 sm:px-7 sm:py-6" : demoBrand ? "space-y-3.5 px-4 pt-5 pb-4 min-[380px]:px-5" : "space-y-3 px-4 py-4 min-[380px]:px-5"}>

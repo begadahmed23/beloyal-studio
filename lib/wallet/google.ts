@@ -1,3 +1,4 @@
+import { isJo } from "@/lib/business/jo";
 import { isBebo } from "@/lib/business/bebo";
 import { ojaStrip } from "../business/oja";
 import { walidStripPath } from "@/lib/business/walid-saad";
@@ -86,7 +87,7 @@ export function googleWalletObject(member: WalletMember, settings?: GoogleLocati
   const progress = ready ? "Reward ready" : `${stamps}/${target} stamps`;
   const points = member.cafe.loyaltyMode === "POINTS";
   const firey = member.cafe.slug === fireyNashBrand.slug;
-  const heroImage = isBebo(member.cafe) ? walletImage(new URL("/brands/bebo/hero.png", site), "BEBO Barbershop") : firey ? walletImage(new URL(fireyNashBrand.walletStrip, site), "Firey Nash") : points ? undefined : member.cafe.slug === "walid-saad" ? walletImage(new URL(walidStripPath(artStamps, artTarget), site), progress) : gourmeal ? walletImage(new URL(gourmealStripPath(artStamps, artTarget, "google-strip"), site), progress)
+  const heroImage = isJo(member.cafe) && !points ? walletImage(new URL(`/api/wallet/artwork/jo?stamps=${artStamps}&target=${artTarget}`, site), progress) : isBebo(member.cafe) ? walletImage(new URL("/brands/bebo/hero.png", site), "BEBO Barbershop") : firey ? walletImage(new URL(fireyNashBrand.walletStrip, site), "Firey Nash") : points ? undefined : member.cafe.slug === "walid-saad" ? walletImage(new URL(walidStripPath(artStamps, artTarget), site), progress) : gourmeal ? walletImage(new URL(gourmealStripPath(artStamps, artTarget, "google-strip"), site), progress)
     : demoBrand ? walletImage(new URL(demoCafeArtworkPath(demoBrand, "google-strip", { stamps: artStamps, target: artTarget }), site), progress) : mbVape
     ? walletImage(new URL(`${MB_VAPE_ARTWORK_PATH}?asset=strip&stamps=${artStamps}&target=${artTarget}`, site),
         ready ? "All stamps collected. Reward ready." : `${stamps} of ${target} stamps collected.`)
@@ -125,6 +126,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
   if(oja || cafe.logoUrl==="/brands/oja/logo.jpg")logo=new URL("/brands/oja/logo.jpg",site);
   if (cafe.businessType === "PHARMACY" && logo === fallback) logo = new URL("/api/wallet/artwork/pharmacy?asset=icon", site);
   const louran = cafe.slug === "mr-louran" && cafe.theme === BLACK_GOLD_THEME;
+  if (isJo(cafe)) logo = new URL("/brands/jo/icon.png",site);
   if (isBebo(cafe)) logo = new URL("/brands/bebo/icon.png", site);
   if (louran) logo = new URL(LOURAN_CREST_PATH, site);
   if (firey) logo = new URL(fireyNashBrand.walletIcon, site);
@@ -137,6 +139,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
     programLogo: walletImage(logo, displayName),
     ...(gourmeal || mbVape || demoBrand ? {
       ...(gourmeal ? { wideProgramLogo: walletImage(new URL(GOURMEAL.artwork + "?asset=wide-icon&v=3", site), displayName) } : {}),
+      ...(isJo(cafe) ? {wideProgramLogo:walletImage(new URL("/brands/jo/header.png",site),displayName)} : {}),
       ...(mbVape ? { wideProgramLogo: walletImage(new URL(MB_VAPE_ARTWORK_PATH + "?asset=google-logo&v=2", site), displayName) } : {}),
       accountNameLabel: "MEMBER",
       classTemplateInfo: {
@@ -166,7 +169,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
       ]}},
     } : {}),
     reviewStatus: "UNDER_REVIEW",
-    hexBackgroundColor: isBebo(cafe) ? "#FFFFFF" : oja ? "#FFF7DE" : louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? (/^#[0-9a-f]{6}$/i.test(cafe.backgroundColor) ? cafe.backgroundColor : "#111111"),
+    hexBackgroundColor: isJo(cafe) ? "#F5F8FC" : isBebo(cafe) ? "#FFFFFF" : oja ? "#FFF7DE" : louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? (/^#[0-9a-f]{6}$/i.test(cafe.backgroundColor) ? cafe.backgroundColor : "#111111"),
     ...(settings ? { merchantLocations: [] } : {}),
   };
 }

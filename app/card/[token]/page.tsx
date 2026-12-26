@@ -1,5 +1,6 @@
 "use client";
 
+import { isJo } from "@/lib/business/jo";
 import { isBebo } from "@/lib/business/bebo";
 import dynamic from "next/dynamic";
 import { Dialog } from "@base-ui/react/dialog";
@@ -89,6 +90,7 @@ function getLoaderTheme(
   customer: Customer,
 ): LoaderTheme {
   const cafe = getMbVapeBrandColors(customer.cafe);
+  if (isJo(cafe)) return {background:"#e7edf3",foreground:"#101632"};
   if (isBebo(cafe)) return { background: "#EEEEEC", foreground: "#101010" };
   if (isGourmeal(cafe)) {
     return { background: GOURMEAL.stone, foreground: GOURMEAL.green };
@@ -1181,6 +1183,7 @@ const isBrickBarber =
   isBarbershop && customer.cafe.theme === "COFFEE_CLASSIC" &&
   (!customer.cafe.backgroundColor || customer.cafe.backgroundColor.toUpperCase() === "#1B1815");
 const bebo = isBebo(customer.cafe);
+const jo = isJo(customer.cafe);
 const isRetail = ["VAPE", "OTHER", "PHARMACY"].includes(customer.cafe.businessType);
 const isCafe = customer.cafe.businessType === "CAFE";
 
@@ -1248,7 +1251,7 @@ const visibleStamps = rewardReady
       : isKato
       ? "#0B2343"
       : isBarbershop
-        ? bebo ? "#101010" : barberPrimaryColor
+        ? jo ? "#101632" : bebo ? "#101010" : barberPrimaryColor
         : brand.primaryColor,
     "#2563EB",
   );
@@ -1260,7 +1263,7 @@ const visibleStamps = rewardReady
         : isKato
         ? "#5E7188"
         : isBarbershop
-          ? bebo ? "#444444" : barberSecondaryColor
+          ? jo ? "#a44c20" : bebo ? "#444444" : barberSecondaryColor
           : brand.secondaryColor,
       "#60A5FA",
     );
@@ -1272,7 +1275,7 @@ const visibleStamps = rewardReady
         : isKato
         ? "#F4F7FA"
         : isBarbershop
-          ? bebo ? "#EEEEEC" : barberBackgroundColor
+          ? jo ? "#e7edf3" : bebo ? "#EEEEEC" : barberBackgroundColor
           : brand.backgroundColor,
       "#0B1220",
     );
@@ -1283,7 +1286,7 @@ const visibleStamps = rewardReady
   const isKekaCream = isKeka && customer.cafe.theme === "MODERN_MINIMAL";
   const blackGold = customer.cafe.theme === "BLACK_GOLD" ? getDashboardTheme("BLACK_GOLD", brand) : null;
   const louran = customer.cafe.slug === "mr-louran" && !!blackGold;
-  const cardBackground = bebo ? "#FFFFFF" : louran ? "#000000" : blackGold?.surface ?? (customer.cafe.businessType === "RESTAURANT" ? restaurantTheme?.surface ?? backgroundColor : gourmeal ? GOURMEAL.stone : isLoretto
+  const cardBackground = jo ? "#ffffff" : bebo ? "#FFFFFF" : louran ? "#000000" : blackGold?.surface ?? (customer.cafe.businessType === "RESTAURANT" ? restaurantTheme?.surface ?? backgroundColor : gourmeal ? GOURMEAL.stone : isLoretto
     ? backgroundColor
     : isKeka
       ? (isKekaCream ? "#FFF6E6" : "#741A1D")
@@ -1312,7 +1315,7 @@ const visibleStamps = rewardReady
     ? withAlpha("#171717", 0.5)
     : withAlpha("#FFFFFF", 0.48));
 
-  const cardBorder = bebo ? "#CCCCCA" : louran ? "#C9AE7C" : blackGold?.border ?? (cardIsLight
+  const cardBorder = jo ? "#ced7e4" : bebo ? "#CCCCCA" : louran ? "#C9AE7C" : blackGold?.border ?? (cardIsLight
     ? withAlpha("#000000", 0.1)
     : withAlpha("#FFFFFF", 0.1));
 
@@ -1402,7 +1405,7 @@ const visibleStamps = rewardReady
   };
   const feedbackErrorColor = isLightColor(feedbackCardBackground) ? "#9F211A" : "#FCA5A5";
 
-  const logoUrl = bebo ? "/brands/bebo/icon.png" : mbVape ? MB_VAPE_LOGO_URL : getDirectLogoUrl(customer.cafe.logoUrl);
+  const logoUrl = jo ? "/brands/jo/icon.png" : bebo ? "/brands/bebo/icon.png" : mbVape ? MB_VAPE_LOGO_URL : getDirectLogoUrl(customer.cafe.logoUrl);
 
   const showLogo = Boolean(
     logoUrl &&
@@ -1422,7 +1425,7 @@ const visibleStamps = rewardReady
         WebkitTextSizeAdjust: "100%",
         textSizeAdjust: "100%",
         color: textPrimary,
-        background: bebo ? "#EEEEEC" : louran ? "#000000" : blackGold ? "radial-gradient(ellipse at top, #231908, #000 55%)" : gourmeal ? `linear-gradient(180deg,${GOURMEAL.stone},${GOURMEAL.sand})` : isLoretto
+        background: jo ? "#e7edf3" : bebo ? "#EEEEEC" : louran ? "#000000" : blackGold ? "radial-gradient(ellipse at top, #231908, #000 55%)" : gourmeal ? `linear-gradient(180deg,${GOURMEAL.stone},${GOURMEAL.sand})` : isLoretto
           ? getLorettoPageTheme(customer.cafe.theme).background
           : fireyCard
             ? `radial-gradient(ellipse at 50% 0%, #3b1b10 0, transparent 460px), ${backgroundColor}`
