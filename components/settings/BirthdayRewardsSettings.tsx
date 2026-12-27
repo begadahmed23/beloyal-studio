@@ -48,7 +48,7 @@ export default function BirthdayRewardsSettings() {
   const isBarbershop = cafe.businessType === "BARBERSHOP";
   const isCafe = cafe.businessType === "CAFE";
 
-  const [settings, setSettings] = useState<BirthdaySettings>(EMPTY_SETTINGS);
+  const [settings, setSettings] = useState<BirthdaySettings>(cafe.slug === "cut-n-shave" ? {...EMPTY_SETTINGS, timezone:"Asia/Amman"} : EMPTY_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{
@@ -350,7 +350,7 @@ export default function BirthdayRewardsSettings() {
                   type="text"
                   value={settings.timezone}
                   onChange={(event) => update("timezone", event.target.value)}
-                  placeholder="Africa/Cairo"
+                  placeholder={cafe.slug==="cut-n-shave" ? "Asia/Amman" : "Africa/Cairo"}
                   maxLength={100}
                   disabled={disabled}
                   className="h-12 w-full border px-4 text-base sm:text-sm outline-none disabled:cursor-not-allowed"

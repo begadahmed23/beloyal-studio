@@ -383,8 +383,8 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
                 id="new-member-phone"
                 value={phone}
                 onChange={(event) => {
-                  const digits = phoneDigits(event.target.value)
-                    .slice(0, jordan?32:11);
+                  const digits = jordan ? jordanPhone(event.target.value) : phoneDigits(event.target.value).slice(0,11);
+                  if (jordan && digits.length > 10) return;
 
                   setPhone(digits);
 
@@ -397,7 +397,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
                 dir="ltr"
                 inputMode="numeric"
                 maxLength={jordan?32:11}
-                placeholder={jordan?"07XXXXXXXX":"01012345678"}
+                placeholder={jordan?"079 123 4567":"01012345678"}
                 autoComplete="tel"
                 disabled={loading}
                 className="h-12 border text-base outline-none placeholder:opacity-50 focus-visible:ring-0 focus-visible:ring-offset-0"
@@ -411,7 +411,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
                     color: theme.textMuted,
                   }}
                 >
-                  {jordan ? "07XXXXXXXX / +962 7XXXXXXXX" : oja ? t("Enter your 11-digit Egyptian phone number.") : "Use phone or Instagram. Phone must contain exactly 11 digits."}
+                  {jordan ? "079 123 4567 / +962 7 9123 4567" : oja ? t("Enter your 11-digit Egyptian phone number.") : "Use phone or Instagram. Phone must contain exactly 11 digits."}
                 </p>
 
                 <p

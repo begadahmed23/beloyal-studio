@@ -104,7 +104,7 @@ export async function createAppleWalletPass(
   const rewardName = demoBrand?.id === "loretto" ? displayWalletReward(getRewardName(cafe)) : getRewardName(cafe);
   const mbVape = isMbVape(cafe);
   const gourmeal = isGourmeal(cafe);
-  const displayName = demoBrand?.id === "kato" ? demoBrand.name : walletBusinessName(cafe);
+  const displayName = cafe.slug==="cut-n-shave" ? "CUT N’ SHAVE" : demoBrand?.id === "kato" ? demoBrand.name : walletBusinessName(cafe);
   const pharmacy = businessType === "PHARMACY";
   const serial = privatePharmacy?.serial ?? member.id;
   const vapeShop = businessType === "VAPE";
@@ -252,7 +252,7 @@ export async function createAppleWalletPass(
       .png().toBuffer().then(buffer => sharp(buffer).ensureAlpha().unflatten().png().toBuffer());
   }
   const logo = cut ? await sharp(path.join(process.cwd(),"public/brands/cut-n-shave/logo.webp"))
-    .extract({left:78,top:478,width:804,height:242}).resize(444,138,{fit:"contain",background:"#050505"}).png().toBuffer() : jo ? await sharp(path.join(process.cwd(),"public/brands/jo/card.png")).resize(282,150,{fit:"contain",background:"#00000000"}).png().toBuffer() : bebo ? await beboHeader() : louran ? await renderLouranHeader() : firey ? await renderFireyWalletMark("wordmark", logoWidth * 3, logoHeight * 3) : gourmeal ? await renderGourmealWordmark(logoWidth * 3, logoHeight * 3, "left") : demoBrand ? await renderDemoCafeIcon(demoBrand, logoWidth * 3) : mbVape ? await renderMbVapeLogo(logoWidth * 3, logoHeight * 3, background) : customLogo ?? await sharp(icon)
+    .extract({left:78,top:494,width:804,height:226}).resize(444,138,{fit:"contain",background:"#050505"}).png().toBuffer() : jo ? await sharp(path.join(process.cwd(),"public/brands/jo/card.png")).resize(282,150,{fit:"contain",background:"#00000000"}).png().toBuffer() : bebo ? await beboHeader() : louran ? await renderLouranHeader() : firey ? await renderFireyWalletMark("wordmark", logoWidth * 3, logoHeight * 3) : gourmeal ? await renderGourmealWordmark(logoWidth * 3, logoHeight * 3, "left") : demoBrand ? await renderDemoCafeIcon(demoBrand, logoWidth * 3) : mbVape ? await renderMbVapeLogo(logoWidth * 3, logoHeight * 3, background) : customLogo ?? await sharp(icon)
     .resize(logoWidth * 3, logoHeight * 3).png().toBuffer();
   const stripHeight = medicationOnFront || (!points && vapeShop) ? 144 : 123;
   const locations = hybrid || member.marketingConsentAt === null ? [] : walletLocations(notificationSettings);
@@ -277,7 +277,7 @@ export async function createAppleWalletPass(
       ...(nearby ? { maxDistance: nearby.nearbyMaxDistance ?? 150 } : walid ? { maxDistance: 150 } : {}),
       organizationName: displayName,
       ...(cut || jo || bebo || gourmeal || firey || louran || ojaLogo ? {} : { logoText: displayName }),
-      description: jo ? "JO Barbershop" : bebo ? "BEBO Barbershop" : `${displayName} loyalty card`,
+      description: cut ? "CUT N’ SHAVE" : jo ? "JO Barbershop" : bebo ? "BEBO Barbershop" : `${displayName} loyalty card`,
       ...(replacedAt ? { voided: true } : {}),
       ...(privatePharmacy ? { sharingProhibited: true } : {}),
       ...(walletUpdatesEnabled() ? { webServiceURL: privatePharmacy ? pharmacyWalletServiceUrl() : process.env.APPLE_WALLET_WEB_SERVICE_URL!.replace(/\/$/, ""), authenticationToken: walletAuthToken(serial, passType) } : {}),

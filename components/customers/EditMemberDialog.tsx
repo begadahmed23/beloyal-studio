@@ -170,8 +170,13 @@ export default function EditMemberDialog({
           </label>
           <label className="block space-y-2">
             <span className="font-medium">{t("Phone number")} <span style={{ color: theme.textMuted }}>{t("(optional)")}</span></span>
-            <Input value={phone} onChange={(event) => setPhone(phoneDigits(event.target.value).slice(0, jordan?32:11))}
-              type="tel" inputMode="numeric" autoComplete="tel" dir="ltr" placeholder={jordan?"07XXXXXXXX":"01012345678"}
+            <Input value={phone} onChange={(event) => {
+                const value = event.target.value;
+                if (!jordan) return setPhone(phoneDigits(value).slice(0,11));
+                const local = jordanPhone(value);
+                if (local.length <= 10) setPhone(local);
+              }}
+              type="tel" inputMode="numeric" autoComplete="tel" dir="ltr" placeholder={jordan?"079 123 4567":"01012345678"}
               disabled={loading} className={fieldClass} style={fieldStyle} />
           </label>
           <label className="block space-y-2">
@@ -181,7 +186,7 @@ export default function EditMemberDialog({
               disabled={loading} className={fieldClass} style={fieldStyle} />
           </label>
           <p className="text-xs" style={{ color: theme.textMuted }}>
-            {jordan ? "07XXXXXXXX / +962 7XXXXXXXX" : arabic ? "استخدم رقم الموبايل أو Instagram. رقم الموبايل لازم يكون ١١ رقم." : "Use a phone number or Instagram. The phone number must have 11 digits."}
+            {jordan ? "079 123 4567 / +962 7 9123 4567" : arabic ? "استخدم رقم الموبايل أو Instagram. رقم الموبايل لازم يكون ١١ رقم." : "Use a phone number or Instagram. The phone number must have 11 digits."}
           </p>
           <label className="block space-y-2">
             <span className="font-medium">{t("Birthday")}</span>

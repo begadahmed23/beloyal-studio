@@ -1,4 +1,5 @@
 "use client";
+import { currency } from "@/lib/business/jordan";
 import { CutLogo, CutRewards, CutMember } from "@/components/loyalty/CutShave";
 import { milestoneStrip, validMilestone } from "@/lib/business/milestone";
 import { isJo, joStrip } from "@/lib/business/jo";
@@ -319,7 +320,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
               </summary>
               <div className="space-y-2 pb-2">
                 {!points && <p>{cafe.eligiblePurchaseDescription || t(defaultRule)}</p>}
-                {!points && minimumPurchase > 0 && <p>{t("Minimum purchase")} EGP {minimumPurchase.toLocaleString("en-EG")}</p>}
+                {!points && minimumPurchase > 0 && <p>{t("Minimum purchase")} {currency(cafe.slug)} {minimumPurchase.toLocaleString("en-EG")}</p>}
                 {!points && cafe.rewardDescription && <p>{cafe.rewardDescription}</p>}
                 <p>{t("Member since")} {props.memberSince}</p>
                 <p>{t("Last updated")} {props.lastUpdated}</p>

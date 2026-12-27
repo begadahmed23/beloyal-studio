@@ -23,6 +23,7 @@ type Props = {
 export default function PurchaseConfirmation({ onConfirm, onCancel, submitting = false, error, checkout, pharmacyMember }: Props) {
   const { t, arabic } = useBeLoyalLanguage();
   const { cafe, pharmacyEnabled } = useCafeTheme();
+  const jordan = currency(cafe.slug) === "JOD";
   const isBarber = cafe.businessType === "BARBERSHOP";
   const fieldId = useId();
   const [amount, setAmount] = useState("");
@@ -56,9 +57,9 @@ export default function PurchaseConfirmation({ onConfirm, onCancel, submitting =
           {pharmacy && <MedicationChecklist {...medication} member={pharmacy} busy={submitting} />}
           {checkout?.controls}
           {((!checkout && cafe.spendingTrackingEnabled) || checkout?.requiresAmount) && <>
-          <label htmlFor={fieldId} className="block text-sm font-medium">{checkout?.refund ? (arabic ? "مبلغ الاسترداد (جنيه)" : "Refund amount (EGP)") : currency(cafe.slug)==="JOD" ? (arabic?"قيمة الشراء (د.أ)":"Purchase amount (JOD)") : t("Purchase amount (EGP)")}</label>
+          <label htmlFor={fieldId} className="block text-sm font-medium">{checkout?.refund ? jordan ? (arabic ? "مبلغ الاسترداد (د.أ)" : "Refund amount (JOD)") : (arabic ? "مبلغ الاسترداد (جنيه)" : "Refund amount (EGP)") : jordan ? (arabic?"قيمة الشراء (د.أ)":"Purchase amount (JOD)") : t("Purchase amount (EGP)")}</label>
           <input id={fieldId} inputMode="decimal" enterKeyHint="done" value={amount} onChange={event => setAmount(event.target.value)}
-            disabled={submitting} aria-invalid={!valid} required={checkout?.requiresAmount} placeholder={checkout ? "250.00" : t("Optional, e.g. 250")}
+            disabled={submitting} aria-invalid={!valid} required={checkout?.requiresAmount} placeholder={jordan ? (checkout ? "12.50" : arabic ? "اختياري، مثال 12.50 د.أ" : "Optional, e.g. 12.50 JOD") : checkout ? "250.00" : t("Optional, e.g. 250")}
             className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-3 text-base focus:outline-none focus:ring-2 focus:ring-ring" />
           {!valid && <p role="alert" className="mt-2 text-xs text-destructive">{t("Enter a valid amount with up to 2 decimal places.")}</p>}
           {preview !== null && <p className="mt-2 text-sm font-semibold text-primary" aria-live="polite">{arabic ? `الرصيد المضاف: ${preview} ${checkout?.unit}` : `+${preview} ${checkout?.unit}`}</p>}

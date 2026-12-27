@@ -1,4 +1,5 @@
 "use client";
+import { currency } from "@/lib/business/jordan";
 import { NumericInput } from "@/components/settings/NumericInput";
 import MbVapeStamp from "@/components/brand/MbVapeStamp";
 import { Pill } from "lucide-react";
@@ -754,7 +755,7 @@ export default function CafeSettingsForm({ panel }: { panel?: string }) {
                     color: theme.textMuted,
                   }}
                 >
-                  EGP
+                  {currency(cafe.slug)}
                 </span>
               </div>
             </Field>
@@ -1080,7 +1081,7 @@ export function AccountSubscriptionSettings() {
           label="Monthly price"
           value={
             cafe.monthlyPrice
-              ? `${cafe.monthlyPrice} EGP`
+              ? `${cafe.monthlyPrice} ${currency(cafe.slug)}`
               : "Not set"
           }
         />

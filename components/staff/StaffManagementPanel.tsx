@@ -1,5 +1,6 @@
 "use client";
 
+import { currency } from "@/lib/business/jordan";
 import { isStrongPassword, passwordRequirements } from "@/lib/auth/password-policy";
 import {
   Eye, EyeOff,
@@ -1103,10 +1104,10 @@ export default function StaffManagementPanel({
                       >
                         {row.customer.name} · {row.customer.memberNumber}
                         {row.location && <> · {row.location.name}</>}
-                        {row.type === "ADD" && (row.purchaseAmount != null || (cafeTheme?.cafe.slug === "mb-vape" || /loretto/i.test((cafeTheme?.cafe.slug ?? "") + (cafeTheme?.cafe.name ?? "")))) && <span className="ml-2 font-semibold">{row.purchaseAmount == null ? "Amount not recorded" : `${Number(row.purchaseAmount).toLocaleString("en-EG")} EGP`}</span>}
+                        {row.type === "ADD" && (row.purchaseAmount != null || (cafeTheme?.cafe.slug === "mb-vape" || /loretto/i.test((cafeTheme?.cafe.slug ?? "") + (cafeTheme?.cafe.name ?? "")))) && <span className="ml-2 font-semibold">{row.purchaseAmount == null ? "Amount not recorded" : `${Number(row.purchaseAmount).toLocaleString("en-EG")} ${currency(cafeTheme?.cafe.slug)}`}</span>}
                       </p>
                       {row.delta != null && <div className="mt-2 space-y-1 text-sm tabular-nums">
-                        <p className="font-semibold">{row.purchaseAmount != null && <>{Number(row.purchaseAmount).toLocaleString("en-EG")} EGP · </>}
+                        <p className="font-semibold">{row.purchaseAmount != null && <>{Number(row.purchaseAmount).toLocaleString("en-EG")} {currency(cafeTheme?.cafe.slug)} · </>}
                           <bdi>{Number(row.delta) > 0 ? "+" : ""}{row.delta} {unit}</bdi></p>
                         <p className="text-xs" style={mutedStyle}>Balance after: {row.balanceAfter} {unit}</p>
                         {row.type === "REFUND" && row.description && <p className="text-xs">{row.description}</p>}

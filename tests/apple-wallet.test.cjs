@@ -910,6 +910,12 @@ test("CUT N’ SHAVE signed pass shows both rewards and updates the midpoint", a
     assert.equal(fields[0].label,milestoneUsed?"05 · USED":"05 · READY");
     assert.equal(fields[0].value,"20% discount");
     assert.match(fields[1].value,/Express Facial/);
+    // Preserve a 120px safe area at both sides of the 1125px artwork.
+    for (const left of [0,1005]) {
+      const edge = await require("sharp")(zip["strip@3x.png"])
+        .extract({left,top:0,width:120,height:369}).removeAlpha().raw().toBuffer();
+      assert.ok(edge.every(channel=>channel<14));
+    }
     assert.equal((await require("sharp")(zip["strip@3x.png"]).metadata()).width,1125);
   }
 });

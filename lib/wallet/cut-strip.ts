@@ -16,21 +16,9 @@ export async function cutStrip(stamps:number, label:string, used:boolean) {
     });
   });
   const marks = await sharp(Buffer.from(svg)).composite(layers).png().toBuffer();
-  const pole = await sharp(path.join(process.cwd(),"public/brands/cut-n-shave/logo.webp"))
-    .extract({left:353,top:181,width:254,height:321}).resize(238,300).composite([{
-      input:Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="238" height="300">
-        <defs><radialGradient id="fade"><stop offset=".79" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient></defs>
-        <ellipse cx="119" cy="150" rx="119" ry="150" fill="url(#fade)"/>
-      </svg>`),blend:"dest-in"
-    }]).png().toBuffer();
-  const artwork = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369">
-    <defs><radialGradient id="halo"><stop stop-color="#543716"/><stop offset="1" stop-color="#050505"/></radialGradient></defs>
-    <rect width="1125" height="369" fill="#050505"/>
-    <ellipse cx="152" cy="184" rx="160" ry="182" fill="url(#halo)"/>
-    <path d="M40 7H1085M40 362H1085M300 53V316" stroke="#876631" stroke-width="2"/>
-  </svg>`);
-  return sharp(artwork).composite([
-    {input:pole,left:33,top:34,blend:"lighten"},
-    {input:await sharp(marks).extract({left:130,top:25,width:865,height:319}).resize(776,286).png().toBuffer(),left:322,top:41}
-  ]).png().toBuffer();
+  // Wallet crops both edges on taller screens. Keep the grid centered
+  // inside the middle 76% of the strip, including the two outer rings.
+  return sharp(marks).resize(1000,328).extend({
+    top:20,bottom:21,left:62,right:63,background:"#050505"
+  }).png().toBuffer();
 }
