@@ -1,4 +1,5 @@
 "use client";
+import { isJordan, jordanPhone, validJordanPhone } from "@/lib/business/jordan";
 import { isJo } from "@/lib/business/jo";
 import { isBebo } from "@/lib/business/bebo";
 import { referralTarget } from "@/lib/hybrid/referral";
@@ -64,6 +65,7 @@ export default function JoinForm({
   const themed = standardSteps && cafeSlug !== "mr-louran";
   const reviewStep = hybrid ? 4 : 3;
   const oja = guidedJoin || standardSteps || club?.standard.logo === "/brands/oja/logo.jpg";
+  const jordan=isJordan(cafeSlug);
   const ojaPhoneRequired = cafeSlug === "oja" || cafeSlug === "oja-demo";
   const modal = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState(0);
@@ -150,7 +152,7 @@ export default function JoinForm({
   }
 
   function handlePhoneChange(value: string) {
-    setPhone(phoneDigits(value).slice(0, 11));
+    setPhone(jordan ? jordanPhone(value) : phoneDigits(value).slice(0, 11));
   }
 
   async function handleSubmit(
@@ -177,7 +179,7 @@ export default function JoinForm({
     }
 
     if (phoneRequired && !cleanPhone) {
-      setError(t("Please enter a valid 11-digit phone number."));
+      setError(jordan ? (arabic?"أدخل رقم موبايل أردني صحيح":"Enter a valid Jordanian mobile number.") : t("Please enter a valid 11-digit phone number."));
       return;
     }
 
@@ -186,8 +188,8 @@ export default function JoinForm({
       return;
     }
 
-    if (cleanPhone && (cleanPhone.length !== 11 || (ojaPhoneRequired && !/^01[0-9]{9}$/.test(cleanPhone)))) {
-      setError(t("Please enter a valid 11-digit phone number."));
+    if (cleanPhone && (jordan ? !validJordanPhone(cleanPhone) : cleanPhone.length !== 11 || (ojaPhoneRequired && !/^01[0-9]{9}$/.test(cleanPhone)))) {
+      setError(jordan ? (arabic?"أدخل رقم موبايل أردني صحيح":"Enter a valid Jordanian mobile number.") : t("Please enter a valid 11-digit phone number."));
       return;
     }
 
@@ -200,7 +202,7 @@ export default function JoinForm({
     }
 
     if(guided && step<reviewStep){
-      if(cafeSlug !== "mr-louran" && cleanPhone && !/^01[0-9]{9}$/.test(cleanPhone))return setError(t("Please enter a valid 11-digit phone number."));
+      if(!jordan && cafeSlug !== "mr-louran" && cleanPhone && !/^01[0-9]{9}$/.test(cleanPhone))return setError(jordan ? (arabic?"أدخل رقم موبايل أردني صحيح":"Enter a valid Jordanian mobile number.") : t("Please enter a valid 11-digit phone number."));
       if(step===2 && (!birthday || isFutureBirthday(birthday)))return setError(t("Please select your birthday."));
       return move(step+1);
     }
@@ -366,10 +368,10 @@ export default function JoinForm({
             enterKeyHint={
               mode === "recover" ? "go" : "next"
             }
-            placeholder={oja?"01X XXXX XXXX":"01XXXXXXXXX"}
+            placeholder={jordan?"07XXXXXXXX":oja?"01X XXXX XXXX":"01XXXXXXXXX"}
             required={phoneRequired}
-            minLength={11}
-            maxLength={11}
+            minLength={jordan?10:11}
+            maxLength={jordan?32:11}
             className={inputClassName}
             style={inputStyle}
           />
@@ -377,7 +379,7 @@ export default function JoinForm({
           {!oja && <p
             className="mt-2 text-xs"
             style={{ color: theme.textMuted }}
-          >{t("Enter your 11-digit Egyptian phone number.")}</p>}
+          >{jordan ? "07XXXXXXXX / +962 7XXXXXXXX" : t("Enter your 11-digit Egyptian phone number.")}</p>}
         </div>}
 
         {!pharmacy && mode === "join" && (!guided || step===1) && (

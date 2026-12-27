@@ -1,3 +1,4 @@
+import { validMilestone } from "@/lib/business/milestone";
 import { matchesOjaPreset } from "@/lib/hybrid/preset";
 import { oja, starter } from "@/lib/hybrid/rules";
 import { z } from "zod";
@@ -692,6 +693,10 @@ export async function POST(
       requestedSlug || cafeName,
     );
 
+    const milestone = body.milestoneAt != null;
+    if (milestone && (loyaltyMode !== "STAMPS" || !validMilestone(body, rewardTarget - 1))) {
+      return NextResponse.json({message:"Choose a milestone before the final stamp, a short badge and a reward."},{status:400});
+    }
     if (!slug) {
       return NextResponse.json(
         {
@@ -827,6 +832,13 @@ export async function POST(
             rewardName ||
             defaultRewardName,
 
+          ...(milestone && {milestoneAt:body.milestoneAt, milestoneReward:body.milestoneReward.trim(),
+            milestoneLabel:body.milestoneLabel, feedbackRewardEnabled:false}),
+          ...(slug === "cut-n-shave" && businessType === "BARBERSHOP" && {
+            timezone:"Asia/Amman", logoUrl:"/brands/cut-n-shave/logo.webp",
+            locations:{create:{name:"Yazid Bin Al Hareth St · Dahiyat Al Yasmeen · Amman"}},
+            googleReviewUrl:"https://www.google.com/maps/search/?api=1&query=CUT%20N%27%20SHAVE&query_place_id=ChIJMRcdFyChHBURUes_Ly18mfo",
+          }),
           ...(preset && {
             timezone: "Africa/Cairo",
             logoUrl: oja.standard.logo,

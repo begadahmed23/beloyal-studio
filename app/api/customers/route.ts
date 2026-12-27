@@ -1,3 +1,4 @@
+import { isJordan, jordanPhone, validJordanPhone } from "@/lib/business/jordan";
 import { assignedReceptionist } from "@/lib/hybrid/reception-access";
 import { createWalletEnrollment, pharmacyWalletEnrollmentEnabled, walletPairingCodePattern } from "@/lib/pharmacy/wallet-enrollment";
 import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
@@ -341,7 +342,7 @@ export async function GET(
     }
 
     const cleanedSearchPhone =
-      cleanPhone(search);
+      isJordan(cafe?.slug) ? jordanPhone(search) : cleanPhone(search);
 
     const customers =
       await prisma.customer.findMany({
@@ -409,7 +410,7 @@ export async function GET(
           phone: true,
           instagram: true,
           birthday: true,
-          stamps: true,
+          milestoneUsed: true, stamps: true,
           publicToken: true,
 
           /*
@@ -588,7 +589,7 @@ export async function POST(
     const name =
       validationResult.data.name;
 
-    const phone = cleanPhone(
+    const phone = isJordan(cafe?.slug) ? jordanPhone(validationResult.data.phone??"") : cleanPhone(
       validationResult.data.phone,
     );
 
@@ -614,11 +615,11 @@ export async function POST(
       );
     }
 
-    if (phone && phone.length !== 11) {
+    if (phone && (isJordan(cafe?.slug) ? !validJordanPhone(phone) : phone.length !== 11)) {
       return jsonResponse(
         {
           message:
-            "Phone number must contain exactly 11 digits.",
+            isJordan(cafe?.slug) ? "Invalid Jordanian mobile number." : "Phone number must contain exactly 11 digits.",
         },
         400,
       );
@@ -750,7 +751,7 @@ export async function POST(
               phone: true,
               instagram: true,
               birthday: true,
-              stamps: true,
+              milestoneUsed: true, stamps: true,
 
               rewardEarnedAt:
                 true,

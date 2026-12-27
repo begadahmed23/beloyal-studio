@@ -1,4 +1,5 @@
 "use client";
+import { initialMilestone, MilestoneFields, milestonePayload } from "@/components/studio/MilestoneFields";
 import { NumericInput } from "@/components/settings/NumericInput";
 
 import { FormEvent, useState } from "react";
@@ -58,6 +59,7 @@ export default function CreateCafeDialog({
   const [accountName, setAccountName] = useState("");
   const [rewardName, setRewardName] =
     useState("Free Drink");
+  const [rule,setRule] = useState(initialMilestone);
   const [rewardTarget, setRewardTarget] =
     useState("7");
   const [loyaltyMode, setLoyaltyMode] = useState<"STAMPS" | "POINTS" | "HYBRID">("STAMPS");
@@ -92,6 +94,7 @@ export default function CreateCafeDialog({
     setCashiersPerBranch("5");
     setAccountName("");
     setRewardName("Free Drink");
+    setRule(initialMilestone);
     setRewardTarget("7");
     setMonthlyPrice(null);
     setLoyaltyMode("STAMPS");
@@ -110,6 +113,7 @@ export default function CreateCafeDialog({
     const nextTerminology =
       getBusinessTerminology(nextBusinessType);
 
+    setRule(initialMilestone);
     setBusinessType(nextBusinessType);
     if (nextBusinessType === "PHARMACY" && Number(storeLimit) > 50) setStoreLimit("1");
     setLoyaltyMode(nextBusinessType === "PILATES" ? "HYBRID" : nextBusinessType === "RESTAURANT" ? "POINTS" : "STAMPS");
@@ -188,7 +192,8 @@ export default function CreateCafeDialog({
           email,
           password,
           rewardName,
-          rewardTarget: Number(rewardTarget) + (pharmacy ? 1 : 0),
+          ...(loyaltyMode === "STAMPS" && milestonePayload(rule)),
+          rewardTarget: Number(rewardTarget) + (pharmacy || (rule.enabled && loyaltyMode==="STAMPS") ? 1 : 0),
           ...(monthlyPrice !== null && monthlyPrice !== "" && { monthlyPrice: Number(monthlyPrice) }),
           theme,
         }),
@@ -525,6 +530,12 @@ export default function CreateCafeDialog({
                   {Object.entries(restaurantCategories).map(([value, item]) => <option key={value} value={value}>{item.en} · {item.ar}</option>)}
                 </select>
               </label>}
+              {businessType==="BARBERSHOP" && <button type="button" className="rounded-xl bg-black p-3 text-[#f4d98c]" onClick={()=>{
+                setCafeName("CUT N’ SHAVE – Gentlemen’s Barbershop"); setSlug("cut-n-shave");
+                setTheme("BLACK_GOLD"); setLoyaltyMode("STAMPS"); setStoreLimit("1");
+                setRewardName("Free Express Facial · 15 JOD"); setRewardTarget("10");
+                setRule({...initialMilestone,enabled:true});
+              }}>Apply CUT N’ SHAVE preset</button>}
               {loyaltyMode === "POINTS" && <label className="text-sm">Points per 100 EGP
                 <input className={inputClassName} inputMode="decimal" required value={pointsPerHundred} onChange={event => setRate(event.target.value)} />
               </label>}
@@ -547,12 +558,12 @@ export default function CreateCafeDialog({
 
               {loyaltyMode === "STAMPS" && <div>
                 <label className="mb-2 block text-sm font-medium text-[#48484D]">
-                  {pharmacy ? "Stamp target" : "Reward visit"}
+                  {pharmacy || rule.enabled ? "Stamp target" : "Reward visit"}
                 </label>
 
                 <NumericInput
                   min={pharmacy ? 1 : 2}
-                  max={pharmacy ? 29 : 30}
+                  max={pharmacy || rule.enabled ? 29 : 30}
                   value={rewardTarget}
                   onValue={next =>
                     setRewardTarget(next)
@@ -562,9 +573,10 @@ export default function CreateCafeDialog({
                   className={inputClassName}
                 />
                 <p className="mt-1.5 text-sm text-[#626267]">
-                  {pharmacy ? "The reward unlocks after this many stamps." : "A target of 7 means 6 paid visits, then the reward on visit 7."}
+                  {pharmacy || rule.enabled ? "The reward unlocks after this many stamps." : "A target of 7 means 6 paid visits, then the reward on visit 7."}
                 </p>
               </div>}
+              {loyaltyMode==="STAMPS" && <MilestoneFields rule={rule} setRule={setRule} target={Number(rewardTarget)}/>}
               <label className="text-sm">Quote period
                 <select className={inputClassName} value={billingPeriod} onChange={event => setBillingPeriod(event.target.value === "YEARLY" ? "YEARLY" : "MONTHLY")}>
                   <option value="MONTHLY">Monthly</option><option value="YEARLY">Yearly</option>

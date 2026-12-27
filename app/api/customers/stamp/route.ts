@@ -288,7 +288,7 @@ export async function POST(request: NextRequest) {
                 },
                 select: {
                   id: true,
-                  stamps: true,
+                  milestoneUsed: true, stamps: true,
                   rewardEarnedAt: true,
                   birthday: true,
                   ...consentFields,
@@ -424,7 +424,7 @@ export async function POST(request: NextRequest) {
                   name: true,
                   phone: true,
                   birthday: true,
-                  stamps: true,
+                  milestoneUsed: true, stamps: true,
                   rewardEarnedAt: true,
                   createdAt: true,
                   updatedAt: true,

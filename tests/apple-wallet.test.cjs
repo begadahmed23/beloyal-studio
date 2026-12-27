@@ -885,3 +885,17 @@ test('OJA Gold shows pending activation in expiry and keeps the strip free of vi
    if(process.env.OJA_ART_DIR)fs.writeFileSync(path.join(process.env.OJA_ART_DIR,'visits-'+used+'.png'),art)
  }
 })
+
+test("CUT N’ SHAVE signed pass replaces the fifth badge after redemption",async()=>{
+ const {createAppleWalletPass}=load("lib/wallet/apple.ts");
+ const cafe={...member.cafe,slug:"cut-n-shave",name:"CUT N’ SHAVE",businessType:"BARBERSHOP",theme:"BLACK_GOLD",rewardTarget:11,milestoneAt:5,milestoneLabel:"20%",milestoneReward:"20% discount"};
+ const strips=[];
+ for(const milestoneUsed of [false,true]){
+   const zip=unzipSync(await createAppleWalletPass({...member,cafe,stamps:5,milestoneUsed}));
+   const pass=JSON.parse(strFromU8(zip["pass.json"]));
+   assert.equal(pass.storeCard.headerFields[0].value,"5/10");
+   assert.equal(pass.storeCard.backFields.find(f=>f.key==="milestone").value,"20% discount · "+(milestoneUsed?"Used":"Available"));
+   strips.push(zip["strip@3x.png"]);
+ }
+ assert.notDeepEqual(strips[0],strips[1]);
+});

@@ -28,9 +28,9 @@ function designVersion(slug: string) {
 }
 const select = { id: true, publicToken: true, memberNumber: true, name: true, stamps: true, marketingConsentAt: true, pointsBalance: true,
     pointsTransactions: { select: { kind: true }, orderBy: { createdAt: "desc" as const }, take: 1 },
-  rewardEarnedAt: true, updatedAt: true, pharmacyAppleReplacedAt: true,
+  milestoneUsed: true, rewardEarnedAt: true, updatedAt: true, pharmacyAppleReplacedAt: true,
   cafe: { select: { id: true, name: true, slug: true, logoUrl: true, theme: true, businessType: true, loyaltyMode: true,
-    rewardTarget: true, rewardName: true, primaryColor: true, secondaryColor: true, backgroundColor: true, updatedAt: true } } } as const;
+    milestoneAt: true, milestoneLabel: true, milestoneReward: true, rewardTarget: true, rewardName: true, primaryColor: true, secondaryColor: true, backgroundColor: true, updatedAt: true } } } as const;
 
 async function handler(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   try {

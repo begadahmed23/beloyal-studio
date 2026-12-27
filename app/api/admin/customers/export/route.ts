@@ -1,3 +1,4 @@
+import { currency } from "@/lib/business/jordan";
 import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
@@ -88,7 +89,7 @@ export async function GET(request: NextRequest) {
       "birthday",
       "current_stamps",
       "total_visits",
-      ...(spending ? ["recorded_spending_egp", "recorded_purchase_count"] : []),
+      ...(spending ? ["recorded_spending_"+currency(authData.cafe?.slug).toLowerCase(), "recorded_purchase_count"] : []),
       "rewards_redeemed",
       "last_visit_at",
       "reward_ready",

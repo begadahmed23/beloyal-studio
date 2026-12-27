@@ -24,6 +24,7 @@ export type CafeSettingsRecord = Parameters<typeof getDashboardPalette>[0] & {
   secondaryColor: string;
   backgroundColor: string;
 
+  milestoneAt?:number|null; milestoneReward?:string|null; milestoneLabel?:string|null;
   rewardTarget: number;
   rewardName: string;
   rewardDescription: string | null;
@@ -70,6 +71,7 @@ export function serializeCafeSettings(cafe: CafeSettingsRecord) {
     ...getDashboardPalette(cafe),
 
     spendingTrackingEnabled: isSpendingTrackingEnabled(cafe),
+    milestoneAt:cafe.milestoneAt, milestoneReward:cafe.milestoneReward, milestoneLabel:cafe.milestoneLabel,
     rewardTarget: cafe.rewardTarget,
     rewardName: getRewardName(cafe),
     rewardDescription: cafe.rewardDescription,

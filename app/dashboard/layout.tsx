@@ -63,7 +63,7 @@ export default async function DashboardLayout({
         ...palette,
 
         spendingTrackingEnabled: isSpendingTrackingEnabled(cafe),
-        rewardTarget: cafe.rewardTarget,
+        milestoneAt: cafe.milestoneAt, milestoneReward: cafe.milestoneReward, milestoneLabel: cafe.milestoneLabel, rewardTarget: cafe.rewardTarget,
         rewardName: cafe.rewardName,
         rewardDescription:
           cafe.rewardDescription,

@@ -1,5 +1,6 @@
 "use client";
 
+import { currency } from "@/lib/business/jordan";
 import { AnalyticsSkeleton } from "@/components/dashboard/DashboardSkeletons";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 import {
@@ -486,6 +487,7 @@ function summarize(rows: RevenueReport["rows"]) {
 }
 
 function RevenuePanel({ report, arabic }: { report: RevenueReport; arabic: boolean }) {
+  const {cafe}=useCafeTheme();
   const [period, setPeriod] = useState("today");
   const [month, setMonth] = useState("");
   const [branch, setBranch] = useState("");
@@ -520,14 +522,14 @@ function RevenuePanel({ report, arabic }: { report: RevenueReport; arabic: boole
       {months.map(key=><option value={key} key={key}>{new Date(key+"-01T12:00:00Z").toLocaleDateString(locale,{year:"numeric",month:"long",timeZone:"UTC"})}</option>)}
     </select>}
     <div aria-live="polite">
-      <p className="text-3xl font-semibold tabular-nums wrap-anywhere">{money(stats.cents)} <span className="text-sm text-primary">{arabic?"ج.م":"EGP"}</span></p>
+      <p className="text-3xl font-semibold tabular-nums wrap-anywhere">{money(stats.cents)} <span className="text-sm text-primary">{currency(cafe.slug)==="JOD"?"JOD":arabic?"ج.م":"EGP"}</span></p>
       <dl className="my-4 grid grid-cols-3 gap-2 text-xs text-muted-foreground">
         {[[arabic?"الزيارات":"Visits",stats.visits],[arabic?"متوسط الإنفاق":"Avg. spend",stats.priced ? money(stats.cents/stats.priced) : "—"],[arabic?"المكافآت":"Redeemed",stats.redeemed]].map(([label,value])=>
           <div key={label}><dt>{label}</dt><dd className="mt-1 text-base font-semibold text-foreground wrap-anywhere">{value}</dd></div>)}
       </dl>
       {!selected && branches.map(b=>{
         const part = summarize(rows.filter(r=>(r.branch ?? "none")===b.id));
-        return <div key={b.id} className="flex flex-wrap justify-between gap-2 border-t border-border py-3 text-sm"><bdi>{b.name}</bdi><span>{money(part.cents)} {arabic?"ج.م":"EGP"}</span></div>;
+        return <div key={b.id} className="flex flex-wrap justify-between gap-2 border-t border-border py-3 text-sm"><bdi>{b.name}</bdi><span>{money(part.cents)} {currency(cafe.slug)==="JOD"?"JOD":arabic?"ج.م":"EGP"}</span></div>;
       })}
       <p className="text-xs leading-5 text-muted-foreground">{arabic ? `الإجمالي والمتوسط حسب المبالغ المسجلة في ${stats.priced} من ${stats.visits} زيارة بتوقيت القاهرة.` : `Total and average use amounts recorded for ${stats.priced} of ${stats.visits} visits · Cairo time`}</p>
     </div>

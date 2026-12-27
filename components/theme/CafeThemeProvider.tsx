@@ -33,7 +33,7 @@ export type CafeSettings = {
   secondaryColor: string | null;
   backgroundColor: string | null;
 
-  rewardTarget: number;
+  milestoneAt?: number | null; milestoneReward?: string | null; milestoneLabel?: string | null; rewardTarget: number;
   rewardName: string;
   rewardDescription: string | null;
   eligiblePurchaseDescription: string | null;

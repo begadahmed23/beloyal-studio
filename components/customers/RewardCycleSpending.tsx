@@ -1,5 +1,6 @@
 "use client";
 
+import { currency } from "@/lib/business/jordan";
 import { useEffect, useState } from "react";
 import { useCafeTheme } from "@/components/theme/CafeThemeProvider";
 
@@ -11,7 +12,7 @@ type CycleSpending = {
 };
 
 export default function RewardCycleSpending({ customerId, active }: { customerId: string; active: boolean }) {
-  const { theme } = useCafeTheme();
+  const { theme,cafe } = useCafeTheme();
   const [data, setData] = useState<CycleSpending | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -33,7 +34,7 @@ export default function RewardCycleSpending({ customerId, active }: { customerId
       {data ? (
         <>
           <p className="mt-1 text-2xl font-semibold tabular-nums" style={{ color: theme.textPrimary }}>
-            {data.cycleSpending.toLocaleString("en-EG", { maximumFractionDigits: 2 })} <span className="text-sm font-medium">EGP</span>
+            {data.cycleSpending.toLocaleString("en-EG", { maximumFractionDigits: 2 })} <span className="text-sm font-medium">{currency(cafe.slug)}</span>
           </p>
           <p className="mt-1 text-xs" style={{ color: theme.textMuted }}>
             {data.recordedPurchases} purchase {data.recordedPurchases === 1 ? "amount" : "amounts"} entered on this card.

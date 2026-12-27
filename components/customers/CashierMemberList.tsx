@@ -35,7 +35,7 @@ type Member = {
   publicToken: string | null;
   name: string;
   instagram: string | null;
-  stamps: number;
+  milestoneUsed?:boolean; stamps: number;
   stampDates: string[];
   rewardReady: boolean;
   birthdayNotice: string | null;
@@ -154,6 +154,7 @@ export default function CashierMemberList() {
     operation: "stamp" | "redeem",
     purchaseAmount?: number | null,
     pharmacyVisit?: PharmacyVisitInput,
+    milestone=false,
   ) {
     if (requests.current.has(memberId) || (operation === "stamp" && stampConfirmation.isActive(memberId))) return;
     requests.current.add(memberId);
@@ -170,7 +171,7 @@ export default function CashierMemberList() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          id: memberId,
+          id: memberId, ...(milestone && {milestone:true}),
           ...(pharmacyVisit ? { pharmacyVisit } : {}),
           ...(operation === "stamp" && spendingEnabled ? { purchaseAmount: purchaseAmount ?? null } : {}),
         }),
@@ -469,6 +470,10 @@ export default function CashierMemberList() {
                 })}
               </div>
 
+              {cafe.milestoneAt && member.stamps>=cafe.milestoneAt && !member.milestoneUsed &&
+                <button type="button" disabled={busy} className="mt-4 w-full rounded-xl border p-3 font-semibold"
+                  onClick={()=>{if(window.confirm(t("Redeem")+" "+cafe.milestoneReward+"?")) void runAction(member.id,"redeem",undefined,undefined,true)}}>
+                  {t("Redeem")} {cafe.milestoneReward}</button>}
               <div className="mt-5 grid grid-cols-2 gap-3">
                 <ActionButton
                   type="button"

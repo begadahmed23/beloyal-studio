@@ -1,5 +1,6 @@
 "use client";
 
+import { isJordan, jordanPhone, validJordanPhone } from "@/lib/business/jordan";
 import { type FormEvent, useRef, useState } from "react";
 import { LoaderCircle, Pencil, Save, X } from "lucide-react";
 
@@ -48,7 +49,8 @@ export default function EditMemberDialog({
   onOpenChange,
   onUpdated,
 }: Props) {
-  const { theme } = useCafeTheme();
+  const { theme,cafe } = useCafeTheme();
+  const jordan=isJordan(cafe.slug);
   const { t, arabic } = useBeLoyalLanguage();
   const submitting = useRef(false);
   const [name, setName] = useState(customer.name);
@@ -65,7 +67,7 @@ export default function EditMemberDialog({
     event.preventDefault();
     if (submitting.current) return;
     const cleanName = name.trim();
-    const cleanPhone = phone.trim();
+    const cleanPhone = jordan ? jordanPhone(phone) : phone.trim();
     const cleanInstagram = instagram.trim().replace(/^@+/, "").toLowerCase();
 
     if (!cleanName || !birthday) {
@@ -78,8 +80,8 @@ export default function EditMemberDialog({
       return;
     }
 
-    if (cleanPhone && !/^\d{11}$/.test(cleanPhone)) {
-      setError("Phone number must contain exactly 11 digits.");
+    if (cleanPhone && (jordan ? !validJordanPhone(cleanPhone) : !/^\d{11}$/.test(cleanPhone))) {
+      setError(jordan ? "Invalid Jordanian mobile number." : "Phone number must contain exactly 11 digits.");
       return;
     }
 
@@ -168,8 +170,8 @@ export default function EditMemberDialog({
           </label>
           <label className="block space-y-2">
             <span className="font-medium">{t("Phone number")} <span style={{ color: theme.textMuted }}>{t("(optional)")}</span></span>
-            <Input value={phone} onChange={(event) => setPhone(phoneDigits(event.target.value).slice(0, 11))}
-              type="tel" inputMode="numeric" autoComplete="tel" dir="ltr" placeholder="01012345678"
+            <Input value={phone} onChange={(event) => setPhone(phoneDigits(event.target.value).slice(0, jordan?32:11))}
+              type="tel" inputMode="numeric" autoComplete="tel" dir="ltr" placeholder={jordan?"07XXXXXXXX":"01012345678"}
               disabled={loading} className={fieldClass} style={fieldStyle} />
           </label>
           <label className="block space-y-2">
@@ -179,7 +181,7 @@ export default function EditMemberDialog({
               disabled={loading} className={fieldClass} style={fieldStyle} />
           </label>
           <p className="text-xs" style={{ color: theme.textMuted }}>
-            {arabic ? "استخدم رقم الموبايل أو Instagram. رقم الموبايل لازم يكون ١١ رقم." : "Use a phone number or Instagram. The phone number must have 11 digits."}
+            {jordan ? "07XXXXXXXX / +962 7XXXXXXXX" : arabic ? "استخدم رقم الموبايل أو Instagram. رقم الموبايل لازم يكون ١١ رقم." : "Use a phone number or Instagram. The phone number must have 11 digits."}
           </p>
           <label className="block space-y-2">
             <span className="font-medium">{t("Birthday")}</span>

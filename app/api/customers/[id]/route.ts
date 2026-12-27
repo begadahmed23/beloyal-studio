@@ -1,3 +1,4 @@
+import { isJordan, jordanPhone, validJordanPhone } from "@/lib/business/jordan";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -47,9 +48,10 @@ export async function PATCH(
         ? body.name.trim()
         : "";
 
+    const jordan=isJordan(authData.cafe.slug);
     const phone =
       typeof body.phone === "string"
-        ? body.phone.replace(/\D/g, "")
+        ? jordan ? jordanPhone(body.phone) : body.phone.replace(/\D/g, "")
         : "";
 
     const instagram =
@@ -88,11 +90,11 @@ export async function PATCH(
       );
     }
 
-    if (phone && !/^\d{11}$/.test(phone)) {
+    if (phone && (jordan ? !validJordanPhone(phone) : !/^\d{11}$/.test(phone))) {
       return NextResponse.json(
         {
           message:
-            "Phone number must contain exactly 11 digits.",
+            jordan ? "Invalid Jordanian mobile number." : "Phone number must contain exactly 11 digits.",
         },
         { status: 400 }
       );

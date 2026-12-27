@@ -11,6 +11,7 @@ function loadComponent(file, mocks = {}, navigator = {}) {
   }).outputText;
   new Function("exports", "require", "navigator", compiled)(exports, id => {
     if (id.endsWith(".css")) return {};
+    if (id === "@/lib/business/jordan") return require("./load-business.cjs")("jordan");
     return Object.hasOwn(mocks, id) ? mocks[id] : require(id);
   }, navigator);
   return exports;

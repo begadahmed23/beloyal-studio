@@ -1,3 +1,4 @@
+import { isJordan, jordanPhone } from "@/lib/business/jordan";
 import { getRewardName } from "@/lib/business/terminology";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -108,7 +109,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const cleanedPhone = search.replace(/\D/g, "");
+    const cleanedPhone = isJordan(cafe.slug) ? jordanPhone(search) : search.replace(/\D/g, "");
     const cleanedInstagram = search
       .replace(/^@+/, "")
       .toLowerCase();
@@ -179,7 +180,7 @@ export async function GET(request: NextRequest) {
             publicToken: true,
             name: true,
             instagram: true,
-            stamps: true,
+            milestoneUsed: true, stamps: true,
             rewardEarnedAt: true,
             birthday: true,
             transactions: {
@@ -250,7 +251,7 @@ export async function GET(request: NextRequest) {
           publicToken: customer.publicToken,
           name: customer.name,
           instagram: customer.instagram,
-          stamps: customer.stamps,
+          milestoneUsed: customer.milestoneUsed, stamps: customer.stamps,
           stampDates,
           rewardReady:
             Boolean(customer.rewardEarnedAt) ||

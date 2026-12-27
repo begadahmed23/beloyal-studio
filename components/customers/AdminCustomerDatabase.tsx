@@ -1,5 +1,6 @@
 "use client";
 
+import { currency } from "@/lib/business/jordan";
 import { CustomerDatabaseSkeleton } from "@/components/dashboard/DashboardSkeletons";
 import { getLoyaltyProgressTarget } from "@/lib/business/loyalty-target";
 
@@ -806,7 +807,7 @@ export default function AdminCustomerDatabase() {
                         ],
                         ...(spending ? [[
                           "Customer spending",
-                          customer.recordedPurchaseCount > 0 ? `${customer.recordedSpending.toLocaleString("en-EG", { maximumFractionDigits: 2 })} EGP` : "Not recorded",
+                          customer.recordedPurchaseCount > 0 ? `${customer.recordedSpending.toLocaleString("en-EG", { maximumFractionDigits: 2 })} ${currency(cafe.slug)}` : "Not recorded",
                         ]] : []),
                         [
                           "Joined",
@@ -931,7 +932,7 @@ export default function AdminCustomerDatabase() {
                   </td>
 
                   {spending && <td className="px-5 py-4 tabular-nums">
-                    {customer.recordedPurchaseCount > 0 ? `${customer.recordedSpending.toLocaleString("en-EG", { maximumFractionDigits: 2 })} EGP` : "Not recorded"}
+                    {customer.recordedPurchaseCount > 0 ? `${customer.recordedSpending.toLocaleString("en-EG", { maximumFractionDigits: 2 })} ${currency(cafe.slug)}` : "Not recorded"}
                   </td>}
 
                   <td className="px-5 py-4">

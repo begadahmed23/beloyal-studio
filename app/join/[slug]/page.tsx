@@ -53,7 +53,7 @@ export default async function JoinPage({
       secondaryColor: true,
       backgroundColor: true,
       ...dashboardPaletteSelect,
-      rewardTarget: true,
+      milestoneAt:true, milestoneReward:true, rewardTarget: true,
       rewardName: true,
       isActive: true,
     },
@@ -199,7 +199,7 @@ export default async function JoinPage({
               restaurantCategory={cafe.restaurantCategory ?? undefined}
               theme={businessTheme}
               rewardTarget={cafe.rewardTarget}
-              rewardName={getRewardName(cafe)}
+              rewardName={cafe.milestoneAt ? [cafe.milestoneAt+" · "+cafe.milestoneReward,(cafe.rewardTarget-1)+" · "+getRewardName(cafe)].join("  /  ") : getRewardName(cafe)}
             />
           </div>
         </section>

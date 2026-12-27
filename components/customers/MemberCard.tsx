@@ -61,7 +61,7 @@ type Customer = {
   name: string;
   phone: string;
   birthday: string;
-  stamps: number;
+  milestoneUsed?:boolean; stamps: number;
   rewardEarnedAt?: string | null;
   stampDates?: string[];
 };
@@ -102,6 +102,7 @@ export default function MemberCard({
   const [editOpen, setEditOpen] =
     useState(false);
 
+  const [middle,setMiddle] = useState(false);
   const [redeemOpen, setRedeemOpen] =
     useState(false);
 
@@ -389,7 +390,7 @@ export default function MemberCard({
               "application/json",
           },
           body: JSON.stringify({
-            id: customer.id,
+            id: customer.id, ...(middle && {milestone:true}),
           }),
         },
       );
@@ -420,7 +421,8 @@ export default function MemberCard({
         );
       }
 
-      setCustomer({
+      if(middle) setCustomer(previous=>({...previous,milestoneUsed:true}));
+      else setCustomer({
         ...(data as Customer),
         stampDates: [],
       });
@@ -432,7 +434,7 @@ export default function MemberCard({
       showMessage(
         "success",
         "Reward redeemed",
-        arabic ? `تم صرف مكافأة ${cafe.rewardName}.` : `${cafe.rewardName} was redeemed successfully.`,
+        arabic ? `تم صرف مكافأة ${middle ? cafe.milestoneReward : cafe.rewardName}.` : `${middle ? cafe.milestoneReward : cafe.rewardName} was redeemed successfully.`,
       );
     } catch (error) {
       console.error(error);
@@ -1104,8 +1106,11 @@ export default function MemberCard({
             className="shrink-0 border-t px-4 pt-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-6"
             style={{ borderColor: theme.border }}
           >
+            {cafe.milestoneAt && customer.stamps>=cafe.milestoneAt && !customer.milestoneUsed &&
+              <button type="button" className="mb-2 w-full rounded-xl border p-3 font-semibold" disabled={loading}
+                onClick={()=>{setMiddle(true);setRedeemOpen(true)}}>{t("Redeem")} {cafe.milestoneReward}</button>}
             <ActionButton
-              onClick={rewardReady ? () => setRedeemOpen(true) : (spendingEnabled || pharmacyEnabled) ? () => setPurchaseOpen(true) : () => void addStamp()}
+              onClick={rewardReady ? () => {setMiddle(false);setRedeemOpen(true)} : (spendingEnabled || pharmacyEnabled) ? () => setPurchaseOpen(true) : () => void addStamp()}
               disabled={loading}
               pending={pendingAction === "stamp"}
               success={stampConfirmed}
@@ -1165,7 +1170,7 @@ export default function MemberCard({
         >
           <AlertDialogHeader>
             <AlertDialogTitle>{t("Redeem")}{" "}
-              {cafe.rewardName}?
+              {middle ? cafe.milestoneReward : cafe.rewardName}?
             </AlertDialogTitle>
 
             <AlertDialogDescription
@@ -1174,9 +1179,9 @@ export default function MemberCard({
                   theme.textMuted,
               }}
             >
-              This starts a new reward card for{" "}
+              {middle ? (arabic?"هيفضل عدد الأختام زي ما هو.":"Stamp progress stays unchanged.") : <>This starts a new reward card for{" "}
               {customer.name} at 0/{paidStampTarget}.
-              Any pending feedback bonus will carry over.
+              Any pending feedback bonus will carry over.</>}
             </AlertDialogDescription>
           </AlertDialogHeader>
 

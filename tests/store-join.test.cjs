@@ -45,6 +45,7 @@ test("new members record a valid signup store and existing cards keep their sour
       new Function("exports", "require", compileRoute(id.slice(2) + ".ts"))(exports, require);
       return exports;
     }
+    if (id === "@/lib/business/jordan") return require("./load-business.cjs")("jordan");
     return require(id);
   });
 
@@ -108,6 +109,7 @@ test("only the owning business admin can remove a store, and adding its name res
     }
     if (id === "@/lib/prisma") return { prisma };
     if (id === "@/lib/business/store-capacity") return capacity;
+    if (id === "@/lib/business/jordan") return require("./load-business.cjs")("jordan");
     return require(id);
   });
   const change = (method, body) => route[method](new NextRequest("https://example.com/api/cafe/locations", {
@@ -187,6 +189,7 @@ test("OJA requires a valid mobile number, Instagram remains optional, other busi
       new Function("exports", "require", compileRoute(id.slice(2) + ".ts"))(exports, require);
       return exports;
     }
+    if (id === "@/lib/business/jordan") return require("./load-business.cjs")("jordan");
     return require(id);
   });
   const join = (slug, fields) => route.POST(new NextRequest("https://example.com/api/join/" + slug, {

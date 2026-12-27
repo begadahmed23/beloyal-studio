@@ -111,7 +111,7 @@ export default function CafeSettingsForm({ panel }: { panel?: string }) {
     logoUrl: cafe.logoUrl ?? "",
     theme: savedThemeName,
 
-    rewardTarget: String(Math.max(cafe.rewardTarget, 2)),
+    rewardTarget: String(Math.max(cafe.rewardTarget, 2) - (cafe.milestoneAt ? 1 : 0)),
     rewardName: cafe.rewardName,
     rewardDescription:
       cafe.rewardDescription ?? "",
@@ -274,6 +274,7 @@ export default function CafeSettingsForm({ panel }: { panel?: string }) {
     try {
       const fields = dashboardSettingsSections[section];
       const input = Object.fromEntries(fields.map((field) => [field, form[field]]));
+      if(cafe.milestoneAt && "rewardTarget" in input) input.rewardTarget=String(Number(form.rewardTarget)+1);
       if (section === "branding") {
         const [primaryColor, secondaryColor, backgroundColor] = getDashboardThemeColors(form.theme);
         Object.assign(input, { primaryColor, secondaryColor, backgroundColor });
@@ -359,7 +360,7 @@ export default function CafeSettingsForm({ panel }: { panel?: string }) {
     boxShadow: theme.cardShadow,
   };
 
-  const previewTarget = getLoyaltyProgressTarget({ rewardTarget: Number(form.rewardTarget) });
+  const previewTarget = getLoyaltyProgressTarget({ rewardTarget: Number(form.rewardTarget)+(cafe.milestoneAt?1:0) });
   const inputStyle = {
     borderColor: theme.inputBorder,
     backgroundColor: theme.inputBackground,
@@ -622,12 +623,12 @@ export default function CafeSettingsForm({ panel }: { panel?: string }) {
           <div className="mt-7 grid gap-5 lg:grid-cols-2">
             <Field
               theme={theme}
-              label="Reward visit"
-              description="A target of 7 means 6 paid visits, then the reward on visit 7."
+              label={cafe.milestoneAt?"Paid stamps":"Reward visit"}
+              description={cafe.milestoneAt ? "Stamp "+cafe.milestoneAt+" · "+cafe.milestoneReward : "A target of 7 means 6 paid visits, then the reward on visit 7."}
             >
               <NumericInput
-                min={2}
-                max={100}
+                min={cafe.milestoneAt ? cafe.milestoneAt+1 : 2}
+                max={cafe.milestoneAt ? 29 : 100}
                 step={1}
                 value={form.rewardTarget}
                 onValue={next =>

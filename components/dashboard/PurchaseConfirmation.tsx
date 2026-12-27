@@ -1,4 +1,5 @@
 "use client";
+import { currency } from "@/lib/business/jordan";
 import MedicationChecklist, { useMedicationChecklist, type PharmacyMember } from "@/components/pharmacy/MedicationChecklist";
 import type { PharmacyVisitInput } from "@/lib/pharmacy/input";
 import { useId, useState, type ReactNode } from "react";
@@ -55,7 +56,7 @@ export default function PurchaseConfirmation({ onConfirm, onCancel, submitting =
           {pharmacy && <MedicationChecklist {...medication} member={pharmacy} busy={submitting} />}
           {checkout?.controls}
           {((!checkout && cafe.spendingTrackingEnabled) || checkout?.requiresAmount) && <>
-          <label htmlFor={fieldId} className="block text-sm font-medium">{checkout?.refund ? (arabic ? "مبلغ الاسترداد (جنيه)" : "Refund amount (EGP)") : t("Purchase amount (EGP)")}</label>
+          <label htmlFor={fieldId} className="block text-sm font-medium">{checkout?.refund ? (arabic ? "مبلغ الاسترداد (جنيه)" : "Refund amount (EGP)") : currency(cafe.slug)==="JOD" ? (arabic?"قيمة الشراء (د.أ)":"Purchase amount (JOD)") : t("Purchase amount (EGP)")}</label>
           <input id={fieldId} inputMode="decimal" enterKeyHint="done" value={amount} onChange={event => setAmount(event.target.value)}
             disabled={submitting} aria-invalid={!valid} required={checkout?.requiresAmount} placeholder={checkout ? "250.00" : t("Optional, e.g. 250")}
             className="mt-2 min-h-12 w-full rounded-xl border border-input bg-background px-3 text-base focus:outline-none focus:ring-2 focus:ring-ring" />

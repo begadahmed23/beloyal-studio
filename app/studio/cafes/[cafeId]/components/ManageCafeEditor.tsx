@@ -1,4 +1,5 @@
 "use client";
+import { initialMilestone, MilestoneFields, milestonePayload } from "@/components/studio/MilestoneFields";
 import { NumericInput } from "@/components/settings/NumericInput";
 import Hybrid from "@/components/hybrid/Hybrid";
 
@@ -55,7 +56,7 @@ type Cafe = {
   secondaryColor: string;
   backgroundColor: string;
 
-  rewardTarget: number;
+  milestoneAt?:number|null; milestoneReward?:string|null; milestoneLabel?:string|null; rewardTarget: number;
   rewardName: string;
   rewardDescription: string | null;
 
@@ -213,6 +214,7 @@ export default function ManageCafeEditor() {
   const [rewardName, setRewardName] =
     useState("");
 
+  const [rule,setRule] = useState(initialMilestone);
   const [rewardTarget, setRewardTarget] =
     useState("7");
 
@@ -333,7 +335,8 @@ export default function ManageCafeEditor() {
     setRewardName(nextCafe.rewardName);
     setStoreLimit(String(nextCafe.storeLimit ?? 1));
     setQuotePeriod(nextCafe.proposedBillingPeriod ?? "");
-    setRewardTarget(String(Math.max(nextCafe.rewardTarget, 2)));
+    setRule({enabled:!!nextCafe.milestoneAt, at:String(nextCafe.milestoneAt??5), label:nextCafe.milestoneLabel??"20%", reward:nextCafe.milestoneReward??"20% discount"});
+    setRewardTarget(String(nextCafe.rewardTarget - (nextCafe.milestoneAt ? 1 : 0)));
 
     setRewardDescription(
       nextCafe.rewardDescription || ""
@@ -478,7 +481,7 @@ export default function ManageCafeEditor() {
             backgroundColor,
 
             rewardName,
-            rewardTarget: Number(rewardTarget),
+            ...(cafe?.loyaltyMode==="STAMPS" && milestonePayload(rule)), rewardTarget: Number(rewardTarget) + (rule.enabled ? 1 : 0),
             rewardDescription,
 
             minimumPurchaseAmount,
@@ -897,17 +900,21 @@ export default function ManageCafeEditor() {
           <div>
             <Field
               type="number"
-              label="Reward visit"
+              label={rule.enabled?"Paid stamps":"Reward visit"}
               value={rewardTarget}
               onChange={setRewardTarget}
               min={2}
-              max={30}
+              max={rule.enabled?29:30}
             />
             <p className="mt-1.5 text-sm text-[#626267]">
-              A target of 7 means 6 paid visits, then the reward on visit 7.
+              {rule.enabled ? "Final reward unlocks after this many paid stamps." : "A target of 7 means 6 paid visits, then the reward on visit 7."}
             </p>
           </div>
 
+          {cafe.loyaltyMode==="STAMPS" && <MilestoneFields rule={rule} setRule={next=>{
+            if(rule.enabled!==next.enabled) setRewardTarget(String(Math.max(2,Number(rewardTarget)+(next.enabled?-1:1))));
+            setRule(next);
+          }} target={Number(rewardTarget)}/>}
           <Field
             type="number"
             label="Minimum purchase amount"

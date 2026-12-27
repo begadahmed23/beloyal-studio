@@ -1,4 +1,5 @@
 "use client";
+import { milestoneStrip, validMilestone } from "@/lib/business/milestone";
 import { isJo, joStrip } from "@/lib/business/jo";
 import { isBebo, beboStrip } from "@/lib/business/bebo";
 import {ClubCard} from "@/components/hybrid/Card";
@@ -28,7 +29,7 @@ export type Cafe = {
   primaryColor: string | null;
   secondaryColor: string | null;
   backgroundColor: string | null;
-  rewardTarget: number;
+  milestoneAt?: number | null; milestoneReward?: string | null; milestoneLabel?: string | null; rewardTarget: number;
   rewardName: string;
   rewardDescription: string | null;
   eligiblePurchaseDescription: string | null;
@@ -55,7 +56,7 @@ export type Customer = {
   publicToken: string;
   name: string;
   birthday: string;
-  stamps: number;
+  milestoneUsed?: boolean; stamps: number;
   pointsBalance?: string;
   rewards?: { id: string; name: string; description: string | null; conditions: string | null; photoUrl: string | null;
     cost: string; remaining: string; locations: { location: { name: string } }[] }[];
@@ -131,6 +132,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
   const jo = isJo(cafe);
   const flameCard = firey && points;
   const unit = firey ? copy("flames", "لهب") : copy("points", "نقطة");
+  const hasMilestone = !points && validMilestone(cafe,rewardTarget);
   const defaultRule = cafe.businessType === "BARBERSHOP" ? "One visit per eligible service." : "One stamp per eligible purchase.";
 
   return (
@@ -166,17 +168,24 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
               </p>
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={louranStripPath(Math.min(visibleStamps, 99), Math.min(rewardTarget, 99))} alt="" width={900} height={300} className="block h-auto w-full border-y border-[#C9AE7C]" />
+            {!hasMilestone && <img src={louranStripPath(Math.min(visibleStamps, 99), Math.min(rewardTarget, 99))} alt="" width={900} height={300} className="block h-auto w-full border-y border-[#C9AE7C]" />}
           </header>
         ) : flameCard ? <FireyCardFace balance={customer.pointsBalance ?? "0"} label={copy("Flame balance", "رصيد اللهب")} /> :
           <CardBrandHeader business={cafe} balance={points ? { value: customer.pointsBalance ?? "0", label: firey ? copy("Flames", "اللهب") : copy("Points balance", "رصيد النقاط") } : undefined} progress={points ? undefined : { target: rewardTarget, stamps: visibleStamps, label: t(rewardReady ? "Reward ready" : cafe.businessType === "BARBERSHOP" ? "Visits" : "Stamps") }}
           logoUrl={props.showLogo ? props.logoUrl : null}
           onLogoError={props.logoUrl ? () => props.onLogoError(props.logoUrl!) : undefined} />}
-        {!points && (jo || isBebo(cafe)) && (
+        {hasMilestone && <div className="bg-[#050505] pb-3 text-center text-sm text-[#ffe2a3]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="block h-auto w-full" width={1125} height={369} alt={visibleStamps+"/"+rewardTarget}
+            src={"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(milestoneStrip(visibleStamps,rewardTarget,cafe.milestoneAt!,cafe.milestoneLabel!,!!customer.milestoneUsed))}/>
+          <p>{cafe.milestoneAt} · {cafe.milestoneReward} {customer.milestoneUsed ? copy("· Used","· تم الاستخدام") : visibleStamps>=cafe.milestoneAt! ? copy("· Available","· متاحة") : ""}</p>
+          <p>{rewardTarget} · {cafe.rewardName}</p>
+        </div>}
+        {!hasMilestone && !points && (jo || isBebo(cafe)) && (
           // eslint-disable-next-line @next/next/no-img-element
           <img className="block h-auto w-full" alt="" width={1125} height={369} src={"data:image/svg+xml;charset=utf-8,"+encodeURIComponent((jo ? joStrip : beboStrip)(visibleStamps,rewardTarget))}/>
         )}
-        {!points && !jo && !louran && !isBebo(cafe) && <CardStampStrip business={cafe} target={rewardTarget} stamps={visibleStamps} accent={props.primaryColor}
+        {!hasMilestone && !points && !jo && !louran && !isBebo(cafe) && <CardStampStrip business={cafe} target={rewardTarget} stamps={visibleStamps} accent={props.primaryColor}
           ink={textPrimary} background={cardBackground} newStampIndex={props.newStampIndex} />}
 
         <div data-card-body className={points ? "space-y-4 px-5 py-5 sm:px-7 sm:py-6" : demoBrand ? "space-y-3.5 px-4 pt-5 pb-4 min-[380px]:px-5" : "space-y-3 px-4 py-4 min-[380px]:px-5"}>

@@ -1,3 +1,4 @@
+import { isJordan, jordanPhone, validJordanPhone } from "@/lib/business/jordan";
 import { createWalletEnrollment, pharmacyWalletEnrollmentEnabled, walletEnrollmentCookie, walletSignupEnrollmentSeconds } from "@/lib/pharmacy/wallet-enrollment";
 import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
 import { isEligibleForDirectPharmacyConsent, PHARMACY_CONSENT_VERSION } from "@/lib/pharmacy/consent";
@@ -344,7 +345,7 @@ export async function POST(
 
     const { action } = validationResult.data;
 
-    const phone = normalizePhone(
+    const phone = (isJordan(slug) ? jordanPhone : normalizePhone)(
       validationResult.data.phone ?? ""
     );
     const cafe = await prisma.cafe.findUnique({
@@ -386,9 +387,9 @@ export async function POST(
       );
     }
 
-    if (hasPhone && !/^01\d{9}$/.test(phone)) {
+    if (hasPhone && (isJordan(slug) ? !validJordanPhone(phone) : !/^01\d{9}$/.test(phone))) {
       return jsonResponse(
-        { error: "Please enter a valid Egyptian 11-digit phone number." },
+        { error: isJordan(slug) ? "Enter a Jordanian mobile number." : "Please enter a valid Egyptian 11-digit phone number." },
         400
       );
     }

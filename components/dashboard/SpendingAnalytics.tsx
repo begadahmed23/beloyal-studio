@@ -1,5 +1,6 @@
 "use client";
 
+import { currency } from "@/lib/business/jordan";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, CreditCard, ReceiptText, Search, TrendingUp } from "lucide-react";
 import { useCafeTheme } from "@/components/theme/CafeThemeProvider";
@@ -18,7 +19,7 @@ const dateLabel = (date: string) => {
 };
 
 export default function SpendingAnalytics() {
-  const { theme } = useCafeTheme();
+  const { theme,cafe } = useCafeTheme();
   const [period, setPeriod] = useState<"7d" | "30d" | "all">("7d");
   const [limit, setLimit] = useState(10);
   const [page, setPage] = useState(1);
@@ -80,7 +81,7 @@ export default function SpendingAnalytics() {
         <div className="mt-5 grid grid-cols-2 gap-2 sm:gap-3">
           <div className="rounded-2xl border p-3 sm:p-5" style={{ backgroundColor: theme.surfaceRaised, borderColor: theme.border }}>
             <div className="flex items-center gap-2" style={{ color: muted }}><CreditCard size={15}/><span className="text-xs">Customer spending</span></div>
-            <p className="mt-3 break-words text-2xl font-semibold tabular-nums sm:text-3xl">{cash(data.recordedSales)} <span className="text-sm font-medium">EGP</span></p>
+            <p className="mt-3 break-words text-2xl font-semibold tabular-nums sm:text-3xl">{cash(data.recordedSales)} <span className="text-sm font-medium">{currency(cafe.slug)}</span></p>
           </div>
           <div className="rounded-2xl border p-3 sm:p-5" style={{ backgroundColor: theme.surfaceRaised, borderColor: theme.border }}>
             <div className="flex items-center gap-2" style={{ color: muted }}><ReceiptText size={15}/><span className="text-xs">Purchases tracked</span></div>
@@ -91,15 +92,15 @@ export default function SpendingAnalytics() {
         <div className="mt-4 rounded-2xl border p-3 sm:p-5" style={{ borderColor: theme.border, backgroundColor: theme.surfaceRaised }}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div><div className="flex items-center gap-2"><TrendingUp size={17} style={{ color: theme.accent }}/><h3 className="font-semibold">Spending by day</h3></div><p className="mt-1 text-xs" style={{ color: muted }}>Select a bar to view the exact amount</p></div>
-            <div className="text-right"><p className="text-[11px]" style={{ color: muted }}>{selected ? dateLabel(selected.date) : "Daily spending"}</p><p className="text-lg font-semibold tabular-nums">{cash(selected?.amount ?? 0)} EGP</p></div>
+            <div className="text-right"><p className="text-[11px]" style={{ color: muted }}>{selected ? dateLabel(selected.date) : "Daily spending"}</p><p className="text-lg font-semibold tabular-nums">{cash(selected?.amount ?? 0)} {currency(cafe.slug)}</p></div>
           </div>
           <div className="mt-5 overflow-x-auto pb-2">
             <div className="flex h-52 min-w-full items-end gap-2 border-b pb-1" style={{ width: days.length > 10 ? days.length * 37 : "100%", borderColor: theme.border }}>
               {days.map(day => {
                 const active = day.date === (selected?.date ?? "");
                 const height = day.amount ? Math.max(8, Math.round(100 * day.amount / maximum)) : 0;
-                return <button type="button" key={day.date} onClick={() => setSelectedDay(day.date)} title={dateLabel(day.date) + ": " + cash(day.amount) + " EGP"}
-                  aria-label={dateLabel(day.date) + ", " + cash(day.amount) + " EGP"}
+                return <button type="button" key={day.date} onClick={() => setSelectedDay(day.date)} title={dateLabel(day.date) + ": " + cash(day.amount) + " " + currency(cafe.slug)}
+                  aria-label={dateLabel(day.date) + ", " + cash(day.amount) + " " + currency(cafe.slug)}
                   className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2" style={{ minWidth: days.length > 10 ? 27 : 25 }}>
                   <span className="text-[10px] font-medium tabular-nums" style={{ color: active ? theme.textPrimary : muted }}>{day.amount > 0 ? cash(day.amount) : "0"}</span>
                   <span className="w-full max-w-11 rounded-t-md transition-opacity group-hover:opacity-75"
@@ -135,7 +136,7 @@ export default function SpendingAnalytics() {
 
           <div className="mt-3 space-y-2 sm:hidden">
             {data.recent.map(entry => <div key={entry.id} className="rounded-xl border p-3" style={{ borderColor: theme.border, backgroundColor: theme.surfaceRaised }}>
-              <div className="flex items-start justify-between gap-2"><p className="min-w-0 break-words text-sm font-semibold">{entry.customer}</p><p className="shrink-0 text-sm font-semibold tabular-nums">{cash(entry.amount)} EGP</p></div>
+              <div className="flex items-start justify-between gap-2"><p className="min-w-0 break-words text-sm font-semibold">{entry.customer}</p><p className="shrink-0 text-sm font-semibold tabular-nums">{cash(entry.amount)} {currency(cafe.slug)}</p></div>
               <p className="mt-1 text-xs" style={{ color: muted }}>{entry.location} · {new Date(entry.date).toLocaleDateString("en-GB")}</p>
             </div>)}
           </div>
@@ -143,7 +144,7 @@ export default function SpendingAnalytics() {
             <table className="w-full text-left text-sm"><thead><tr className="border-b" style={{ borderColor: theme.border, color: muted }}><th className="py-3">Customer</th><th>Location</th><th>When</th><th className="text-right">Amount</th></tr></thead>
             <tbody>{data.recent.map(entry => <tr key={entry.id} className="border-b" style={{ borderColor: theme.border }}>
               <td className="py-3">{entry.customer} </td>
-              <td>{entry.location}</td><td>{new Date(entry.date).toLocaleDateString("en-GB")}</td><td className="text-right font-semibold">{cash(entry.amount)} EGP</td>
+              <td>{entry.location}</td><td>{new Date(entry.date).toLocaleDateString("en-GB")}</td><td className="text-right font-semibold">{cash(entry.amount)} {currency(cafe.slug)}</td>
             </tr>)}</tbody></table>
           </div>
           {!data.recent.length && <p className="py-6 text-center text-sm" style={{ color: muted }}>No purchases found.</p>}

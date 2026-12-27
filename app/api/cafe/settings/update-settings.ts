@@ -42,7 +42,7 @@ export async function updateCafeSettings(
       backgroundColor: true,
       ...dashboardPaletteSelect,
 
-      rewardTarget: true,
+      milestoneAt:true, milestoneReward:true, milestoneLabel:true, rewardTarget: true,
       rewardName: true,
       rewardDescription: true,
       eligiblePurchaseDescription: true,

@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
         backgroundColor: true,
         ...dashboardPaletteSelect,
 
-        rewardTarget: true,
+        milestoneAt:true, milestoneReward:true, milestoneLabel:true, rewardTarget: true,
         rewardName: true,
         rewardDescription: true,
         eligiblePurchaseDescription: true,
@@ -146,6 +146,10 @@ export async function PATCH(request: NextRequest) {
     }
 
     const settings = body as Record<string, unknown>;
+    if(authData.cafe?.milestoneAt && settings.rewardTarget!=null &&
+      (Number(settings.rewardTarget)-1<=authData.cafe.milestoneAt || Number(settings.rewardTarget)>30)){
+      return NextResponse.json({error:"Final stamp must follow milestone and stay within 29 stamps."},{status:400});
+    }
     const cafe = await updateCafeSettings(authData.cafeId, settings);
 
     if (settings.section === undefined || settings.section === "general" || settings.section === "branding") {

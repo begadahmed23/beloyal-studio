@@ -24,6 +24,7 @@ function loadPureModule(filename) {
 const source = compile('lib/wallet/google.ts');
 const moduleObject = { exports: {} };
 vm.runInNewContext(source, { exports: moduleObject.exports, require: id => {
+  if (id === "@/lib/business/jo" || id === "@/lib/business/bebo") return loadPureModule(id.slice(2)+".ts");
   if (id === '@/lib/business/walid-saad') return loadPureModule('lib/business/walid-saad.ts');
   if (id === '@/lib/business/black-gold') return loadPureModule('lib/business/black-gold.ts');
   if (id === './notification-settings') return { getWalletNotificationSettings: async () => undefined };
@@ -269,4 +270,15 @@ test("OJA class places balance and reward status on the front",()=>{
  const rows=brand.classTemplateInfo.cardTemplateOverride.cardRowTemplateInfos;
  assert.equal(rows[0].twoItems.endItem.firstValue.fields[0].fieldPath,"object.textModulesData['balance']");
  assert.equal(rows[1].oneItem.item.firstValue.fields[0].fieldPath,"object.textModulesData['status']");
+});
+
+test("CUT N’ SHAVE Google Wallet shows both milestone states",()=>{
+ const cafe={...member.cafe,slug:"cut-n-shave",businessType:"BARBERSHOP",rewardTarget:11,milestoneAt:5,milestoneLabel:"20%",milestoneReward:"20% discount"};
+ for(const milestoneUsed of [false,true]){
+   const object=wallet.googleWalletObject({...member,cafe,stamps:5,milestoneUsed});
+   const params=new URL(object.heroImage.sourceUri.uri).searchParams;
+   assert.equal(params.get("l"),"20%");
+   assert.equal(params.get("u"),milestoneUsed?"1":"0");
+   assert.equal(object.loyaltyPoints.balance.string,"5/10");
+ }
 });

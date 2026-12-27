@@ -1,4 +1,5 @@
 "use client";
+import { isJordan, jordanPhone, validJordanPhone } from "@/lib/business/jordan";
 import { PHARMACY_CONSENT_VERSION } from "@/lib/pharmacy/consent";
 import StaffConsentFields, { noStaffConsent } from "@/components/pharmacy/StaffConsentFields";
 import { ReferralField } from "@/components/hybrid/ReferralField";
@@ -33,6 +34,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
 } = {}) {
   const { t, arabic } = useBeLoyalLanguage();
   const { theme, cafe, pharmacyEnabled, userRole } = useCafeTheme();
+  const jordan=isJordan(cafe.slug);
   const isBarbershop = cafe.businessType === "BARBERSHOP";
   const personLabel = isBarbershop ? "client" : "member";
   const hybrid = cafe.loyaltyMode === "HYBRID";
@@ -86,7 +88,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
   async function createMember() {
     if (requestInFlight.current) return;
     const cleanName = name.trim();
-    const cleanPhone = phone.trim();
+    const cleanPhone = jordan ? jordanPhone(phone) : phone.trim();
     const cleanInstagram = instagram
       .trim()
       .replace(/^@+/, "")
@@ -118,9 +120,9 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
       return;
     }
 
-    if (cleanPhone && !/^\d{11}$/.test(cleanPhone)) {
+    if (cleanPhone && (jordan ? !validJordanPhone(cleanPhone) : !/^\d{11}$/.test(cleanPhone))) {
       setError(
-        t("Phone number must contain exactly 11 digits.")
+        t(jordan ? "Invalid Jordanian mobile number." : "Phone number must contain exactly 11 digits.")
       );
       return;
     }
@@ -382,7 +384,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
                 value={phone}
                 onChange={(event) => {
                   const digits = phoneDigits(event.target.value)
-                    .slice(0, 11);
+                    .slice(0, jordan?32:11);
 
                   setPhone(digits);
 
@@ -394,8 +396,8 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
                 required={oja}
                 dir="ltr"
                 inputMode="numeric"
-                maxLength={11}
-                placeholder="01012345678"
+                maxLength={jordan?32:11}
+                placeholder={jordan?"07XXXXXXXX":"01012345678"}
                 autoComplete="tel"
                 disabled={loading}
                 className="h-12 border text-base outline-none placeholder:opacity-50 focus-visible:ring-0 focus-visible:ring-offset-0"
@@ -409,19 +411,19 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
                     color: theme.textMuted,
                   }}
                 >
-                  {oja ? t("Enter your 11-digit Egyptian phone number.") : "Use phone or Instagram. Phone must contain exactly 11 digits."}
+                  {jordan ? "07XXXXXXXX / +962 7XXXXXXXX" : oja ? t("Enter your 11-digit Egyptian phone number.") : "Use phone or Instagram. Phone must contain exactly 11 digits."}
                 </p>
 
                 <p
                   className="text-xs tabular-nums"
                   style={{
                     color:
-                      phone.length === 11
+                      phone.length === (jordan?10:11)
                         ? theme.success
                         : theme.textMuted,
                   }}
                 >
-                  {phone.length}/11
+                  {phone.length}/{jordan?10:11}
                 </p>
               </div>
             </div>

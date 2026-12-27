@@ -1,3 +1,4 @@
+import { validMilestone } from "../business/milestone";
 import { isJo } from "@/lib/business/jo";
 import { isBebo } from "@/lib/business/bebo";
 import { ojaStrip } from "../business/oja";
@@ -87,7 +88,8 @@ export function googleWalletObject(member: WalletMember, settings?: GoogleLocati
   const progress = ready ? "Reward ready" : `${stamps}/${target} stamps`;
   const points = member.cafe.loyaltyMode === "POINTS";
   const firey = member.cafe.slug === fireyNashBrand.slug;
-  const heroImage = isJo(member.cafe) && !points ? walletImage(new URL(`/api/wallet/artwork/jo?stamps=${artStamps}&target=${artTarget}`, site), progress) : isBebo(member.cafe) ? walletImage(new URL("/brands/bebo/hero.png", site), "BEBO Barbershop") : firey ? walletImage(new URL(fireyNashBrand.walletStrip, site), "Firey Nash") : points ? undefined : member.cafe.slug === "walid-saad" ? walletImage(new URL(walidStripPath(artStamps, artTarget), site), progress) : gourmeal ? walletImage(new URL(gourmealStripPath(artStamps, artTarget, "google-strip"), site), progress)
+  const hasMilestone = !points && validMilestone(member.cafe,target);
+  const heroImage = hasMilestone ? walletImage(new URL(`/api/wallet/artwork/milestone?s=${stamps}&t=${target}&a=${member.cafe.milestoneAt}&l=${encodeURIComponent(member.cafe.milestoneLabel!)}&u=${member.milestoneUsed?1:0}`,site),progress) : isJo(member.cafe) && !points ? walletImage(new URL(`/api/wallet/artwork/jo?stamps=${artStamps}&target=${artTarget}`, site), progress) : isBebo(member.cafe) ? walletImage(new URL("/brands/bebo/hero.png", site), "BEBO Barbershop") : firey ? walletImage(new URL(fireyNashBrand.walletStrip, site), "Firey Nash") : points ? undefined : member.cafe.slug === "walid-saad" ? walletImage(new URL(walidStripPath(artStamps, artTarget), site), progress) : gourmeal ? walletImage(new URL(gourmealStripPath(artStamps, artTarget, "google-strip"), site), progress)
     : demoBrand ? walletImage(new URL(demoCafeArtworkPath(demoBrand, "google-strip", { stamps: artStamps, target: artTarget }), site), progress) : mbVape
     ? walletImage(new URL(`${MB_VAPE_ARTWORK_PATH}?asset=strip&stamps=${artStamps}&target=${artTarget}`, site),
         ready ? "All stamps collected. Reward ready." : `${stamps} of ${target} stamps collected.`)
@@ -105,6 +107,7 @@ export function googleWalletObject(member: WalletMember, settings?: GoogleLocati
     ] : [
       { id: "reward", header: "YOUR REWARD", body: demoBrand?.id === "loretto" ? displayWalletReward(getRewardName(member.cafe)) : getRewardName(member.cafe) },
       ...(mbVape ? [{ id: "progress", header: "STAMPS", body: progress }] : []),
+      ...(hasMilestone ? [{id:"milestone",header:"Stamp "+member.cafe.milestoneAt,body:member.cafe.milestoneReward+(member.milestoneUsed?" · Used":stamps>=member.cafe.milestoneAt!?" · Available":"")}] : []),
       ...(demoBrand ? [{ id: "progress", header: ready ? "REWARD READY" : "STAMPS", body: `${ready ? target : stamps}/${target}` }] : []),
     ],
     linksModuleData: { uris: [{ id: "card", uri: new URL(`/card/${member.publicToken}`, site).href, description: points ? "View rewards" : "Open your BeLoyal card" }] } };
@@ -123,6 +126,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
   const site = process.env.GOOGLE_WALLET_SITE_URL!;
   const firey = cafe.slug === fireyNashBrand.slug;
   const oja = cafe.slug === "oja" && cafe.loyaltyMode === "HYBRID";
+  if(cafe.slug==="cut-n-shave")logo=new URL("/brands/cut-n-shave/logo.webp",site);
   if(oja || cafe.logoUrl==="/brands/oja/logo.jpg")logo=new URL("/brands/oja/logo.jpg",site);
   if (cafe.businessType === "PHARMACY" && logo === fallback) logo = new URL("/api/wallet/artwork/pharmacy?asset=icon", site);
   const louran = cafe.slug === "mr-louran" && cafe.theme === BLACK_GOLD_THEME;

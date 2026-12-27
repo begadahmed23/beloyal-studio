@@ -36,6 +36,9 @@ model Cafe {
   dashboardPaletteOverride      Json?
   walletNotificationSettings    Json?
   rewardTarget                  Int                        @default(7)
+  milestoneAt Int?
+  milestoneLabel String?
+  milestoneReward String?
   rewardName                    String                     @default("Free Drink")
   rewardDescription             String?
   minimumPurchaseAmount         Decimal?                   @db.Decimal(10, 2)
@@ -160,6 +163,7 @@ model Customer {
   marketingWithdrawnAt DateTime?
   pendingFeedbackBonus Boolean                    @default(false)
   rewardEarnedAt       DateTime?
+  milestoneUsed Boolean @default(false)
   feedbacks            CustomerFeedback[]
   transactions         StampTransaction[]
   birthdayRedemptions  BirthdayRewardRedemption[]
@@ -370,6 +374,7 @@ enum StampType {
   ADD
   REDEEM
   BIRTHDAY_REDEEM
+  MILESTONE_REDEEM
 }
 
 enum UserRole {

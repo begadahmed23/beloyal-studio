@@ -47,7 +47,7 @@ export async function requireAuth(
           backgroundColor: true,
           ...dashboardPaletteSelect,
 
-          rewardTarget: true,
+          milestoneAt: true, milestoneLabel: true, milestoneReward: true, rewardTarget: true,
           rewardName: true,
           rewardDescription: true,
           eligiblePurchaseDescription: true,
@@ -102,7 +102,7 @@ export async function requireAuth(
           backgroundColor: true,
           ...dashboardPaletteSelect,
 
-          rewardTarget: true,
+          milestoneAt: true, milestoneLabel: true, milestoneReward: true, rewardTarget: true,
           rewardName: true,
           rewardDescription: true,
           eligiblePurchaseDescription: true,
@@ -157,7 +157,7 @@ export async function requireAuth(
           backgroundColor: true,
           ...dashboardPaletteSelect,
 
-          rewardTarget: true,
+          milestoneAt: true, milestoneLabel: true, milestoneReward: true, rewardTarget: true,
           rewardName: true,
           rewardDescription: true,
           eligiblePurchaseDescription: true,

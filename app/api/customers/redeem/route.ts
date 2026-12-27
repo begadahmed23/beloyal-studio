@@ -11,6 +11,7 @@ const MAX_REQUEST_BODY_BYTES = 500;
 
 const requestSchema = z
   .object({
+    milestone: z.literal(true).optional(),
     id: z.string().trim().min(1).max(100),
   })
   .strict();
@@ -175,6 +176,32 @@ export async function POST(request: NextRequest) {
       rewardTarget,
     });
 
+    if (validationResult.data.milestone) {
+      const { milestoneAt, milestoneReward } = authData.cafe;
+      const cafeId = authData.cafeId;
+      if (!milestoneAt || !milestoneReward || milestoneAt >= paidStampTarget ||
+          authData.cafe.loyaltyMode !== "STAMPS") {
+        return jsonResponse({message:"Milestone unavailable."}, 409);
+      }
+      const claimed = await prisma.$transaction(async tx => {
+        const result = await tx.customer.updateMany({
+          where: {id: customerId, cafeId, milestoneUsed:false, stamps:{gte:milestoneAt},
+            cafe:{milestoneAt, milestoneReward, loyaltyMode:"STAMPS", rewardTarget}},
+          data:{milestoneUsed:true}
+        });
+        if (!result.count) return false;
+        await tx.stampTransaction.create({data:{
+          cafeId, customerId, userId:authData.user.id,
+          locationId:authData.isCashier ? authData.user.cashierLocationId : null,
+          type:"MILESTONE_REDEEM", description:milestoneReward + " redeemed"
+        }});
+        return true;
+      });
+      if (!claimed) return jsonResponse({message:"Milestone unavailable or already redeemed."},409);
+      scheduleWalletUpdate(customerId);
+      return jsonResponse({milestoneUsed:true, message:milestoneReward + " redeemed."});
+    }
+
     const customer =
       await prisma.customer.findFirst({
         where: {
@@ -183,7 +210,7 @@ export async function POST(request: NextRequest) {
         },
         select: {
           id: true,
-          stamps: true,
+          milestoneUsed: true, stamps: true,
           rewardEarnedAt: true,
         },
       });
@@ -264,7 +291,7 @@ export async function POST(request: NextRequest) {
                 /*
                  * Start the next reward cycle fresh.
                  */
-                stamps: 0,
+                milestoneUsed: false, stamps: 0,
 
                 /*
                  * The earned reward has now been used.
@@ -313,7 +340,7 @@ export async function POST(request: NextRequest) {
                 name: true,
                 phone: true,
                 birthday: true,
-                stamps: true,
+                milestoneUsed: true, stamps: true,
                 rewardEarnedAt: true,
                 createdAt: true,
                 updatedAt: true,

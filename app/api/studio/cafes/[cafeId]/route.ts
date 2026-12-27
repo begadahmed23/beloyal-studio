@@ -1,3 +1,4 @@
+import { validMilestone } from "@/lib/business/milestone";
 import { dashboardPaletteSelect, dashboardPaletteUpdate, getDashboardPalette } from "@/lib/business/dashboard-palette";
 import { getDashboardThemeColors, isDashboardTheme, isRestaurantPalette } from "@/lib/cafe-theme";
 import { NextRequest, NextResponse } from "next/server";
@@ -31,7 +32,7 @@ const selectCafe = {
   secondaryColor: true,
   backgroundColor: true,
   ...dashboardPaletteSelect,
-  rewardTarget: true,
+  milestoneAt:true, milestoneLabel:true, milestoneReward:true, rewardTarget: true,
   rewardName: true,
   rewardDescription: true,
   minimumPurchaseAmount: true,
@@ -230,7 +231,7 @@ export async function PATCH(
         id: true,
         slug: true,
         businessType: true,
-        dashboardPaletteOverride: true,
+        loyaltyMode:true, rewardTarget:true, milestoneAt:true, dashboardPaletteOverride: true,
         user: {
           select: {
             id: true,
@@ -401,6 +402,16 @@ export async function PATCH(
       data.rewardTarget = value;
     }
 
+    if ("milestoneAt" in body) {
+      if (existing.loyaltyMode!=="STAMPS" || (body.milestoneAt!==null && !validMilestone(body, Number(data.rewardTarget??existing.rewardTarget)-1))) {
+        return NextResponse.json({message:"Invalid milestone number, badge or reward."},{status:400});
+      }
+      data.milestoneAt=body.milestoneAt;
+      data.milestoneReward=body.milestoneAt===null ? null : body.milestoneReward.trim();
+      data.milestoneLabel=body.milestoneAt===null ? null : body.milestoneLabel;
+    } else if (existing.milestoneAt && Number(data.rewardTarget??existing.rewardTarget)-1<=existing.milestoneAt) {
+      return NextResponse.json({message:"Final stamp must follow the milestone."},{status:400});
+    }
     if ("rewardName" in body) {
       const value = requiredText(body.rewardName);
 
@@ -632,7 +643,7 @@ export async function PATCH(
     if (["name", "logoUrl"].some((field) => field in data)) {
       scheduleGoogleWalletBrandUpdate(cafe);
     }
-    if (["name", "logoUrl", "rewardName", "rewardTarget", "rewardDescription", "eligiblePurchaseDescription"].some((field) => field in data)) {
+    if (["milestoneAt","milestoneLabel","milestoneReward","name", "logoUrl", "rewardName", "rewardTarget", "rewardDescription", "eligiblePurchaseDescription"].some((field) => field in data)) {
       scheduleBusinessWalletUpdate(cafe.id);
     }
 
