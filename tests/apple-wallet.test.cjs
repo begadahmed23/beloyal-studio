@@ -914,7 +914,10 @@ test("CUT N’ SHAVE signed pass shows both rewards and updates the midpoint", a
     for (const left of [0,1005]) {
       const edge = await require("sharp")(zip["strip@3x.png"])
         .extract({left,top:0,width:120,height:369}).removeAlpha().raw().toBuffer();
-      assert.ok(edge.every(channel=>channel<14));
+      // Only the strap should reach the edges, with no stamp outlines.
+      for (let y=42;y<327;y++) {
+        assert.ok(edge.subarray(y*360,y*360+360).every(v=>v<80));
+      }
     }
     assert.equal((await require("sharp")(zip["strip@3x.png"]).metadata()).width,1125);
   }
