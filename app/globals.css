@@ -397,3 +397,26 @@ main[data-jo] header { background:#e6ebee; padding:24px 0 18px; border-bottom:3p
 main[data-jo] header img { height:clamp(136px,24dvh,205px); width:auto; border-radius:12px }
 main[data-jo] .business-enroll > .text-center > p:first-child { color:#8a3e18; opacity:1 }
 main[data-jo] .business-enroll > .text-center h2 { font-family:inherit; font-weight:750 }
+.business-enroll[data-cut] .oja-modal {
+  background:linear-gradient(155deg,#1c1914,#080808 65%);
+  border:1px solid #665135;
+  color:#f5e9d4;
+  color-scheme:dark;
+  box-shadow:0 22px 75px #000a;
+}
+.business-enroll[data-cut] .oja-modal::backdrop { background:#000b }
+.business-enroll[data-cut] .oja-modal-bar button,
+.business-enroll[data-cut] .oja-ornament,
+.business-enroll[data-cut] .oja-line > svg,
+.business-enroll[data-cut] .oja-modal form .oja-birthday {
+  color:#efd098; background:#2c251b; border-color:#785f39;
+}
+.business-enroll[data-cut] .oja-progress i { background:#493e2e }
+.business-enroll[data-cut] .oja-progress i[data-done=true] { background:#e5c180 }
+.business-enroll[data-cut] .oja-review button,
+.business-enroll[data-cut] .oja-line { border-color:#695231 }
+.business-enroll[data-cut] .oja-line input::placeholder { color:#a99e8b }
+.business-enroll[data-cut] .oja-line:focus-within,
+.business-enroll[data-cut] .oja-modal form .oja-birthday:focus-within { box-shadow:0 2px #e5c180 }
+.business-enroll[data-cut] form label input[type=checkbox] { accent-color:#deb977 }
+.business-enroll[data-cut] .oja-modal :is(.oja-line input:not([type=checkbox]),.oja-line label,label:has(input[type=checkbox]),.oja-contact) { color:#f5e9d4!important }

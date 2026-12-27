@@ -173,7 +173,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
       ]}},
     } : {}),
     reviewStatus: "UNDER_REVIEW",
-    hexBackgroundColor: isJo(cafe) ? "#F5F8FC" : isBebo(cafe) ? "#FFFFFF" : oja ? "#FFF7DE" : louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? (/^#[0-9a-f]{6}$/i.test(cafe.backgroundColor) ? cafe.backgroundColor : "#111111"),
+    hexBackgroundColor: cafe.slug==="cut-n-shave" ? "#050505" : isJo(cafe) ? "#F5F8FC" : isBebo(cafe) ? "#FFFFFF" : oja ? "#FFF7DE" : louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? (/^#[0-9a-f]{6}$/i.test(cafe.backgroundColor) ? cafe.backgroundColor : "#111111"),
     ...(settings ? { merchantLocations: [] } : {}),
   };
 }

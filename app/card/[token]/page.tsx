@@ -1229,7 +1229,8 @@ const visibleStamps = rewardReady
   const gourmeal = isGourmeal(customer.cafe);
   const demoBrand = getDemoCafeCard(customer.cafe);
   const mbVape = isMbVape(customer.cafe);
-  const savedBrand = getMbVapeBrandColors(customer.cafe);
+  const cut = customer.cafe.slug==="cut-n-shave";
+  const savedBrand = cut ? {primaryColor:"#e9c47e",secondaryColor:"#ffdfa0",backgroundColor:"#050505"} : getMbVapeBrandColors(customer.cafe);
   const restaurantTheme = isRestaurantPalette(customer.cafe.theme) ? getDashboardTheme(customer.cafe.theme, savedBrand) : null;
   const brand = restaurantTheme ? {
     ...savedBrand, primaryColor: restaurantTheme.accent, secondaryColor: restaurantTheme.accentHover,
@@ -1284,9 +1285,9 @@ const visibleStamps = rewardReady
     isLightColor(backgroundColor);
 
   const isKekaCream = isKeka && customer.cafe.theme === "MODERN_MINIMAL";
-  const blackGold = customer.cafe.theme === "BLACK_GOLD" ? getDashboardTheme("BLACK_GOLD", brand) : null;
+  const blackGold = cut || customer.cafe.theme === "BLACK_GOLD" ? getDashboardTheme("BLACK_GOLD", brand) : null;
   const louran = customer.cafe.slug === "mr-louran" && !!blackGold;
-  const cardBackground = jo ? "#ffffff" : bebo ? "#FFFFFF" : louran ? "#000000" : blackGold?.surface ?? (customer.cafe.businessType === "RESTAURANT" ? restaurantTheme?.surface ?? backgroundColor : gourmeal ? GOURMEAL.stone : isLoretto
+  const cardBackground = cut ? "#050505" : jo ? "#ffffff" : bebo ? "#FFFFFF" : louran ? "#000000" : blackGold?.surface ?? (customer.cafe.businessType === "RESTAURANT" ? restaurantTheme?.surface ?? backgroundColor : gourmeal ? GOURMEAL.stone : isLoretto
     ? backgroundColor
     : isKeka
       ? (isKekaCream ? "#FFF6E6" : "#741A1D")

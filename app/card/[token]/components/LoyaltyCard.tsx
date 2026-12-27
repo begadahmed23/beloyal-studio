@@ -1,4 +1,5 @@
 "use client";
+import { CutLogo, CutRewards, CutMember } from "@/components/loyalty/CutShave";
 import { milestoneStrip, validMilestone } from "@/lib/business/milestone";
 import { isJo, joStrip } from "@/lib/business/jo";
 import { isBebo, beboStrip } from "@/lib/business/bebo";
@@ -133,6 +134,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
   const flameCard = firey && points;
   const unit = firey ? copy("flames", "لهب") : copy("points", "نقطة");
   const hasMilestone = !points && validMilestone(cafe,rewardTarget);
+  const cut=cafe.slug==="cut-n-shave" && !points;
   const defaultRule = cafe.businessType === "BARBERSHOP" ? "One visit per eligible service." : "One stamp per eligible purchase.";
 
   return (
@@ -142,14 +144,21 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
         aria-label={`${cafe.name} loyalty card`}
         className={cardFrame}
         style={{
-          backgroundColor: cardBackground,
-          borderColor: cardBorder,
+          backgroundColor: cut?"#050505":cardBackground,
+          borderColor: cut?"#93713e":cardBorder,
           color: textPrimary,
           colorScheme: cardIsLight ? "light" : "dark",
           fontFamily: jo || isBebo(cafe) || demoBrand || louran || points ? "system-ui, sans-serif" : undefined,
         }}
       >
-        {jo || isBebo(cafe) ? (
+        {cut ? <header dir="ltr" className="mx-5 flex items-center justify-between border-b border-[#644f2e] py-3">
+          <CutLogo compact/>
+          <div className="text-right text-[#eacc8a]">
+            <p className="text-[10px] font-semibold tracking-[.19em]">LOYALTY PASS</p>
+            <div className="mt-2 font-serif text-3xl tabular-nums text-[#fff6e1]">{visibleStamps} <span className="text-xl text-[#d3b47d]">/ {rewardTarget}</span></div>
+            <p className="text-[10px] uppercase tracking-[.18em]">{rewardReady?copy("Reward ready","المكافأة جاهزة"):copy("Visits","زيارات")}</p>
+          </div>
+        </header> : jo || isBebo(cafe) ? (
           <header className="flex items-center justify-between gap-3 border-b border-black/10 bg-white px-5 py-3 text-black">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={jo ? "/brands/jo/poster.webp" : "/brands/bebo/logo.png"} alt={jo ? "JO Barbershop" : "BEBO Barbershop"} className={jo ? "w-[60%] max-w-56" : "w-[40%] max-w-28"} />
@@ -178,8 +187,9 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="block h-auto w-full" width={1125} height={369} alt={visibleStamps+"/"+rewardTarget}
             src={"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(milestoneStrip(visibleStamps,rewardTarget,cafe.milestoneAt!,cafe.milestoneLabel!,!!customer.milestoneUsed))}/>
+          {cut ? <div className="mx-5"><CutRewards at={cafe.milestoneAt!} reward={cafe.milestoneReward!} final={cafe.rewardName} target={rewardTarget} ready={visibleStamps>=cafe.milestoneAt!} used={customer.milestoneUsed} arabic={lang==="ar"}/></div> : <>
           <p>{cafe.milestoneAt} · {cafe.milestoneReward} {customer.milestoneUsed ? copy("· Used","· تم الاستخدام") : visibleStamps>=cafe.milestoneAt! ? copy("· Available","· متاحة") : ""}</p>
-          <p>{rewardTarget} · {cafe.rewardName}</p>
+          <p>{rewardTarget} · {cafe.rewardName}</p></>}
         </div>}
         {!hasMilestone && !points && (jo || isBebo(cafe)) && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -189,6 +199,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
           ink={textPrimary} background={cardBackground} newStampIndex={props.newStampIndex} />}
 
         <div data-card-body className={points ? "space-y-4 px-5 py-5 sm:px-7 sm:py-6" : demoBrand ? "space-y-3.5 px-4 pt-5 pb-4 min-[380px]:px-5" : "space-y-3 px-4 py-4 min-[380px]:px-5"}>
+          {cut ? <CutMember name={customer.name} number={customer.memberNumber} token={customer.publicToken} open={onShowQrCode} arabic={lang==="ar"}/> : <>
           <div className={points ? "grid gap-3" : "grid grid-cols-2 gap-3"}>
             <div className="min-w-0">
               <p className="text-[0.65rem] font-semibold uppercase tracking-[0.12em]" style={{ color: textMuted }}>{t("Member")}</p>
@@ -212,6 +223,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
             <QrCode size={18} aria-hidden="true" /> {points ? copy("Show membership QR", "عرض كود العضوية") : t("Show QR Code")}
           </button>
 
+          </>}
           {cafe.feedbackEnabled && (
             <button
               type="button"

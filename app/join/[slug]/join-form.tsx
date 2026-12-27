@@ -1,4 +1,5 @@
 "use client";
+import { CutRewards } from "@/components/loyalty/CutShave";
 import { isJordan, jordanPhone, validJordanPhone } from "@/lib/business/jordan";
 import { isJo } from "@/lib/business/jo";
 import { isBebo } from "@/lib/business/bebo";
@@ -33,6 +34,7 @@ type JoinFormProps = {
   restaurantCategory?: RestaurantCategory;
   theme: JoinTheme;
   rewardTarget: number;
+  cutReward?:{at:number;reward:string;final:string};
   rewardName: string;
 };
 
@@ -56,11 +58,11 @@ export default function JoinForm({
   restaurantCategory,
   theme,
   rewardTarget,
-  rewardName,
+  cutReward, rewardName,
 }: JoinFormProps) {
   const { t, dir, lang, arabic } = useBeLoyalLanguage();
   const router = useRouter();
-  const barberCopy = isJo({businessType,slug:cafeSlug}) || isBebo({ businessType, slug: cafeSlug });
+  const barberCopy = !!cutReward || isJo({businessType,slug:cafeSlug}) || isBebo({ businessType, slug: cafeSlug });
   const standardSteps = !hybrid && (guidedJoin || (businessType === "BARBERSHOP" && !pointsMode));
   const themed = standardSteps && cafeSlug !== "mr-louran";
   const reviewStep = hybrid ? 4 : 3;
@@ -601,7 +603,7 @@ export default function JoinForm({
       </form>
   );
   return (
-    <div className={themed?"oja-enroll business-enroll":oja?"oja-enroll":undefined} style={themed?{color:theme.textPrimary,"--join-primary":theme.primary,"--join-button-text":theme.buttonText} as React.CSSProperties:undefined} lang={lang} dir={dir}>
+    <div data-cut={cutReward ? "" : undefined} className={themed?"oja-enroll business-enroll":oja?"oja-enroll":undefined} style={themed?{color:theme.textPrimary,"--join-primary":theme.primary,"--join-button-text":theme.buttonText} as React.CSSProperties:undefined} lang={lang} dir={dir}>
       <div className="mb-3 flex justify-end"><LanguageToggle /></div>
       {standardSteps && (pointsMode || !isBarbershop) && <div className="px-2 text-center">
         <h2 className="text-2xl font-semibold">{pointsMode ? (arabic?"نقاطك ومكافآتك":"Your points and rewards") : <bdi>{rewardName}</bdi>}</h2>
@@ -610,7 +612,11 @@ export default function JoinForm({
             (arabic ? `اجمع ${loyaltyTarget} أختام علشان تفتح مكافأتك.` : `Collect ${loyaltyTarget} stamps to unlock your reward.`)}
         </p>
       </div>}
-      {standardSteps && isBarbershop && !pointsMode && <div className="text-center">
+      {cutReward && !pointsMode && <div className="text-center">
+        <p className="mb-4 mt-2 text-sm text-[#ecdbbb]">{arabic?"كل حلاقة مدفوعة بتضيف ختم لبطاقتك.":"Earn one stamp with each paid haircut."}</p>
+        <CutRewards {...cutReward} target={loyaltyTarget} arabic={arabic}/>
+      </div>}
+      {!cutReward && standardSteps && isBarbershop && !pointsMode && <div className="text-center">
         <p className="text-xs tracking-wide opacity-80">{barberCopy ? (arabic ? "مكافأتك" : "Your reward") : arabic?"مكافأة الزيارات":"Your visit reward"}</p>
         <h2 className="mt-2 font-serif text-3xl text-inherit"><bdi>{rewardName}</bdi></h2>
         <p className="mt-2 text-sm leading-6 opacity-80">{barberCopy ? (arabic

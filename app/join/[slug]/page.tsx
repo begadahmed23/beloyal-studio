@@ -13,6 +13,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { prisma } from "@/lib/prisma";
 import { getJoinTheme } from "./join-theme";
+import { CutLogo } from "@/components/loyalty/CutShave";
 import { isJo } from "@/lib/business/jo";
 import { isBebo } from "@/lib/business/bebo";
 import JoinForm from "./join-form";
@@ -68,15 +69,16 @@ export default async function JoinPage({
   }) : null;
   if (location !== undefined && !branch) notFound();
 
-  const blackGold = cafe.theme === "BLACK_GOLD";
+  const cut = cafe.slug==="cut-n-shave";
+  const blackGold = cut || cafe.theme === "BLACK_GOLD";
   const louran = blackGold && cafe.slug === "mr-louran";
   const alma = cafe.businessType === "PHARMACY" && cafe.slug === "alma-pharmacy";
   const gourmeal = isGourmeal(cafe);
   const palette = gourmeal ? getDashboardPalette(cafe) : getBaseDashboardPalette(cafe);
   const bebo = isBebo(cafe);
   const jo = isJo(cafe);
-  const baseTheme = getJoinTheme({ ...cafe, ...palette });
-  const businessTheme = jo ? {...baseTheme,primary:"#101632",accent:"#101632",buttonText:"#ffffff",textPrimary:"#101632",textSecondary:"#303c56",textMuted:"#45516b",shellBackground:"#ffffff",border:"#d6dee9"} : bebo ? {...baseTheme, primary:"#111111",buttonText:"#ffffff",accent:"#111111",textPrimary:"#101010",textSecondary:"#444444",textMuted:"#555555",shellBackground:"#ffffff",border:"#dedede"} : baseTheme;
+  const baseTheme = getJoinTheme(cut ? {...cafe, theme:"BLACK_GOLD",hasDashboardPalette:true,primaryColor:"#e9c47e",secondaryColor:"#ffdfa0",backgroundColor:"#050505"} : { ...cafe, ...palette });
+  const businessTheme = cut ? {...baseTheme,shellBackground:"#050505",primary:"#e9c47e",accent:"#e9c47e",buttonText:"#100d08",border:"#826438",light:false} : jo ? {...baseTheme,primary:"#101632",accent:"#101632",buttonText:"#ffffff",textPrimary:"#101632",textSecondary:"#303c56",textMuted:"#45516b",shellBackground:"#ffffff",border:"#d6dee9"} : bebo ? {...baseTheme, primary:"#111111",buttonText:"#ffffff",accent:"#111111",textPrimary:"#101010",textSecondary:"#444444",textMuted:"#555555",shellBackground:"#ffffff",border:"#dedede"} : baseTheme;
 
   /*
    * Check whether this device already has a remembered
@@ -134,7 +136,10 @@ export default async function JoinPage({
           background: louran ? LOURAN_SURFACE : businessTheme.shellBackground,
           color: businessTheme.textPrimary,
         }}>
-          {jo ? (
+          {cut ? <header className="pt-5 text-center">
+            <CutLogo/>
+            <p dir="ltr" className="mt-2 text-[10px] font-semibold tracking-[.3em] text-[#e8c685]">AL YASMEEN ◆ AMMAN</p>
+          </header> : jo ? (
             <header className="text-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brands/jo/logo.webp" width={720} height={960} alt="" className="mx-auto" />
@@ -186,7 +191,7 @@ export default async function JoinPage({
               </header>
             ) : <CardBrandHeader business={cafe} logoUrl={cafe.logoUrl} inheritColors />
           )}
-          <div className={`px-4 pb-6 pt-5 min-[380px]:px-5 sm:px-6 ${jo || bebo || gourmeal || alma || louran ? "" : "border-t"}`}
+          <div className={`px-4 pb-6 pt-5 min-[380px]:px-5 sm:px-6 ${cut || jo || bebo || gourmeal || alma || louran ? "" : "border-t"}`}
             style={{ borderColor: businessTheme.border }}>
             <JoinForm
               guidedJoin={guidedJoin}
@@ -199,6 +204,7 @@ export default async function JoinPage({
               restaurantCategory={cafe.restaurantCategory ?? undefined}
               theme={businessTheme}
               rewardTarget={cafe.rewardTarget}
+              cutReward={cut && cafe.milestoneAt && cafe.milestoneReward ? {at:cafe.milestoneAt,reward:cafe.milestoneReward,final:getRewardName(cafe)}:undefined}
               rewardName={cafe.milestoneAt ? [cafe.milestoneAt+" · "+cafe.milestoneReward,(cafe.rewardTarget-1)+" · "+getRewardName(cafe)].join("  /  ") : getRewardName(cafe)}
             />
           </div>
