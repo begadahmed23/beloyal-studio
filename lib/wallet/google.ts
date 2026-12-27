@@ -139,7 +139,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
     programLogo: walletImage(logo, displayName),
     ...(gourmeal || mbVape || demoBrand ? {
       ...(gourmeal ? { wideProgramLogo: walletImage(new URL(GOURMEAL.artwork + "?asset=wide-icon&v=3", site), displayName) } : {}),
-      ...(isJo(cafe) ? {wideProgramLogo:walletImage(new URL("/brands/jo/header.png",site),displayName)} : {}),
+      ...(isJo(cafe) ? {wideProgramLogo:walletImage(new URL("/brands/jo/card.png",site),displayName)} : {}),
       ...(mbVape ? { wideProgramLogo: walletImage(new URL(MB_VAPE_ARTWORK_PATH + "?asset=google-logo&v=2", site), displayName) } : {}),
       accountNameLabel: "MEMBER",
       classTemplateInfo: {

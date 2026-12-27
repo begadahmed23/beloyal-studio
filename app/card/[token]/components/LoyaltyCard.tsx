@@ -150,7 +150,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
         {jo || isBebo(cafe) ? (
           <header className="flex items-center justify-between gap-3 border-b border-black/10 bg-white px-5 py-3 text-black">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={jo ? "/brands/jo/header.png" : "/brands/bebo/logo.png"} alt={jo ? "JO Barbershop" : "BEBO Barbershop"} className={jo ? "w-[60%] max-w-56" : "w-[40%] max-w-28"} />
+            <img src={jo ? "/brands/jo/poster.webp" : "/brands/bebo/logo.png"} alt={jo ? "JO Barbershop" : "BEBO Barbershop"} className={jo ? "w-[60%] max-w-56" : "w-[40%] max-w-28"} />
             <p className="text-end text-sm font-semibold uppercase tracking-widest tabular-nums">{points ? (customer.pointsBalance ?? "0")+" "+copy("Points","نقاط") : rewardReady ? t("Reward ready") : visibleStamps+"/"+rewardTarget+" "+t("Visits")}</p>
           </header>
         ) : louran ? (

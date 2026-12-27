@@ -345,7 +345,7 @@ export default function QrCodeModal({
         <div className="relative text-center">
           {isJo({businessType,slug:cafeSlug}) ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src="/brands/jo/header.png" alt="JO Barbershop" className="mx-auto w-48 rounded-lg bg-white p-1" />
+            <img src="/brands/jo/poster.webp" alt="JO Barbershop" className="mx-auto w-48 rounded-lg bg-white p-1" />
           ) : isBebo({businessType,slug:cafeSlug}) ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src="/brands/bebo/logo.png" alt="BEBO Barbershop" className="mx-auto h-20 w-auto rounded-md" />
