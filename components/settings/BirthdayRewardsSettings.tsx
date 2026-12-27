@@ -1,4 +1,5 @@
 "use client";
+import { NumberDraft } from "@/components/settings/NumericInput";
 
 import { Cake, Check, ChevronDown, Loader2, Save } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
@@ -502,17 +503,7 @@ function DiscountRule({
       </span>
       <div className="mt-4 flex items-center gap-3">
         <div className="relative w-28">
-          <input
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            maxLength={3}
-            value={value}
-            onChange={(event) => {
-              const digits = event.target.value.replace(/\D/g, "");
-              const nextValue = digits ? Math.min(100, Number(digits)) : 0;
-              onChange(nextValue);
-            }}
+          <NumberDraft min={0} max={100} value={value} onValue={onChange}
             disabled={disabled}
             className="h-11 w-full border px-4 pr-9 text-base sm:text-sm outline-none disabled:cursor-not-allowed"
             style={{

@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "@/components/settings/NumericInput";
 
 import { FormEvent, useState } from "react";
 import {
@@ -360,15 +361,15 @@ export default function CreateCafeDialog({
                 <label htmlFor="studio-store-limit" className="mb-2 block text-sm font-medium text-[#48484D]">
                   Number of stores
                 </label>
-                <input id="studio-store-limit" type="number" min={firey ? fireyNashBrand.branches.length : 1} max={pharmacy ? 50 : 2147483647} step={1}
-                  value={storeLimit} onChange={event => setStoreLimit(event.target.value)} required
+                <NumericInput id="studio-store-limit"  min={firey ? fireyNashBrand.branches.length : 1} max={pharmacy ? 50 : 2147483647} step={1}
+                  value={storeLimit} onValue={next => setStoreLimit(next)} required
                   disabled={loading} className={inputClassName} />
                 <p className="mt-2 text-xs text-[#686871]">{firey ? "سيدي جابر and النقل والهندسة are added with the Firey Nash logo and flame card." : "Each branch has its own signup QR."}</p>
               </div>
               {pharmacy && <>
                 <label className="text-sm">Cashier accounts per branch
-                  <input type="number" min={1} max={5} required value={cashiersPerBranch}
-                    onChange={event => setCashiersPerBranch(event.target.value)} className={inputClassName} />
+                  <NumericInput  min={1} max={5} required value={cashiersPerBranch}
+                    onValue={next => setCashiersPerBranch(next)} className={inputClassName} />
                 </label>
                 {Array.from({ length: Math.max(0, Math.min(Number(storeLimit) || 0, 50)) }, (_, index) =>
                   <label key={index} className="text-sm">Branch {index + 1} name
@@ -549,13 +550,12 @@ export default function CreateCafeDialog({
                   {pharmacy ? "Stamp target" : "Reward visit"}
                 </label>
 
-                <input
-                  type="number"
+                <NumericInput
                   min={pharmacy ? 1 : 2}
                   max={pharmacy ? 29 : 30}
                   value={rewardTarget}
-                  onChange={(event) =>
-                    setRewardTarget(event.target.value)
+                  onValue={next =>
+                    setRewardTarget(next)
                   }
                   required
                   disabled={loading}
@@ -577,13 +577,12 @@ export default function CreateCafeDialog({
                 </label>
 
                 <div className="relative">
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
                     value={monthlyPrice ?? ""}
                     placeholder={String(branchQuote(Number(storeLimit) || 0, "MONTHLY"))}
-                    onChange={(event) =>
-                      setMonthlyPrice(event.target.value)
+                    onValue={next =>
+                      setMonthlyPrice(next)
                     }
                     disabled={loading}
                     className={`${inputClassName} pr-16`}

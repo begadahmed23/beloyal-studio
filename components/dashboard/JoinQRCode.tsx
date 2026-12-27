@@ -352,7 +352,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
                 <div ref={posterRef} className="sr-only" aria-hidden="true">
                   {(jo || bebo || oja || mbVape || firey || (blackGold && logoUrl)) && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={jo ? "/brands/jo/header.png" : bebo ? "/brands/bebo/logo.png" : oja ? posterLogoUrl ?? undefined : firey ? fireyNashBrand.wordmark : blackGold ? posterLogoUrl ?? undefined : MB_VAPE_LOGO_URL} crossOrigin={blackGold ? "anonymous" : undefined} alt="" />
+                    <img src={jo ? "/brands/jo/logo.webp" : bebo ? "/brands/bebo/logo.png" : oja ? posterLogoUrl ?? undefined : firey ? fireyNashBrand.wordmark : blackGold ? posterLogoUrl ?? undefined : MB_VAPE_LOGO_URL} crossOrigin={blackGold ? "anonymous" : undefined} alt="" />
                   )}
                   <QRCode value={joinUrl} size={210} level="H" />
                 </div>

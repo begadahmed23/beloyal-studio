@@ -45,7 +45,7 @@ export async function exportJoinPoster(
   if (brand === "jo" || brand === "bebo") {
     if (!logo?.naturalWidth) throw new Error("Barber logo unavailable");
     // The supplied logo already includes the full BEBO Barbershop name.
-    if (brand === "jo") context.drawImage(logo, 32, 70, 356, 98);
+    if (brand === "jo") context.drawImage(logo, 138, 9, 144, 192);
     else context.drawImage(logo, 99, 40, 222, 154);
     if (tagline !== "Member rewards") text(tagline, 220, 14, 500, "#555");
     text("Scan to join", 573, 25, 600, brand === "jo" ? "#101632" : "#111");

@@ -1,6 +1,7 @@
 "use client";
+import { NumberDraft } from "@/components/settings/NumericInput";
 import { bonusTitles, bonusValue, bonusDetails } from "@/lib/hybrid/bonus";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   oja,
   discountUnit,
@@ -97,22 +98,12 @@ function fields(obj: object, set: (key: string, value: unknown) => void) {
       return (
         <label key={k}>
           {name}
-          <input
-            type={
-              typeof v === "number"
-                ? "number"
-                : ["paper", "ink", "accent"].includes(k)
-                  ? "color"
-                  : "text"
-            }
-            value={v}
-            onChange={(e) =>
-              set(
-                k,
-                typeof v === "number" ? Number(e.target.value) : e.target.value,
-              )
-            }
-          />
+          {typeof v === "number" ? (
+            <NumberDraft value={v} step="any" onValue={next => set(k, next)} />
+          ) : (
+            <input type={["paper", "ink", "accent"].includes(k) ? "color" : "text"}
+              value={v} onChange={e => set(k, e.target.value)} />
+          )}
         </label>
       );
     });
@@ -142,7 +133,15 @@ export function Editor({
     [platform, show] = useState("Web"),
     [now] = useState(() => Date.now());
   const changed = JSON.stringify(r) !== JSON.stringify(rules);
+  const editor = useRef<HTMLDivElement>(null);
   function commit() {
+    const invalid = editor.current?.querySelector<HTMLInputElement>("input:invalid");
+    if (invalid) {
+      const section = invalid.closest("details");
+      if (section) section.open = true;
+      invalid.reportValidity();
+      return;
+    }
     if (busy) return;
     const problem = programmeProblem(r);
     if (problem) {
@@ -154,7 +153,7 @@ export function Editor({
     save(r);
   }
   return (
-    <div className="programme-editor">
+    <div ref={editor} className="programme-editor">
       <div className="line programme-intro">
         <div><h3>Loyalty programme</h3>
         <p>Standard members collect stamps. Gold members earn points on packages.</p></div>
@@ -317,11 +316,10 @@ export function Editor({
               <div className="row">
                 <label>
                   {standardReferralStamps && b.kind.startsWith("friend") ? "Gold bonus points" : "Bonus points"}
-                  <input
-                    type="number"
+                  <NumberDraft
                     min={1}
-                    value={b.amount || ""}
-                    onChange={(e) => update({ amount: Number(e.target.value) })}
+                    value={b.amount}
+                    onValue={next => update({ amount: next })}
                   />
                 </label>
                 {b.kind !== "friendVisit" && (
@@ -331,12 +329,11 @@ export function Editor({
                       : b.kind === "upgrade"
                         ? "Extra sessions required"
                         : standardReferralStamps && b.kind === "friendPackage" ? "Minimum package size for Gold" : "Minimum package size"}
-                    <input
-                      type="number"
+                    <NumberDraft
                       min={1}
-                      value={b.threshold || ""}
-                      onChange={(e) =>
-                        update({ threshold: Number(e.target.value) })
+                      value={b.threshold}
+                      onValue={next =>
+                        update({ threshold: next })
                       }
                     />
                   </label>
@@ -403,13 +400,12 @@ export function Editor({
         </p>
         <label>
           Daily points per member
-          <input
-            type="number"
+          <NumberDraft
             min={0}
             max={10000}
             value={r.receptionDailyLimit}
-            onChange={(e) =>
-              set({ ...r, receptionDailyLimit: Number(e.target.value) })
+            onValue={next =>
+              set({ ...r, receptionDailyLimit: next })
             }
           />
         </label>

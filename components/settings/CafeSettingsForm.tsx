@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "@/components/settings/NumericInput";
 import MbVapeStamp from "@/components/brand/MbVapeStamp";
 import { Pill } from "lucide-react";
 import { getBusinessTerminology } from "@/lib/business/terminology";
@@ -624,16 +625,15 @@ export default function CafeSettingsForm({ panel }: { panel?: string }) {
               label="Reward visit"
               description="A target of 7 means 6 paid visits, then the reward on visit 7."
             >
-              <input
-                type="number"
+              <NumericInput
                 min={2}
                 max={100}
                 step={1}
                 value={form.rewardTarget}
-                onChange={(event) =>
+                onValue={next =>
                   updateField(
                     "rewardTarget",
-                    event.target.value
+                    next
                   )
                 }
                 required
@@ -730,17 +730,16 @@ export default function CafeSettingsForm({ panel }: { panel?: string }) {
               }
             >
               <div className="relative">
-                <input
-                  type="number"
+                <NumericInput
                   min={0}
                   step="0.01"
                   value={
                     form.minimumPurchaseAmount
                   }
-                  onChange={(event) =>
+                  onValue={next =>
                     updateField(
                       "minimumPurchaseAmount",
-                      event.target.value
+                      next
                     )
                   }
                   placeholder="0.00"

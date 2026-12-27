@@ -1,4 +1,5 @@
 "use client";
+import { NumericInput } from "@/components/settings/NumericInput";
 import Hybrid from "@/components/hybrid/Hybrid";
 
 import { branchQuote } from "@/lib/business/points";
@@ -974,7 +975,7 @@ export default function ManageCafeEditor() {
       >
         <div className="mb-5 grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-sm">Subscribed stores
-            <input type="number" min={1} step={1} value={storeLimit} onChange={event => setStoreLimit(event.target.value)} className="rounded-lg border border-black/15 p-2" />
+            <NumericInput  min={1} step={1} value={storeLimit} onValue={next => setStoreLimit(next)} className="rounded-lg border border-black/15 p-2" />
           </label>
           <label className="grid gap-1 text-sm">Proposed billing period
             <select value={quotePeriod} onChange={event => setQuotePeriod(event.target.value as typeof quotePeriod)} className="rounded-lg border border-black/15 p-2">
@@ -1366,7 +1367,11 @@ function Field({
         {label}
       </label>
 
-      <input
+      {type === "number" ? (
+        <NumericInput value={value} onValue={onChange} min={min} max={max}
+          required={required} placeholder={placeholder} step={required ? 1 : "0.01"}
+          className="h-12 w-full rounded-xl border border-black/[0.09] bg-[#FAFAFB] px-4 text-sm text-[#171719]" />
+      ) : <input
         type={type}
         value={value}
         onChange={(event) =>
@@ -1377,7 +1382,7 @@ function Field({
         min={min}
         max={max}
         className="h-12 w-full rounded-xl border border-black/[0.09] bg-[#FAFAFB] px-4 text-sm text-[#171719] outline-none transition placeholder:text-[#A1A1A7] hover:border-black/[0.18] focus:border-[#8E9197] focus:ring-2 focus:ring-black/[0.04]"
-      />
+      />}
     </div>
   );
 }
