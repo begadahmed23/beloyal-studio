@@ -204,7 +204,7 @@ export default async function JoinPage({
               restaurantCategory={cafe.restaurantCategory ?? undefined}
               theme={businessTheme}
               rewardTarget={cafe.rewardTarget}
-              cutReward={cut && cafe.milestoneAt && cafe.milestoneReward ? {at:cafe.milestoneAt,reward:cafe.milestoneReward,final:getRewardName(cafe)}:undefined}
+              stampRewards={cafe.milestoneAt && cafe.milestoneReward ? {at:cafe.milestoneAt,reward:cafe.milestoneReward,final:getRewardName(cafe)}:undefined}
               rewardName={cafe.milestoneAt ? [cafe.milestoneAt+" · "+cafe.milestoneReward,(cafe.rewardTarget-1)+" · "+getRewardName(cafe)].join("  /  ") : getRewardName(cafe)}
             />
           </div>

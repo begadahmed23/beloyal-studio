@@ -34,7 +34,7 @@ type JoinFormProps = {
   restaurantCategory?: RestaurantCategory;
   theme: JoinTheme;
   rewardTarget: number;
-  cutReward?:{at:number;reward:string;final:string};
+  stampRewards?:{at:number;reward:string;final:string};
   rewardName: string;
 };
 
@@ -58,11 +58,11 @@ export default function JoinForm({
   restaurantCategory,
   theme,
   rewardTarget,
-  cutReward, rewardName,
+  stampRewards, rewardName,
 }: JoinFormProps) {
   const { t, dir, lang, arabic } = useBeLoyalLanguage();
   const router = useRouter();
-  const barberCopy = !!cutReward || isJo({businessType,slug:cafeSlug}) || isBebo({ businessType, slug: cafeSlug });
+  const barberCopy = cafeSlug==="cut-n-shave" || isJo({businessType,slug:cafeSlug}) || isBebo({ businessType, slug: cafeSlug });
   const standardSteps = !hybrid && (guidedJoin || (businessType === "BARBERSHOP" && !pointsMode));
   const themed = standardSteps && cafeSlug !== "mr-louran";
   const reviewStep = hybrid ? 4 : 3;
@@ -617,20 +617,31 @@ export default function JoinForm({
       </form>
   );
   return (
-    <div data-cut={cutReward ? "" : undefined} className={themed?"oja-enroll business-enroll":oja?"oja-enroll":undefined} style={themed?{color:theme.textPrimary,"--join-primary":theme.primary,"--join-button-text":theme.buttonText} as React.CSSProperties:undefined} lang={lang} dir={dir}>
+    <div data-cut={cafeSlug==="cut-n-shave" ? "" : undefined} className={themed?"oja-enroll business-enroll":oja?"oja-enroll":undefined} style={themed?{color:theme.textPrimary,"--join-primary":theme.primary,"--join-button-text":theme.buttonText} as React.CSSProperties:undefined} lang={lang} dir={dir}>
       <div className="mb-3 flex justify-end"><LanguageToggle /></div>
-      {standardSteps && (pointsMode || !isBarbershop) && <div className="px-2 text-center">
+      {standardSteps && (pointsMode || (!isBarbershop && !stampRewards)) && <div className="px-2 text-center">
         <h2 className="text-2xl font-semibold">{pointsMode ? (arabic?"نقاطك ومكافآتك":"Your points and rewards") : <bdi>{rewardName}</bdi>}</h2>
         <p className="mt-3 text-sm leading-6" style={{color:theme.textSecondary}}>
           {pointsMode ? (arabic ? "سجّل علشان تتابع رصيدك والمكافآت المتاحة." : "Join to track your balance and available rewards.") :
             (arabic ? `اجمع ${loyaltyTarget} أختام علشان تفتح مكافأتك.` : `Collect ${loyaltyTarget} stamps to unlock your reward.`)}
         </p>
       </div>}
-      {cutReward && !pointsMode && <div className="text-center">
+      {stampRewards && standardSteps && !pointsMode && <div className="text-center">
+        {cafeSlug==="cut-n-shave" ? <>
         <p className="mb-4 mt-2 text-sm text-[#ecdbbb]">{arabic?"كل حلاقة مدفوعة بتضيف ختم لبطاقتك.":"Earn one stamp with each paid haircut."}</p>
-        <CutRewards {...cutReward} target={loyaltyTarget} arabic={arabic}/>
+        <CutRewards {...stampRewards} target={loyaltyTarget} arabic={arabic}/>
+        </> : <>
+          <p className="mb-3 text-sm">{arabic?"ختم واحد لكل زيارة مدفوعة.":"Earn one stamp per paid visit."}</p>
+          <dl className="divide-y divide-current/20 border-y border-current/20 text-start">
+            {[stampRewards.reward,stampRewards.final].map((name,i)=>
+              <div key={i} className="flex items-baseline gap-4 py-3">
+                <dt className="shrink-0 text-sm">{arabic?"الختم":"Stamp"} {i?loyaltyTarget:stampRewards.at}</dt>
+                <dd className="min-w-0 font-semibold [overflow-wrap:anywhere]"><bdi>{name}</bdi></dd>
+              </div>)}
+          </dl>
+        </>}
       </div>}
-      {!cutReward && standardSteps && isBarbershop && !pointsMode && <div className="text-center">
+      {!stampRewards && standardSteps && isBarbershop && !pointsMode && <div className="text-center">
         <p className="text-xs tracking-wide opacity-80">{barberCopy ? (arabic ? "مكافأتك" : "Your reward") : arabic?"مكافأة الزيارات":"Your visit reward"}</p>
         <h2 className="mt-2 font-serif text-3xl text-inherit"><bdi>{rewardName}</bdi></h2>
         <p className="mt-2 text-sm leading-6 opacity-80">{barberCopy ? (arabic

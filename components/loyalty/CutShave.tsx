@@ -12,7 +12,7 @@ export function CutRewards({at,reward,target,final,used,ready,arabic}:{
   at:number;reward:string;target:number;final:string;used?:boolean;ready?:boolean;arabic:boolean
 }){
   return <div className="grid grid-cols-2 divide-x divide-[#584427] border-y border-[#644f2e] py-3 text-center text-[#fff5dd]">
-    {[at,target].map((n,i)=><div className="px-2" key={n}>
+    {[at,target].map((n,i)=><div className="min-w-0 px-2 [overflow-wrap:anywhere]" key={n}>
       <div className="text-[10px] font-bold uppercase tracking-[.17em] text-[#e9c881] rtl:tracking-normal">
         {arabic?"الختم":"Stamp"} {String(n).padStart(2,"0")}
         {!i && (used? (arabic?" · استُخدم":" · Used"):ready?(arabic?" · متاح":" · Ready"):"")}

@@ -188,9 +188,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="block h-auto w-full" width={1125} height={369} alt={visibleStamps+"/"+rewardTarget}
             src={"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(milestoneStrip(visibleStamps,rewardTarget,cafe.milestoneAt!,cafe.milestoneLabel!,!!customer.milestoneUsed))}/>
-          {cut ? <div className="mx-5"><CutRewards at={cafe.milestoneAt!} reward={cafe.milestoneReward!} final={cafe.rewardName} target={rewardTarget} ready={visibleStamps>=cafe.milestoneAt!} used={customer.milestoneUsed} arabic={lang==="ar"}/></div> : <>
-          <p>{cafe.milestoneAt} · {cafe.milestoneReward} {customer.milestoneUsed ? copy("· Used","· تم الاستخدام") : visibleStamps>=cafe.milestoneAt! ? copy("· Available","· متاحة") : ""}</p>
-          <p>{rewardTarget} · {cafe.rewardName}</p></>}
+          <div className="mx-5"><CutRewards at={cafe.milestoneAt!} reward={cafe.milestoneReward!} final={cafe.rewardName} target={rewardTarget} ready={visibleStamps>=cafe.milestoneAt!} used={customer.milestoneUsed} arabic={lang==="ar"}/></div>
         </div>}
         {!hasMilestone && !points && (jo || isBebo(cafe)) && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -201,12 +199,12 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
 
         <div data-card-body className={points ? "space-y-4 px-5 py-5 sm:px-7 sm:py-6" : demoBrand ? "space-y-3.5 px-4 pt-5 pb-4 min-[380px]:px-5" : "space-y-3 px-4 py-4 min-[380px]:px-5"}>
           {cut ? <CutMember name={customer.name} number={customer.memberNumber} token={customer.publicToken} open={onShowQrCode} arabic={lang==="ar"}/> : <>
-          <div className={points ? "grid gap-3" : "grid grid-cols-2 gap-3"}>
+          <div className={points || hasMilestone ? "grid gap-3" : "grid grid-cols-2 gap-3"}>
             <div className="min-w-0">
               <p className="text-[0.65rem] font-semibold uppercase tracking-[0.12em]" style={{ color: textMuted }}>{t("Member")}</p>
               <h1 className="mt-1 break-words text-base font-semibold leading-tight"><bdi>{customer.name}</bdi></h1>
             </div>
-            {!points && <div className="min-w-0 border-s ps-3" style={{ borderColor: cardBorder }}>
+            {!points && !hasMilestone && <div className="min-w-0 border-s ps-3" style={{ borderColor: cardBorder }}>
               <p className="text-[0.65rem] font-semibold uppercase tracking-[0.12em]" style={{ color: textMuted }}>{t("Your reward")}</p>
               <p className="mt-1 break-words text-base font-semibold leading-tight"><bdi>{cafe.rewardName || "Member reward"}</bdi></p>
             </div>}
