@@ -135,7 +135,8 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
   const flameCard = firey && points;
   const unit = firey ? copy("flames", "لهب") : copy("points", "نقطة");
   const hasMilestone = !points && validMilestone(cafe,rewardTarget);
-  const cut=cafe.slug==="cut-n-shave" && !points;
+  const phone=cafe.slug==="luxurious-phone";
+  const cut=(phone || cafe.slug==="cut-n-shave") && !points;
   const defaultRule = cafe.businessType === "BARBERSHOP" ? "One visit per eligible service." : "One stamp per eligible purchase.";
 
   return (
@@ -153,7 +154,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
         }}
       >
         {cut ? <header dir="ltr" className="mx-5 flex items-center justify-between border-b border-[#644f2e] py-3">
-          <CutLogo compact/>
+          <CutLogo compact phone={phone}/>
           <div className="text-right text-[#eacc8a]">
             <p className="text-[10px] font-semibold tracking-[.19em]">LOYALTY PASS</p>
             <div className="mt-2 font-serif text-3xl tabular-nums text-[#fff6e1]">{visibleStamps} <span className="text-xl text-[#d3b47d]">/ {rewardTarget}</span></div>
@@ -187,7 +188,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
         {hasMilestone && <div className="bg-[#050505] pb-3 text-center text-sm text-[#ffe2a3]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="block h-auto w-full" width={1125} height={369} alt={visibleStamps+"/"+rewardTarget}
-            src={"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(milestoneStrip(visibleStamps,rewardTarget,cafe.milestoneAt!,cafe.milestoneLabel!,!!customer.milestoneUsed))}/>
+            src={"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(milestoneStrip(visibleStamps,rewardTarget,cafe.milestoneAt!,cafe.milestoneLabel!,!!customer.milestoneUsed,undefined,phone))}/>
           <div className="mx-5"><CutRewards at={cafe.milestoneAt!} reward={cafe.milestoneReward!} final={cafe.rewardName} target={rewardTarget} ready={visibleStamps>=cafe.milestoneAt!} used={customer.milestoneUsed} arabic={lang==="ar"}/></div>
         </div>}
         {!hasMilestone && !points && (jo || isBebo(cafe)) && (

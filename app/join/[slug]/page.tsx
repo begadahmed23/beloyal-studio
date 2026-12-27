@@ -69,7 +69,8 @@ export default async function JoinPage({
   }) : null;
   if (location !== undefined && !branch) notFound();
 
-  const cut = cafe.slug==="cut-n-shave";
+  const phone = cafe.slug==="luxurious-phone";
+  const cut = phone || cafe.slug==="cut-n-shave";
   const blackGold = cut || cafe.theme === "BLACK_GOLD";
   const louran = blackGold && cafe.slug === "mr-louran";
   const alma = cafe.businessType === "PHARMACY" && cafe.slug === "alma-pharmacy";
@@ -137,7 +138,7 @@ export default async function JoinPage({
           color: businessTheme.textPrimary,
         }}>
           {cut ? <header className="pt-10 text-center">
-            <CutLogo/>
+            <CutLogo phone={phone}/>
             <p dir="ltr" className="mt-2 text-[10px] font-semibold tracking-[.3em] text-[#e8c685]">AL YASMEEN ◆ AMMAN</p>
           </header> : jo ? (
             <header className="text-center">

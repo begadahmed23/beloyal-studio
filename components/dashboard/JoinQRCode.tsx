@@ -28,14 +28,15 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
   const mbVape = isMbVape(cafe);
   const gourmeal = isGourmeal(cafe);
   const firey = cafe.slug === fireyNashBrand.slug;
-  const cut = cafe.slug==="cut-n-shave";
+  const phone = cafe.slug==="luxurious-phone";
+  const cut = phone || cafe.slug==="cut-n-shave";
   const blackGold = cut || savedThemeName === BLACK_GOLD_THEME;
   const hybrid = cafe.loyaltyMode === "HYBRID";
   const oja = hybrid && (cafe.slug === "oja" || cafe.slug === "oja-demo" || cafe.logoUrl === "/brands/oja/logo.jpg");
   const bebo = isBebo(cafe);
   const jo = isJo(cafe);
-  const brand = cut ? "cut-n-shave" : jo ? "jo" : bebo ? "bebo" : oja ? "oja" : blackGold ? "black-gold" : firey ? "firey-nash" : gourmeal ? "gourmeal" : mbVape ? "mb-vape" : undefined;
-  const logoUrl = cut ? "/brands/cut-n-shave/logo.webp" : cafe.logoUrl;
+  const brand = phone ? "luxurious-phone" : cut ? "cut-n-shave" : jo ? "jo" : bebo ? "bebo" : oja ? "oja" : blackGold ? "black-gold" : firey ? "firey-nash" : gourmeal ? "gourmeal" : mbVape ? "mb-vape" : undefined;
+  const logoUrl = phone ? "/brands/luxurious-phone/icon.webp" : cut ? "/brands/cut-n-shave/logo.webp" : cafe.logoUrl;
   const posterLogoUrl = oja ? "/brands/oja/logo.jpg" : logoUrl === `https://getbeloyal.app${LOURAN_LOGO_PATH}` ? LOURAN_CREST_PATH : logoUrl;
   const isBarbershop = cafe.businessType === "BARBERSHOP";
 

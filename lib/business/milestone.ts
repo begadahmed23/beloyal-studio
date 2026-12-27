@@ -22,6 +22,9 @@ export function validMilestone(rule: Milestone, target: number) {
   );
 }
 
+export const phoneStamp = '<rect x="-21" y="-34" width="42" height="68" rx="8"/><path d="M-7 -24H7M-6 24H6" stroke-linecap="round"/>';
+export const caseStamp = '<rect x="-22" y="-35" width="44" height="70" rx="9"/><rect x="-13" y="-26" width="13" height="18" rx="5"/>';
+
 export function milestoneStrip(
   stamps: number,
   target: number,
@@ -29,6 +32,7 @@ export function milestoneStrip(
   label: string,
   used: boolean,
   drawText?: (value:string,x:number,y:number,ink:string)=>void,
+  phone = false,
 ) {
   if (
     !validBadge(label) ||
@@ -60,6 +64,8 @@ export function milestoneStrip(
     const content =
       n === at && used
         ? '<path d="M-26 0l17 17 35-37"/>'
+        : phone && !special ? phoneStamp
+        : phone && n===at && label==="🎁" ? caseStamp
         : n === target || (n === at && label === "🎁")
           ? '<path d="M-27 -5h54v33h-54zM-31 -17h62v12h-62zM0 -17v45M0 -17c-37 1-21-32-7-15zM0 -17c37 1 21-32 7-15z"/>'
           : "";

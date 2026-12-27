@@ -1,7 +1,14 @@
 import QRCode from "react-qr-code";
 import { loyaltyScanValue } from "@/lib/business/loyalty-scan";
 
-export function CutLogo({ compact=false }:{compact?:boolean}) {
+export function CutLogo({ compact=false, phone=false }:{compact?:boolean;phone?:boolean}) {
+  if (phone) return <div dir="ltr" className={compact?"w-[60%] text-center":"mx-auto w-full text-center"}>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src="/brands/luxurious-phone/icon.webp" alt="" className={compact?"mx-auto size-16":"mx-auto size-24"} style={{maskImage:"none",mixBlendMode:"screen"}}/>
+    <div className="font-serif font-semibold leading-tight text-[#f6da99]" style={{fontSize:compact?"clamp(13px,3.65vw,19px)":"clamp(17px,5.6vw,26px)"}}>LUXURIOUS PHONE</div>
+    <div className="mt-1 font-semibold tracking-[.38em] text-[#e5bd6b]" style={{fontSize:compact?9:12}}>EXPRESS<sup className="tracking-normal">®</sup></div>
+    {!compact && <div className="mt-3 text-[9px] tracking-[.2em] text-[#fff1ce]">ACCESSORIES &amp; MAINTENANCE</div>}
+  </div>;
   return <div className={compact?"w-[54%]":"mx-auto w-[74%] max-w-64"} style={{aspectRatio:"1.55",overflow:"hidden",maskImage:"radial-gradient(ellipse 75% 70%,black 67%,transparent 100%)"}}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img src="/brands/cut-n-shave/logo.webp" alt="CUT N’ SHAVE – Gentlemen’s Barbershop" className="block w-full" style={{transform:"translateY(-17%)"}}/>

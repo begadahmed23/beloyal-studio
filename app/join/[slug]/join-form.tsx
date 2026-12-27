@@ -617,7 +617,7 @@ export default function JoinForm({
       </form>
   );
   return (
-    <div data-cut={cafeSlug==="cut-n-shave" ? "" : undefined} className={themed?"oja-enroll business-enroll":oja?"oja-enroll":undefined} style={themed?{color:theme.textPrimary,"--join-primary":theme.primary,"--join-button-text":theme.buttonText} as React.CSSProperties:undefined} lang={lang} dir={dir}>
+    <div data-cut={jordan ? "" : undefined} className={themed?"oja-enroll business-enroll":oja?"oja-enroll":undefined} style={themed?{color:theme.textPrimary,"--join-primary":theme.primary,"--join-button-text":theme.buttonText} as React.CSSProperties:undefined} lang={lang} dir={dir}>
       <div className="mb-3 flex justify-end"><LanguageToggle /></div>
       {standardSteps && (pointsMode || (!isBarbershop && !stampRewards)) && <div className="px-2 text-center">
         <h2 className="text-2xl font-semibold">{pointsMode ? (arabic?"نقاطك ومكافآتك":"Your points and rewards") : <bdi>{rewardName}</bdi>}</h2>
@@ -627,8 +627,8 @@ export default function JoinForm({
         </p>
       </div>}
       {stampRewards && standardSteps && !pointsMode && <div className="text-center">
-        {cafeSlug==="cut-n-shave" ? <>
-        <p className="mb-4 mt-2 text-sm text-[#ecdbbb]">{arabic?"كل حلاقة مدفوعة بتضيف ختم لبطاقتك.":"Earn one stamp with each paid haircut."}</p>
+        {jordan ? <>
+        <p className="mb-4 mt-2 text-sm text-[#ecdbbb]">{cafeSlug==="luxurious-phone" ? (arabic?"ختم واحد لكل زيارة مدفوعة.":"Earn one stamp per paid visit.") : arabic?"كل حلاقة مدفوعة بتضيف ختم لبطاقتك.":"Earn one stamp with each paid haircut."}</p>
         <CutRewards {...stampRewards} target={loyaltyTarget} arabic={arabic}/>
         </> : <>
           <p className="mb-3 text-sm">{arabic?"ختم واحد لكل زيارة مدفوعة.":"Earn one stamp per paid visit."}</p>

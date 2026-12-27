@@ -531,7 +531,7 @@ export default function CreateCafeDialog({
                 </select>
               </label>}
               {businessType==="OTHER" && <button type="button" className="rounded-xl bg-black p-3 text-[#f4d98c]" onClick={()=>{
-                setCafeName("LUXURIOUS PHONE® – Accessories & Maintenance"); setSlug("luxurious-phone");
+                setCafeName("LUXURIOUS PHONE EXPRESS®"); setSlug("luxurious-phone");
                 setLoyaltyMode("STAMPS"); setStoreLimit("1");
                 setRewardName("Free 5-piece accessories bundle"); setRewardTarget("10");
                 setRule({enabled:true,at:"5",label:"🎁",reward:"Free phone case"});

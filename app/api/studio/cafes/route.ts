@@ -834,7 +834,11 @@ export async function POST(
 
           ...(milestone && {milestoneAt:body.milestoneAt, milestoneReward:body.milestoneReward.trim(),
             milestoneLabel:body.milestoneLabel, feedbackRewardEnabled:false}),
-          ...(slug === "luxurious-phone" && businessType === "OTHER" && {timezone:"Asia/Amman"}),
+          ...(slug === "luxurious-phone" && businessType === "OTHER" && {
+            timezone:"Asia/Amman",logoUrl:"/brands/luxurious-phone/icon.webp",
+            locations:{create:{name:"Yazid Bin Al Hareth St · Dahiyat Al Yasmeen · Amman"}},
+            googleReviewUrl:"https://www.google.com/maps/search/?api=1&query=Luxurious+phone",
+          }),
           ...(slug === "cut-n-shave" && businessType === "BARBERSHOP" && {
             timezone:"Asia/Amman", logoUrl:"/brands/cut-n-shave/logo.webp",
             locations:{create:{name:"Yazid Bin Al Hareth St · Dahiyat Al Yasmeen · Amman"}},

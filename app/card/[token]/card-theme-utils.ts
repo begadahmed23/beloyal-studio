@@ -97,7 +97,7 @@ export function getDirectLogoUrl(value: string | null | undefined) {
   }
 
   let url = value.trim();
-  if (url === "/brands/cut-n-shave/logo.webp") return url;
+  if (url === "/brands/luxurious-phone/icon.webp" || url === "/brands/cut-n-shave/logo.webp") return url;
 
   if (!url) {
     return null;

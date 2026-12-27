@@ -11,6 +11,7 @@ export async function GET(request: Request) {
       Number(q.get("a")),
       q.get("l") ?? "",
       q.get("u") === "1",
+      undefined, q.get("phone")==="1",
     );
   } catch {
     return new Response(null, { status: 400 });

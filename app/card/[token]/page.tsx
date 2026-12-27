@@ -1229,7 +1229,7 @@ const visibleStamps = rewardReady
   const gourmeal = isGourmeal(customer.cafe);
   const demoBrand = getDemoCafeCard(customer.cafe);
   const mbVape = isMbVape(customer.cafe);
-  const cut = customer.cafe.slug==="cut-n-shave";
+  const cut = ["cut-n-shave","luxurious-phone"].includes(customer.cafe.slug);
   const savedBrand = cut ? {primaryColor:"#e9c47e",secondaryColor:"#ffdfa0",backgroundColor:"#050505"} : getMbVapeBrandColors(customer.cafe);
   const restaurantTheme = isRestaurantPalette(customer.cafe.theme) ? getDashboardTheme(customer.cafe.theme, savedBrand) : null;
   const brand = restaurantTheme ? {
