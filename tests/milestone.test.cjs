@@ -39,3 +39,17 @@ test("Jordan fixed prefix and grouped input support paste and cap at eight more 
   assert.equal(validJordanPhone("079123456"),false);
   assert.equal(validJordanPhone("07912345678"),false);
 });
+
+test("owner edits both rewards together without enabling milestones on other accounts", () => {
+  const {ownerMilestonePatch} = load("milestone");
+  const current = {loyaltyMode:"STAMPS",milestoneAt:5};
+  const patch = {section:"loyalty",rewardTarget:6,rewardName:"Bundle",milestoneAt:3,milestoneLabel:"🎁",milestoneReward:" Phone case "};
+  assert.deepEqual(ownerMilestonePatch(patch,current),{milestoneAt:3,milestoneLabel:"🎁",milestoneReward:"Phone case"});
+  for(const bad of [{milestoneAt:5},{milestoneAt:0},{milestoneLabel:"<img>"},{milestoneReward:" "}]) {
+    assert.throws(()=>ownerMilestonePatch({...patch,...bad},current));
+  }
+  assert.throws(()=>ownerMilestonePatch(patch,{...current,milestoneAt:null}));
+  assert.throws(()=>ownerMilestonePatch(patch,{...current,loyaltyMode:"POINTS"}));
+  assert.deepEqual(ownerMilestonePatch({section:"branding"},current),{});
+  assert.equal(currency("luxurious-phone"),"JOD");
+});

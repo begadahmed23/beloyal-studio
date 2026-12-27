@@ -220,8 +220,8 @@ export async function createAppleWalletPass(
     ]).png().toBuffer();
   };
   const hasMilestone = !points && validMilestone(member.cafe,target);
-  const cutRewards = cut && hasMilestone && target===10 && member.cafe.milestoneAt===5;
-  const strip = cutRewards ? await cutStrip(ready ? target : stamps,member.cafe.milestoneLabel!,!!member.milestoneUsed) : hasMilestone ? await sharp(Buffer.from(milestoneStrip(stamps,target,member.cafe.milestoneAt!,member.cafe.milestoneLabel!,!!member.milestoneUsed))).png().toBuffer() : jo && !points ? await sharp(Buffer.from(joStrip(ready ? target : stamps,target))).png().toBuffer() : bebo && !points ? await sharp(Buffer.from(beboStrip(ready ? target : stamps,target))).png().toBuffer() : hybrid ? await renderClub(hybrid):walid && !points ? await renderWalidStrip(ready ? target : stamps, target) : louran && !points ? await renderLouranStrip(ready ? target : stamps, target, "apple") : medicationGrid ? await renderPharmacyMedicationStrip(monthlyMedications!, background, foreground, ready ? target : stamps, target, alma) : pharmacy ? await renderPharmacyWalletStrip(ready ? target : stamps, target, "apple") : points || firey ? await renderPointsStrip(background, firey) : gourmeal ? await renderGourmealStrip(ready ? target : stamps, target) : demoBrand ? await renderDemoCafeStrip(demoBrand, ready ? target : stamps, target) : vapeShop ? await renderMbVapeAppleStrip(ready ? target : stamps, target) : await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369" viewBox="0 0 375 123"><rect width="375" height="123" fill="${background}"/>${artwork}${circles}</svg>`))
+  const cutRewards = cut && hasMilestone;
+  const strip = cutRewards ? await cutStrip(ready ? target : stamps,member.cafe.milestoneLabel!,!!member.milestoneUsed,member.cafe.milestoneAt!,target) : hasMilestone ? await sharp(Buffer.from(milestoneStrip(stamps,target,member.cafe.milestoneAt!,member.cafe.milestoneLabel!,!!member.milestoneUsed))).png().toBuffer() : jo && !points ? await sharp(Buffer.from(joStrip(ready ? target : stamps,target))).png().toBuffer() : bebo && !points ? await sharp(Buffer.from(beboStrip(ready ? target : stamps,target))).png().toBuffer() : hybrid ? await renderClub(hybrid):walid && !points ? await renderWalidStrip(ready ? target : stamps, target) : louran && !points ? await renderLouranStrip(ready ? target : stamps, target, "apple") : medicationGrid ? await renderPharmacyMedicationStrip(monthlyMedications!, background, foreground, ready ? target : stamps, target, alma) : pharmacy ? await renderPharmacyWalletStrip(ready ? target : stamps, target, "apple") : points || firey ? await renderPointsStrip(background, firey) : gourmeal ? await renderGourmealStrip(ready ? target : stamps, target) : demoBrand ? await renderDemoCafeStrip(demoBrand, ready ? target : stamps, target) : vapeShop ? await renderMbVapeAppleStrip(ready ? target : stamps, target) : await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369" viewBox="0 0 375 123"><rect width="375" height="123" fill="${background}"/>${artwork}${circles}</svg>`))
     .composite([
       { input: await textImage(ready ? "YOUR REWARD IS READY" : "A LITTLE CLOSER TO YOUR REWARD", 840, 35), left: 142, top: 30 },
       { input: await textImage(ready ? rewardName : `${stamps} of ${target} ${barber ? "visits" : "stamps"}`, 800, 44), left: 162, top: 292 },
@@ -346,12 +346,16 @@ export async function createAppleWalletPass(
   }
   if (points && !medicationOnFront) {
     pass.secondaryFields.push({ key: "rewards-hint", label: "VIEW REWARDS", value: "••• → Pass Details" });
-  } else if (cutRewards) {
+  } else if (hasMilestone) {
+    const at = member.cafe.milestoneAt!;
+    const first = String(at).padStart(2,"0");
+    const last = String(target).padStart(2,"0");
+    const unit = barber ? " VISITS" : " STAMPS";
     pass.auxiliaryFields.push(
-      {key:"cut-five",label:member.milestoneUsed?"05 · USED":stamps>=5?"05 · READY":"05 VISITS",value:member.cafe.milestoneReward!},
-      {key:"reward",label:ready?"10 · READY":"10 VISITS",value:rewardName.replace(" · 15 JOD","")}
+      {key:"first-reward",label:first+(member.milestoneUsed?" · USED":stamps>=at?" · READY":unit),value:member.cafe.milestoneReward!},
+      {key:"reward",label:last+(ready?" · READY":unit),value:rewardName}
     );
-    pass.backFields.push({key:"cut-final",label:"10 VISITS",value:rewardName});
+    pass.backFields.push({key:"final-reward",label:last+unit,value:rewardName});
   } else if (!firey && !medicationOnFront) {
     pass.auxiliaryFields.push({ key: "reward", label: "YOUR REWARD", value: rewardName });
   }

@@ -922,3 +922,19 @@ test("CUT N’ SHAVE signed pass shows both rewards and updates the midpoint", a
     assert.equal((await require("sharp")(zip["strip@3x.png"]).metadata()).width,1125);
   }
 });
+
+test("owner edits reach the saved Apple pass for barber and accessories shop", async () => {
+  const {createAppleWalletPass}=load("lib/wallet/apple.ts");
+  for (const [slug,businessType,label,reward] of [
+    ["cut-n-shave","BARBERSHOP","30%","30% discount"],
+    ["luxurious-phone","OTHER","🎁","Free phone case"]
+  ]) {
+    const cafe={...member.cafe,slug,businessType,rewardTarget:9,rewardName:"New final reward",milestoneAt:3,milestoneLabel:label,milestoneReward:reward};
+    const zip=unzipSync(await createAppleWalletPass({...member,cafe,stamps:3}));
+    const fields=JSON.parse(strFromU8(zip["pass.json"])).storeCard.auxiliaryFields;
+    assert.equal(fields[0].label,"03 · READY");
+    assert.equal(fields[0].value,reward);
+    assert.match(fields[1].label,/^08 /);
+    assert.equal(fields[1].value,"New final reward");
+  }
+});

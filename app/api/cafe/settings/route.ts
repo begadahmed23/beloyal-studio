@@ -146,11 +146,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     const settings = body as Record<string, unknown>;
-    if(authData.cafe?.milestoneAt && settings.rewardTarget!=null &&
-      (Number(settings.rewardTarget)-1<=authData.cafe.milestoneAt || Number(settings.rewardTarget)>30)){
-      return NextResponse.json({error:"Final stamp must follow milestone and stay within 29 stamps."},{status:400});
-    }
-    const cafe = await updateCafeSettings(authData.cafeId, settings);
+    const cafe = await updateCafeSettings(authData.cafeId, settings, authData.cafe);
 
     if (settings.section === undefined || settings.section === "general" || settings.section === "branding") {
       scheduleGoogleWalletBrandUpdate(cafe);

@@ -50,6 +50,9 @@ type FormState = {
   logoUrl: string;
   theme: DashboardThemeName;
 
+  milestoneAt: string;
+  milestoneLabel: string;
+  milestoneReward: string;
   rewardTarget: string;
   rewardName: string;
   rewardDescription: string;
@@ -85,7 +88,7 @@ function formatStatus(value: string) {
 }
 
 export default function CafeSettingsForm({ panel }: { panel?: string }) {
-  const { t } = useBeLoyalLanguage();
+  const { t, arabic } = useBeLoyalLanguage();
  const {
   theme,
   savedThemeName,
@@ -112,6 +115,9 @@ export default function CafeSettingsForm({ panel }: { panel?: string }) {
     logoUrl: cafe.logoUrl ?? "",
     theme: savedThemeName,
 
+    milestoneAt: String(cafe.milestoneAt ?? ""),
+    milestoneLabel: cafe.milestoneLabel ?? "",
+    milestoneReward: cafe.milestoneReward ?? "",
     rewardTarget: String(Math.max(cafe.rewardTarget, 2) - (cafe.milestoneAt ? 1 : 0)),
     rewardName: cafe.rewardName,
     rewardDescription:
@@ -273,7 +279,7 @@ export default function CafeSettingsForm({ panel }: { panel?: string }) {
     setMessage(null);
 
     try {
-      const fields = dashboardSettingsSections[section];
+      const fields = dashboardSettingsSections[section].filter(field => cafe.milestoneAt || !field.startsWith("milestone"));
       const input = Object.fromEntries(fields.map((field) => [field, form[field]]));
       if(cafe.milestoneAt && "rewardTarget" in input) input.rewardTarget=String(Number(form.rewardTarget)+1);
       if (section === "branding") {
@@ -284,7 +290,7 @@ export default function CafeSettingsForm({ panel }: { panel?: string }) {
       const response = await fetch("/api/cafe/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ section, ...input }),
+        body: JSON.stringify({ section, ...input, ...(section==="loyalty" && cafe.milestoneAt ? {milestoneAt:Number(form.milestoneAt)} : {}) }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Unable to save settings.");
@@ -621,14 +627,40 @@ export default function CafeSettingsForm({ panel }: { panel?: string }) {
             }
           />
 
+          {!!cafe.milestoneAt && <fieldset className="mt-6 grid gap-4 rounded-2xl border p-4 sm:grid-cols-2" style={{borderColor:theme.border}}>
+            <legend className="px-2 font-semibold">{arabic?"المكافأة الأولى":"First reward"}</legend>
+            <Field theme={theme} label={arabic?"رقم الختم":"Reward stamp"} description={arabic?"قبل الختم الأخير":"Choose a stamp before the final one."}>
+              <NumericInput value={form.milestoneAt} onValue={v=>updateField("milestoneAt",v)}
+                min={1} max={Math.min(28,Number(form.rewardTarget)-1)} step={1} required
+                className="h-12 w-full border px-4 text-base" style={inputStyle}/>
+            </Field>
+            <Field theme={theme} label={arabic?"علامة الختم":"Stamp badge"} description={arabic?"نسبة أو حتى ٤ حروف إنجليزية أو 🎁":"1–100%, up to 4 letters, or 🎁"}>
+              <input value={form.milestoneLabel} dir="ltr" required maxLength={4} placeholder="20%"
+                onChange={e=>updateField("milestoneLabel",e.target.value.toUpperCase())}
+                className="h-12 w-full border px-4 text-base" style={inputStyle}/>
+            </Field>
+            <div className="sm:col-span-2">
+              <Field theme={theme} label={arabic?"اسم المكافأة الأولى":"First reward name"}
+                description={arabic?"تُصرف مرة واحدة ولا تُصفر الأختام.":"Redeem once per card without resetting stamps."}>
+                <input value={form.milestoneReward} dir="auto" required maxLength={100}
+                  onChange={e=>updateField("milestoneReward",e.target.value)}
+                  placeholder={isBarbershop?"20% discount":"Free phone case"}
+                  className="h-12 w-full border px-4 text-base" style={inputStyle}/>
+              </Field>
+            </div>
+            <p className="sm:col-span-2 text-sm" style={{color:theme.textSecondary}}>
+              {arabic?"التغييرات تسري على البطاقات الحالية والجديدة.":"Changes apply to existing and new cards. Redeemed rewards stay redeemed."}
+            </p>
+          </fieldset>}
+          {!!cafe.milestoneAt && <h3 className="mt-6 font-semibold">{arabic?"المكافأة النهائية":"Final reward"}</h3>}
           <div className="mt-7 grid gap-5 lg:grid-cols-2">
             <Field
               theme={theme}
-              label={cafe.milestoneAt?"Paid stamps":"Reward visit"}
-              description={cafe.milestoneAt ? "Stamp "+cafe.milestoneAt+" · "+cafe.milestoneReward : "A target of 7 means 6 paid visits, then the reward on visit 7."}
+              label={cafe.milestoneAt?(arabic?"الختم الأخير":"Final stamp"):"Reward visit"}
+              description={cafe.milestoneAt ? (arabic?"عدد الأختام المطلوبة للمكافأة النهائية":"Paid stamps needed for the final reward.") : "A target of 7 means 6 paid visits, then the reward on visit 7."}
             >
               <NumericInput
-                min={cafe.milestoneAt ? cafe.milestoneAt+1 : 2}
+                min={cafe.milestoneAt ? Number(form.milestoneAt)+1 : 2}
                 max={cafe.milestoneAt ? 29 : 100}
                 step={1}
                 value={form.rewardTarget}
@@ -646,7 +678,7 @@ export default function CafeSettingsForm({ panel }: { panel?: string }) {
 
             <Field
               theme={theme}
-              label={t("Reward name")}
+              label={cafe.milestoneAt?(arabic?"اسم المكافأة النهائية":"Final reward name"):t("Reward name")}
               description="The short reward title shown to customers."
             >
               <input
@@ -801,6 +833,9 @@ export default function CafeSettingsForm({ panel }: { panel?: string }) {
                       color: theme.textSecondary,
                     }}
                   >
+                    {!!cafe.milestoneAt && <span className="mb-2 block font-semibold" style={{color:theme.accent}}>
+                      {arabic?"الختم":"Stamp"} {form.milestoneAt} · {form.milestoneLabel} · {form.milestoneReward}
+                    </span>}
                     {previewTarget} {previewTarget === 1 ? terminology.loyaltyUnitSingular : terminology.loyaltyUnitPlural} to earn:
                   </p>
 

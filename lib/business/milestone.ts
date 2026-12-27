@@ -76,3 +76,29 @@ export function milestoneStrip(
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369" viewBox="0 0 1125 369"><defs><linearGradient id="gold" x2="0.8" y2="1"><stop stop-color="#fff1c2"/><stop offset="1" stop-color="#cf9b3f"/></linearGradient></defs><rect width="1125" height="369" fill="#050505"/>${marks.join("")}</svg>`;
 }
+
+// Studio enables the second reward. Owners can edit its terms without
+// changing eligibility flags or resetting a member's redemption history.
+export function ownerMilestonePatch(body: Record<string, unknown>, current?: {
+  milestoneAt: number | null; loyaltyMode: string;
+} | null) {
+  const editing = body.section === "loyalty" &&
+    ["milestoneAt","milestoneReward","milestoneLabel"].some(k => Object.hasOwn(body,k));
+  const target = Number(body.rewardTarget) - 1;
+  if (!editing) {
+    if (current?.milestoneAt && body.rewardTarget != null &&
+        (target <= current.milestoneAt || target > 29))
+      throw new Error("Choose a final stamp after the first reward, up to 29.");
+    return {};
+  }
+  if (!current?.milestoneAt || current.loyaltyMode !== "STAMPS")
+    throw new Error("This card does not have an intermediate reward.");
+  const rule = {
+    milestoneAt: typeof body.milestoneAt === "number" ? body.milestoneAt : NaN,
+    milestoneLabel: typeof body.milestoneLabel === "string" ? body.milestoneLabel.trim().toUpperCase() : "",
+    milestoneReward: typeof body.milestoneReward === "string" ? body.milestoneReward.trim() : "",
+  };
+  if (!Number.isInteger(target) || !validMilestone(rule,target))
+    throw new Error("Choose a reward before the final stamp, a badge (20%, GIFT or 🎁) and a reward name.");
+  return rule;
+}

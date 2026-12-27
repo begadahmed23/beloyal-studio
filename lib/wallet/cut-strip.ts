@@ -11,17 +11,26 @@ export async function cutHeader() {
   }}).resize(444,138,{fit:"contain",background:"#00000000"}).png().toBuffer();
 }
 
-export async function cutStrip(stamps:number, label:string, used:boolean) {
+export async function cutStrip(stamps:number, label:string, used:boolean, at:number, target:number) {
   if (!validBadge(label)) throw new Error("Invalid reward label");
   const gift = '<path d="M-27 -5h54v33h-54zM-31 -17h62v12h-62zM0 -17v45M0 -17c-37 1-21-32-7-15zM0 -17c37 1 21-32 7-15z"/>';
   // Keep the marks inside Wallet's crop, even when the strap extends off screen.
-  const marks = Array.from({length:10},(_,i)=>{
-    const x = 562 + (i%5-2)*162, y = i<5 ? 110 : 259;
-    const earned = i<stamps, reward = i===4 || i===9;
+  const rows = Math.ceil(target / (target <= 10 ? 5 : 8));
+  const columns = Math.ceil(target/rows);
+  const scale = Math.min(1, 795/(columns*158), 296/(rows*148));
+  const position = (i:number) => {
+    const row = Math.floor(i/columns);
+    const count = Math.min(columns,target-row*columns);
+    return {x:562+(i%columns-(count-1)/2)*Math.min(162,795/columns),
+      y:184.5+(row-(rows-1)/2)*296/rows};
+  };
+  const marks = Array.from({length:target},(_,i)=>{
+    const {x,y} = position(i);
+    const earned = i<stamps, reward = i+1===at || i+1===target;
     const ink = earned ? "#171108" : "#f2d491";
-    const symbol = i===4 && used ? '<path d="M-26 0l17 17 35-37"/>' :
-      i===9 || (i===4 && label==="🎁") ? gift : "";
-    return `<g transform="translate(${x} ${y})">
+    const symbol = i+1===at && used ? '<path d="M-26 0l17 17 35-37"/>' :
+      i+1===target || (i+1===at && label==="🎁") ? gift : "";
+    return `<g transform="translate(${x} ${y}) scale(${scale})">
       <circle r="58" fill="${earned?"url(#gold)":"#100f0d"}" stroke="${reward||earned?"#ffdf95":"#957747"}" stroke-width="3"/>
       ${reward?'<circle r="65" stroke="#ebc574" stroke-width="2" fill="none"/>':""}
       ${reward?`<g stroke="${ink}" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">${symbol}</g>`:
@@ -38,11 +47,13 @@ export async function cutStrip(stamps:number, label:string, used:boolean) {
     <path d="M0 29H1125 M0 340H1125" stroke="#bd9757" stroke-width="2" stroke-dasharray="7 8"/>
     ${marks}</svg>`));
   if (!used && label!=="🎁") {
-    const ink = stamps>=5 ? "#171108" : "#f2d491";
+    const ink = stamps>=at ? "#171108" : "#f2d491";
+    const {x,y} = position(at-1);
+    const width = Math.round(98*scale), height = Math.round(40*scale);
     const input = await sharp({text:{text:`<span foreground="${ink}">${label}</span>`,
       font:"DejaVu Sans Bold 60",fontfile,rgba:true}})
-      .resize(98,40,{fit:"contain",background:"#00000000"}).png().toBuffer();
-    band.composite([{input,left:837,top:90}]);
+      .resize(width,height,{fit:"contain",background:"#00000000"}).png().toBuffer();
+    band.composite([{input,left:Math.round(x-width/2),top:Math.round(y-height/2)}]);
   }
   return band.png().toBuffer();
 }

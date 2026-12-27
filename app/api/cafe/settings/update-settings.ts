@@ -1,3 +1,4 @@
+import { ownerMilestonePatch } from "@/lib/business/milestone";
 import { dashboardPaletteUpdate, dashboardPaletteSelect } from "@/lib/business/dashboard-palette";
 import { getDashboardThemeColors, isRestaurantPalette } from "@/lib/cafe-theme";
 import { prisma } from "@/lib/prisma";
@@ -7,21 +8,24 @@ import { validateCafeSettingsPatch } from "./validation";
 export async function updateCafeSettings(
   cafeId: string,
   body: Record<string, unknown>,
+  current: Parameters<typeof ownerMilestonePatch>[1],
 ) {
   const { theme, primaryColor, secondaryColor, backgroundColor, ...settings } = validateCafeSettingsPatch(body);
 
+  const rule = ownerMilestonePatch(body,current);
   const restaurantTheme = isRestaurantPalette(theme);
   const blackGold = theme === "BLACK_GOLD";
   const cardColors = restaurantTheme || blackGold ? getDashboardThemeColors(theme) : null;
   const cafe = await prisma.cafe.update({
     where: {
       id: cafeId,
+      ...(settings.rewardTarget != null && current && { milestoneAt: current.milestoneAt }),
       ...(restaurantTheme && { businessType: "RESTAURANT" }),
       ...(theme === "PHARMACY_PURPLE" && { businessType: "PHARMACY" }),
       ...(blackGold && { businessType: "BARBERSHOP" }),
     },
     data: {
-      ...settings, ...dashboardPaletteUpdate({ theme, primaryColor, secondaryColor, backgroundColor }),
+      ...rule, ...settings, ...dashboardPaletteUpdate({ theme, primaryColor, secondaryColor, backgroundColor }),
       ...(cardColors && (restaurantTheme || blackGold) && {
         theme, primaryColor: cardColors[0], secondaryColor: cardColors[1], backgroundColor: cardColors[2],
       }),

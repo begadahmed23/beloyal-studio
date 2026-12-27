@@ -1,7 +1,7 @@
 import { phoneDigits } from "./phone-digits";
 
 export function isJordan(slug?: string) {
-  return slug === "cut-n-shave";
+  return slug === "cut-n-shave" || slug === "luxurious-phone";
 }
 export function jordanPhone(value: string) {
   return phoneDigits(value).replace(/^(?:00)?962(?=7)/, "0");

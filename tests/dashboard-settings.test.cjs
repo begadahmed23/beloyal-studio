@@ -95,3 +95,26 @@ test("the old Green preset is unavailable while Black & Gold can be selected", (
   assert.equal(themes.getDefaultBusinessTheme("OTHER"), "MODERN_MINIMAL");
   assert.deepEqual(themes.getBusinessThemeColors("BLACK_GOLD", "BARBERSHOP"), ["#e4ba51", "#f4d98c", "#000000"]);
 });
+
+test("loyalty save writes the owner’s badge, reward position and both names in one business update", async () => {
+  const calls = [];
+  const deps = {
+    "@/lib/business/milestone": load("lib/business/milestone.ts"),
+    "@/lib/business/dashboard-palette": {dashboardPaletteUpdate, dashboardPaletteSelect:{}},
+    "@/lib/cafe-theme":themes,
+    "@/lib/prisma":{prisma:{cafe:{update: async args=>{ calls.push(args);return args.data; }}}},
+    "./validation":validation,
+  };
+  const {updateCafeSettings}=load("app/api/cafe/settings/update-settings.ts", id=>deps[id]);
+  const current={loyaltyMode:"STAMPS",milestoneAt:5};
+  const input={section:"loyalty",milestoneAt:3,milestoneLabel:"🎁",milestoneReward:"Free case",rewardTarget:"6",rewardName:"Accessory bundle"};
+  const saved=await updateCafeSettings("phone",input,current);
+  assert.equal(calls[0].where.id,"phone");
+  assert.equal(saved.milestoneAt,3);
+  assert.equal(saved.milestoneLabel,"🎁");
+  assert.equal(saved.milestoneReward,"Free case");
+  assert.equal(saved.rewardName,"Accessory bundle");
+  assert.equal(saved.rewardTarget,6);
+  await assert.rejects(updateCafeSettings("phone",{...input,milestoneAt:5},current));
+  assert.equal(calls.length,1);
+});
