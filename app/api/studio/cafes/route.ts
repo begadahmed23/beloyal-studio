@@ -771,7 +771,7 @@ export async function POST(
       .find(option => option.value === body.theme)?.value ?? DEFAULT_DASHBOARD_THEME;
     const theme = pharmacy ? (savedTheme === APPLE_GREEN_DASHBOARD_THEME ? APPLE_GREEN_DASHBOARD_THEME : PHARMACY_PURPLE_DASHBOARD_THEME) : firey && !isRestaurantPalette(savedTheme) ? "RED_ORANGE_DARK" : savedTheme === PHARMACY_PURPLE_DASHBOARD_THEME ? DEFAULT_DASHBOARD_THEME : savedTheme;
 
-    if (theme === "BLACK_GOLD" && businessType !== "BARBERSHOP") {
+    if (theme === "BLACK_GOLD" && businessType !== "BARBERSHOP" && slug !== "luxurious-phone") {
       return NextResponse.json({ error: "Black & Gold is a barbershop theme." }, { status: 400 });
     }
     const preset = matchesOjaPreset(businessType, loyaltyMode, cafeName);

@@ -163,7 +163,7 @@ test("the pharmacy cashier limit is configurable and existing businesses retain 
   assert.equal(capacity.CASHIERS_PER_STORE, 5);
 });
 
-test("OJA requires a valid mobile number, Instagram remains optional, other businesses retain Instagram-only signup", async () => {
+test("All businesses require a mobile number and Instagram remains optional", async () => {
   const creates = [];
   const enrollments = [];
   let customerLookups = 0;
@@ -211,6 +211,9 @@ test("OJA requires a valid mobile number, Instagram remains optional, other busi
     assert.equal(creates.at(-1).instagram, "member");
   }
   assert.deepEqual(enrollments, ["oja", "oja", "oja-demo", "oja-demo"]);
-  assert.equal((await join("other", { instagram: "member" })).status, 201);
-  assert.equal(creates.at(-1).phone, null);
+  for (const slug of ["other","cut-n-shave","luxurious-phone"]) {
+    assert.equal((await join(slug, {instagram:"member"})).status,400);
+  }
+  assert.equal((await join("luxurious-phone",{phone:"+962 71 225 8880"})).status,201);
+  assert.equal(creates.at(-1).phone,"0712258880");
 });

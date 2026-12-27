@@ -358,7 +358,7 @@ export async function PATCH(
     }
 
     if ((isRestaurantPalette(theme) && existing.businessType !== "RESTAURANT") ||
-        (theme === "BLACK_GOLD" && existing.businessType !== "BARBERSHOP")) {
+        (theme === "BLACK_GOLD" && existing.businessType !== "BARBERSHOP" && existing.slug !== "luxurious-phone")) {
       return NextResponse.json({ message: "Choose a palette for this business type." }, { status: 400 });
     }
     const palette: Parameters<typeof dashboardPaletteUpdate>[0] = { theme };

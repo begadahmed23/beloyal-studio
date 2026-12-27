@@ -29,15 +29,15 @@ test("Milestone badge is printable, safe and independent from final gift", () =>
   assert.notEqual(before, after);
   assert.doesNotMatch(milestoneStrip(5, 10, 5, "20%", true), />20%</);
 });
-test("Jordan fixed prefix and grouped input support paste and cap at eight more digits", () => {
-  const {jordanInput, jordanSuffix} = load("jordan");
-  for (const input of ["0791234567", "+962 7 9123 4567","٧٩١٢٣٤٥٦٧","9123 4567"]) {
-    assert.equal(jordanInput(input,true),"0791234567");
+test("Jordan local numbers, international paste and Arabic numerals normalize consistently", () => {
+  const {jordanInput, formatJordanPhone} = load("jordan");
+  for (const input of ["0712258880", "+962 71 225 8880","٠٧١٢٢٥٨٨٨٠","712258880","00962712258880"]) {
+    assert.equal(jordanInput(input),"0712258880");
+    assert.ok(validJordanPhone(input));
   }
-  assert.equal(jordanSuffix("0791234567"),"9123 4567");
-  assert.equal(jordanInput("7123 45678"),null);
-  assert.equal(validJordanPhone("079123456"),false);
-  assert.equal(validJordanPhone("07912345678"),false);
+  assert.equal(formatJordanPhone("0712258880"),"071 225 8880");
+  assert.equal(jordanInput("07122588800"),null);
+  for (const bad of ["0701234567","079123456","07912345678","0612258880"]) assert.equal(validJordanPhone(bad),false);
 });
 
 test("owner edits both rewards together without enabling milestones on other accounts", () => {

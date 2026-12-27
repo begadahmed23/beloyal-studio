@@ -1,5 +1,5 @@
 "use client";
-import { isJordan, jordanPhone, validJordanPhone } from "@/lib/business/jordan";
+import { isJordan, formatJordanPhone, jordanPhone, validJordanPhone } from "@/lib/business/jordan";
 import { PHARMACY_CONSENT_VERSION } from "@/lib/pharmacy/consent";
 import StaffConsentFields, { noStaffConsent } from "@/components/pharmacy/StaffConsentFields";
 import { ReferralField } from "@/components/hybrid/ReferralField";
@@ -113,9 +113,9 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
       setError(arabic ? "راجعي كود الدعوة أو امسحيه." : "Check the referral code or leave it blank.");
       return;
     }
-    if (!cleanPhone && !cleanInstagram) {
+    if (!cleanPhone) {
       setError(
-        t("Please enter a phone number or Instagram username.")
+        t("Please enter your phone number.")
       );
       return;
     }
@@ -376,12 +376,12 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
                   color: theme.textSecondary,
                 }}
               >{t("Phone number")}{" "}
-                <span style={{ color: theme.textMuted }}>{t(oja ? "(required)" : "(optional)")}</span>
+                <span style={{ color: theme.textMuted }}>{t("(required)")}</span>
               </label>
 
               <Input
                 id="new-member-phone"
-                value={phone}
+                value={jordan ? formatJordanPhone(phone) : phone}
                 onChange={(event) => {
                   const digits = jordan ? jordanPhone(event.target.value) : phoneDigits(event.target.value).slice(0,11);
                   if (jordan && digits.length > 10) return;
@@ -393,7 +393,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
                   }
                 }}
                 type="tel"
-                required={oja}
+                required
                 dir="ltr"
                 inputMode="numeric"
                 maxLength={jordan?32:11}
@@ -411,7 +411,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
                     color: theme.textMuted,
                   }}
                 >
-                  {jordan ? "079 123 4567 / +962 7 9123 4567" : oja ? t("Enter your 11-digit Egyptian phone number.") : "Use phone or Instagram. Phone must contain exactly 11 digits."}
+                  {jordan ? "079 123 4567 / +962 79 123 4567" : t("Enter your 11-digit Egyptian phone number.")}
                 </p>
 
                 <p
@@ -469,7 +469,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
                   color: theme.textMuted,
                 }}
               >
-                {oja ? "Instagram is optional." : "You only need one contact method: phone or Instagram."}
+                {t("Your phone number is required to reopen your card later.")}
               </p>
             </div>
 

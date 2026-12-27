@@ -605,11 +605,11 @@ export async function POST(
 
     if (oja && !/^01\d{9}$/.test(phone)) return jsonResponse({ message: "Please enter a valid Egyptian 11-digit phone number." }, 400);
 
-    if (!phone && !instagram) {
+    if (!phone) {
       return jsonResponse(
         {
           message:
-            "Enter a phone number or Instagram username.",
+            "Please enter your phone number.",
         },
         400,
       );

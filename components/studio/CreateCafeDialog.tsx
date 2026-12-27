@@ -531,7 +531,7 @@ export default function CreateCafeDialog({
                 </select>
               </label>}
               {businessType==="OTHER" && <button type="button" className="rounded-xl bg-black p-3 text-[#f4d98c]" onClick={()=>{
-                setCafeName("LUXURIOUS PHONE EXPRESS®"); setSlug("luxurious-phone");
+                setCafeName("LUXURIOUS PHONE EXPRESS®"); setSlug("luxurious-phone"); setTheme("BLACK_GOLD");
                 setLoyaltyMode("STAMPS"); setStoreLimit("1");
                 setRewardName("Free 5-piece accessories bundle"); setRewardTarget("10");
                 setRule({enabled:true,at:"5",label:"🎁",reward:"Free phone case"});
@@ -620,7 +620,7 @@ export default function CreateCafeDialog({
               </div>
             ) : <div className="mt-5">
               <p className="mb-2 text-sm font-medium text-[#48484D]">Dashboard theme</p>
-              {pharmacy ? <p className="text-sm text-[#686871]">Burgundy, cream and gold</p> : <ThemeGallery businessType={businessType} value={theme} onChange={setTheme} disabled={loading} />}
+              {pharmacy ? <p className="text-sm text-[#686871]">Burgundy, cream and gold</p> : <ThemeGallery slug={slug} businessType={businessType} value={theme} onChange={setTheme} disabled={loading} />}
             </div>}
 
             <div className="mt-5 flex items-start gap-3 rounded-xl border border-black/[0.06] bg-gradient-to-r from-[#F4F5F6] to-[#FAFAFB] px-4 py-3.5">

@@ -74,9 +74,9 @@ export async function PATCH(
       );
     }
 
-    if (!phone && !instagram) {
+    if (!phone) {
       return NextResponse.json(
-        { message: "Enter a phone number or Instagram username." },
+        { message: "Please enter your phone number." },
         { status: 400 }
       );
     }

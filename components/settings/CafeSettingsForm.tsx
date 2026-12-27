@@ -603,7 +603,7 @@ export default function CafeSettingsForm({ panel }: { panel?: string }) {
           <SectionHeader theme={theme} icon={Palette} title={t("Dashboard appearance")}
             description={t("Choose a palette for the owner and cashier dashboards.")} />
           <div className="mt-5">
-            <ThemeGallery businessType={cafe.businessType} value={form.theme} onChange={selectTheme} disabled={saving !== null} />
+            <ThemeGallery slug={cafe.slug} businessType={cafe.businessType} value={form.theme} onChange={selectTheme} disabled={saving !== null} />
           </div>
           {"theme" in draft && (
             <p className="mt-4 text-sm" style={{ color: theme.accent }}>{t("Previewing an unsaved theme.")}</p>

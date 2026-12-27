@@ -22,7 +22,7 @@ export async function updateCafeSettings(
       ...(settings.rewardTarget != null && current && { milestoneAt: current.milestoneAt }),
       ...(restaurantTheme && { businessType: "RESTAURANT" }),
       ...(theme === "PHARMACY_PURPLE" && { businessType: "PHARMACY" }),
-      ...(blackGold && { businessType: "BARBERSHOP" }),
+      ...(blackGold && { OR: [{ businessType: "BARBERSHOP" as const }, { slug: "luxurious-phone" }] }),
     },
     data: {
       ...rule, ...settings, ...dashboardPaletteUpdate({ theme, primaryColor, secondaryColor, backgroundColor }),

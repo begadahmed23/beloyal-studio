@@ -1,6 +1,6 @@
 "use client";
 import { CutRewards } from "@/components/loyalty/CutShave";
-import { isJordan, jordanInput, jordanSuffix, validJordanPhone } from "@/lib/business/jordan";
+import { isJordan, jordanInput, formatJordanPhone, validJordanPhone } from "@/lib/business/jordan";
 import { isJo } from "@/lib/business/jo";
 import { isBebo } from "@/lib/business/bebo";
 import { referralTarget } from "@/lib/hybrid/referral";
@@ -88,7 +88,6 @@ export default function JoinForm({
     rewardTarget,
   });
   const [mode, setMode] = useState<FormMode>("join");
-  const phoneRequired = pharmacy || ojaPhoneRequired || mode === "recover";
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [instagram, setInstagram] = useState("");
@@ -155,7 +154,8 @@ export default function JoinForm({
 
   function handlePhoneChange(value: string) {
     if (!jordan) return setPhone(phoneDigits(value).slice(0, 11));
-    const next = jordanInput(value, !phone && phoneDigits(value).length >= 9);
+    setError("");
+    const next = jordanInput(value);
     if (next !== null) setPhone(next);
   }
 
@@ -182,18 +182,13 @@ export default function JoinForm({
       return;
     }
 
-    if (phoneRequired && !cleanPhone) {
-      setError(jordan ? (arabic?"أدخل رقم موبايل أردني صحيح":"Enter a valid Jordanian mobile number.") : t("Please enter a valid 11-digit phone number."));
-      return;
-    }
-
-    if (!cleanPhone && !cleanInstagram) {
-      setError(t("Please enter your phone number or Instagram username."));
+    if (!cleanPhone) {
+      setError(jordan ? (arabic?"أدخل 10 أرقام تبدأ بـ 07، مثل 0791234567":"Enter 10 digits starting with 07, e.g. 079 123 4567.") : t("Please enter a valid 11-digit phone number."));
       return;
     }
 
     if (cleanPhone && (jordan ? !validJordanPhone(cleanPhone) : cleanPhone.length !== 11 || (ojaPhoneRequired && !/^01[0-9]{9}$/.test(cleanPhone)))) {
-      setError(jordan ? (arabic?"أدخل رقم موبايل أردني صحيح":"Enter a valid Jordanian mobile number.") : t("Please enter a valid 11-digit phone number."));
+      setError(jordan ? (arabic?"أدخل 10 أرقام تبدأ بـ 07، مثل 0791234567":"Enter 10 digits starting with 07, e.g. 079 123 4567.") : t("Please enter a valid 11-digit phone number."));
       return;
     }
 
@@ -206,7 +201,7 @@ export default function JoinForm({
     }
 
     if(guided && step<reviewStep){
-      if(!jordan && cafeSlug !== "mr-louran" && cleanPhone && !/^01[0-9]{9}$/.test(cleanPhone))return setError(jordan ? (arabic?"أدخل رقم موبايل أردني صحيح":"Enter a valid Jordanian mobile number.") : t("Please enter a valid 11-digit phone number."));
+      if(!jordan && cafeSlug !== "mr-louran" && cleanPhone && !/^01[0-9]{9}$/.test(cleanPhone))return setError(jordan ? (arabic?"أدخل 10 أرقام تبدأ بـ 07، مثل 0791234567":"Enter 10 digits starting with 07, e.g. 079 123 4567.") : t("Please enter a valid 11-digit phone number."));
       if(step===2 && (!birthday || isFutureBirthday(birthday)))return setError(t("Please select your birthday."));
       return move(step+1);
     }
@@ -355,25 +350,24 @@ export default function JoinForm({
             htmlFor="customer-phone"
             className="mb-2 block text-sm font-medium"
             style={{ color: theme.textSecondary }}
-          >{t("Phone number")}{mode === "join" && (!phoneRequired || ojaPhoneRequired) && <span style={{ color: theme.textMuted }}>{" " + t(phoneRequired ? "(required)" : "(optional)")}</span>}
+          >{jordan && arabic ? "رقم الموبايل" : t("Phone number")} <span style={{color:theme.textMuted}}>{t("(required)")}</span>
           </label>
 
           <div dir="ltr" className={jordan ? "flex items-center gap-2 tabular-nums" : "contents"}>
-            {jordan && <span className="shrink-0 text-[#eac682]">+962 7</span>}
+            {jordan && <span aria-hidden="true" className="shrink-0 border-r border-current/25 pe-2 text-lg">🇯🇴</span>}
           <input
             id="customer-phone"
             name="phone"
             type="tel"
             dir="ltr"
-            value={jordan ? jordanSuffix(phone) : phone}
-            aria-label={jordan ? t("Phone number") + " +962 7" : undefined}
+            value={jordan ? formatJordanPhone(phone) : phone}
             onPaste={jordan ? event => {
               const raw = event.clipboardData.getData("text");
               if (phoneDigits(raw).length < 8) return;
               event.preventDefault();
-              const next = jordanInput(raw, true);
-              if (next !== null) setPhone(next);
-              else setError(arabic ? "أدخل رقم موبايل أردني صحيح" : "Enter a valid Jordanian mobile number.");
+              const next = jordanInput(raw);
+              if (next !== null) { setPhone(next); setError(""); }
+              else setError(arabic ? "أدخل 10 أرقام تبدأ بـ 07، مثل 0791234567" : "Enter 10 digits starting with 07, e.g. 079 123 4567.");
             } : undefined}
             onChange={(event) =>
               handlePhoneChange(event.target.value)
@@ -383,10 +377,10 @@ export default function JoinForm({
             enterKeyHint={
               mode === "recover" ? "go" : "next"
             }
-            placeholder={jordan?"XXXX XXXX":oja?"01X XXXX XXXX":"01XXXXXXXXX"}
-            required={phoneRequired}
-            minLength={jordan?9:11}
-            maxLength={jordan?15:11}
+            placeholder={jordan?"079 123 4567":oja?"01X XXXX XXXX":"01XXXXXXXXX"}
+            required
+            minLength={jordan?12:11}
+            maxLength={jordan?20:11}
             className={inputClassName}
             style={inputStyle}
           />
@@ -395,7 +389,7 @@ export default function JoinForm({
           {!oja && <p
             className="mt-2 text-xs"
             style={{ color: theme.textMuted }}
-          >{jordan ? "07XXXXXXXX / +962 7XXXXXXXX" : t("Enter your 11-digit Egyptian phone number.")}</p>}
+          >{jordan ? "079 123 4567 / +962 79 123 4567" : t("Enter your 11-digit Egyptian phone number.")}</p>}
         </div>}
 
         {!pharmacy && mode === "join" && (!guided || step===1) && (
@@ -430,11 +424,11 @@ export default function JoinForm({
             {!oja && <p
               className="mt-2 text-xs"
               style={{ color: theme.textMuted }}
-            >{ojaPhoneRequired ? t("Your phone number is required to reopen your card later.") : t("Phone or Instagram can be used to sign up. Add your phone number to reopen your card later.")}</p>}
+            >{t("Your phone number is required to reopen your card later.")}</p>}
           </div>
         )}
 
-        {guided && step===1 && <p className="oja-contact">{phoneRequired ? t("Your phone number is required to reopen your card later.") : arabic?(standardSteps?"رقم الموبايل أو إنستجرام كفاية. بالموبايل تقدر تفتح الكارت تاني.":"رقم الموبايل أو إنستجرام كفاية. بالموبايل تقدري تفتحي الكارت تاني."):"Phone or Instagram is enough. Use your phone to reopen your card later."}</p>}
+        {guided && step===1 && <p className="oja-contact">{jordan ? (arabic ? "أدخل رقم الموبايل كاملاً مع الصفر الأول أو الصق الرقم مع رمز الأردن ‎+962." : "Start with 07 or paste your full +962 number.") : t("Your phone number is required to reopen your card later.")}</p>}
         {guided && step===2 && (
           <label className="oja-birthday">
             <CalendarDays size={21} aria-hidden/>
@@ -495,7 +489,7 @@ export default function JoinForm({
           <ReferralField value={friendCode??""} onChange={setFriendCode} arabic={arabic} disabled={formBusy}/>}
         {mode==="join" && (!guided || step===reviewStep) && (<>
           {guided && <div className="oja-review">
-            {[name.trim(),[jordan && phone ? "+962 7 "+jordanSuffix(phone) : phone,instagram].filter(Boolean).join(" · "),birthday,friendCode|| (arabic?"بدون كود":"No referral code")].slice(0,reviewStep).map((answer,i)=>
+            {[name.trim(),[jordan && phone ? formatJordanPhone(phone) : phone,instagram].filter(Boolean).join(" · "),birthday,friendCode|| (arabic?"بدون كود":"No referral code")].slice(0,reviewStep).map((answer,i)=>
               <button type="button" key={i} disabled={formBusy} onClick={()=>move(i)}>
                 <bdi>{answer}</bdi><span>{arabic?"تعديل":"Edit"}</span>
               </button>)}

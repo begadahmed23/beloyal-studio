@@ -1,6 +1,6 @@
 "use client";
 
-import { isJordan, jordanPhone, validJordanPhone } from "@/lib/business/jordan";
+import { isJordan, formatJordanPhone, jordanPhone, validJordanPhone } from "@/lib/business/jordan";
 import { type FormEvent, useRef, useState } from "react";
 import { LoaderCircle, Pencil, Save, X } from "lucide-react";
 
@@ -75,8 +75,8 @@ export default function EditMemberDialog({
       return;
     }
 
-    if (!cleanPhone && !cleanInstagram) {
-      setError("Please enter a phone number or Instagram username.");
+    if (!cleanPhone) {
+      setError("Please enter your phone number.");
       return;
     }
 
@@ -169,8 +169,8 @@ export default function EditMemberDialog({
               dir="auto" maxLength={80} disabled={loading} className={fieldClass} style={fieldStyle} />
           </label>
           <label className="block space-y-2">
-            <span className="font-medium">{t("Phone number")} <span style={{ color: theme.textMuted }}>{t("(optional)")}</span></span>
-            <Input value={phone} onChange={(event) => {
+            <span className="font-medium">{t("Phone number")} <span style={{ color: theme.textMuted }}>{t("(required)")}</span></span>
+            <Input required value={jordan ? formatJordanPhone(phone) : phone} onChange={(event) => {
                 const value = event.target.value;
                 if (!jordan) return setPhone(phoneDigits(value).slice(0,11));
                 const local = jordanPhone(value);
@@ -186,7 +186,7 @@ export default function EditMemberDialog({
               disabled={loading} className={fieldClass} style={fieldStyle} />
           </label>
           <p className="text-xs" style={{ color: theme.textMuted }}>
-            {jordan ? "079 123 4567 / +962 7 9123 4567" : arabic ? "استخدم رقم الموبايل أو Instagram. رقم الموبايل لازم يكون ١١ رقم." : "Use a phone number or Instagram. The phone number must have 11 digits."}
+            {jordan ? "079 123 4567 / +962 79 123 4567" : t("Enter your 11-digit Egyptian phone number.")}
           </p>
           <label className="block space-y-2">
             <span className="font-medium">{t("Birthday")}</span>

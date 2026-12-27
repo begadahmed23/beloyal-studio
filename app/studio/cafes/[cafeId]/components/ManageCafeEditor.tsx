@@ -857,7 +857,7 @@ export default function ManageCafeEditor() {
         title="Dashboard appearance"
         description="Choose a preset or set custom colors for the owner and cashier dashboards."
       >
-        <ThemeGallery businessType={cafe.businessType} value={theme} onChange={(nextTheme) => {
+        <ThemeGallery slug={cafe.slug} businessType={cafe.businessType} value={theme} onChange={(nextTheme) => {
           const [primary, secondary, background] = getDashboardThemeColors(nextTheme);
           setTheme(nextTheme);
           setPrimaryColor(primary);
