@@ -29,3 +29,13 @@ test("Milestone badge is printable, safe and independent from final gift", () =>
   assert.notEqual(before, after);
   assert.doesNotMatch(milestoneStrip(5, 10, 5, "20%", true), />20%</);
 });
+test("Jordan fixed prefix and grouped input support paste and cap at eight more digits", () => {
+  const {jordanInput, jordanSuffix} = load("jordan");
+  for (const input of ["0791234567", "+962 7 9123 4567","٧٩١٢٣٤٥٦٧","9123 4567"]) {
+    assert.equal(jordanInput(input,true),"0791234567");
+  }
+  assert.equal(jordanSuffix("0791234567"),"9123 4567");
+  assert.equal(jordanInput("7123 45678"),null);
+  assert.equal(validJordanPhone("079123456"),false);
+  assert.equal(validJordanPhone("07912345678"),false);
+});

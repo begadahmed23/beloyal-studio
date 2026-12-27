@@ -420,3 +420,20 @@ main[data-jo] .business-enroll > .text-center h2 { font-family:inherit; font-wei
 .business-enroll[data-cut] .oja-modal form .oja-birthday:focus-within { box-shadow:0 2px #e5c180 }
 .business-enroll[data-cut] form label input[type=checkbox] { accent-color:#deb977 }
 .business-enroll[data-cut] .oja-modal :is(.oja-line input:not([type=checkbox]),.oja-line label,label:has(input[type=checkbox]),.oja-contact) { color:#f5e9d4!important }
+
+main[data-cut-join] {
+  display:grid;
+  place-items:center;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+main[data-cut-join] > div { width:100% }
+main[data-cut-join] section { position:relative }
+main[data-cut-join] .business-enroll { position:static }
+main[data-cut-join] .business-enroll > div:first-child {
+  position:absolute; top:10px; right:12px; margin:0; z-index:1;
+  border:1px solid #594625; border-radius:20px; padding:0 6px;
+}
+main[data-cut-join] .business-enroll .oja-start { margin-top:22px; border:0; padding:0 }
+main[data-cut-join] .oja-line #customer-phone { text-align:left; min-width:0; letter-spacing:.06em }
+main[data-cut-join] .oja-modal .oja-line label span { color:#cfb989!important }
+main[data-cut-join] header img { mask-image:radial-gradient(ellipse 55% 36% at 50% 48%,black 71%,transparent 100%) }

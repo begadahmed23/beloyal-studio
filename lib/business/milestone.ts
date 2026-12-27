@@ -28,6 +28,7 @@ export function milestoneStrip(
   at: number,
   label: string,
   used: boolean,
+  drawText?: (value:string,x:number,y:number,ink:string)=>void,
 ) {
   if (
     !validBadge(label) ||
@@ -62,13 +63,14 @@ export function milestoneStrip(
         : n === target || (n === at && label === "🎁")
           ? '<path d="M-27 -5h54v33h-54zM-31 -17h62v12h-62zM0 -17v45M0 -17c-37 1-21-32-7-15zM0 -17c37 1 21-32 7-15z"/>'
           : "";
+    if (!content && drawText) drawText(n === at ? label : String(n),x,y,ink);
     return `<g transform="translate(${x} ${y}) scale(${step / 168})">
       <circle r="64" fill="${filled ? "url(#gold)" : "#100e0b"}" stroke="${special ? "#ffdb89" : "#71603c"}" stroke-width="${special ? 4 : 2}"/>
       ${special ? '<circle r="72" fill="none" stroke="#c19d55" stroke-width="2"/>' : ""}
       ${
         content
           ? `<g stroke="${ink}" stroke-width="6" stroke-linejoin="round" fill="none">${content}</g>`
-          : `<text text-anchor="middle" y="14" font-family="sans-serif" font-size="${special ? 36 : 41}" font-weight="bold" fill="${ink}">${n === at ? label : n}</text>`
+          : drawText ? "" : `<text text-anchor="middle" y="14" font-family="sans-serif" font-size="${special ? 36 : 41}" font-weight="bold" fill="${ink}">${n === at ? label : n}</text>`
       }
     </g>`;
   });

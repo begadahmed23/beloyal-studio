@@ -1,6 +1,6 @@
 "use client";
 import { CutRewards } from "@/components/loyalty/CutShave";
-import { isJordan, jordanPhone, validJordanPhone } from "@/lib/business/jordan";
+import { isJordan, jordanInput, jordanSuffix, validJordanPhone } from "@/lib/business/jordan";
 import { isJo } from "@/lib/business/jo";
 import { isBebo } from "@/lib/business/bebo";
 import { referralTarget } from "@/lib/hybrid/referral";
@@ -154,7 +154,9 @@ export default function JoinForm({
   }
 
   function handlePhoneChange(value: string) {
-    setPhone(jordan ? jordanPhone(value) : phoneDigits(value).slice(0, 11));
+    if (!jordan) return setPhone(phoneDigits(value).slice(0, 11));
+    const next = jordanInput(value, !phone && phoneDigits(value).length >= 9);
+    if (next !== null) setPhone(next);
   }
 
   async function handleSubmit(
@@ -356,12 +358,23 @@ export default function JoinForm({
           >{t("Phone number")}{mode === "join" && (!phoneRequired || ojaPhoneRequired) && <span style={{ color: theme.textMuted }}>{" " + t(phoneRequired ? "(required)" : "(optional)")}</span>}
           </label>
 
+          <div dir="ltr" className={jordan ? "flex items-center gap-2 tabular-nums" : "contents"}>
+            {jordan && <span className="shrink-0 text-[#eac682]">+962 7</span>}
           <input
             id="customer-phone"
             name="phone"
             type="tel"
             dir="ltr"
-            value={phone}
+            value={jordan ? jordanSuffix(phone) : phone}
+            aria-label={jordan ? t("Phone number") + " +962 7" : undefined}
+            onPaste={jordan ? event => {
+              const raw = event.clipboardData.getData("text");
+              if (phoneDigits(raw).length < 8) return;
+              event.preventDefault();
+              const next = jordanInput(raw, true);
+              if (next !== null) setPhone(next);
+              else setError(arabic ? "أدخل رقم موبايل أردني صحيح" : "Enter a valid Jordanian mobile number.");
+            } : undefined}
             onChange={(event) =>
               handlePhoneChange(event.target.value)
             }
@@ -370,13 +383,14 @@ export default function JoinForm({
             enterKeyHint={
               mode === "recover" ? "go" : "next"
             }
-            placeholder={jordan?"07XXXXXXXX":oja?"01X XXXX XXXX":"01XXXXXXXXX"}
+            placeholder={jordan?"XXXX XXXX":oja?"01X XXXX XXXX":"01XXXXXXXXX"}
             required={phoneRequired}
-            minLength={jordan?10:11}
-            maxLength={jordan?32:11}
+            minLength={jordan?9:11}
+            maxLength={jordan?15:11}
             className={inputClassName}
             style={inputStyle}
           />
+          </div>
 
           {!oja && <p
             className="mt-2 text-xs"
@@ -481,7 +495,7 @@ export default function JoinForm({
           <ReferralField value={friendCode??""} onChange={setFriendCode} arabic={arabic} disabled={formBusy}/>}
         {mode==="join" && (!guided || step===reviewStep) && (<>
           {guided && <div className="oja-review">
-            {[name.trim(),[phone,instagram].filter(Boolean).join(" · "),birthday,friendCode|| (arabic?"بدون كود":"No referral code")].slice(0,reviewStep).map((answer,i)=>
+            {[name.trim(),[jordan && phone ? "+962 7 "+jordanSuffix(phone) : phone,instagram].filter(Boolean).join(" · "),birthday,friendCode|| (arabic?"بدون كود":"No referral code")].slice(0,reviewStep).map((answer,i)=>
               <button type="button" key={i} disabled={formBusy} onClick={()=>move(i)}>
                 <bdi>{answer}</bdi><span>{arabic?"تعديل":"Edit"}</span>
               </button>)}

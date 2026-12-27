@@ -128,7 +128,7 @@ export default async function JoinPage({
     <JoinForm guidedJoin={guidedJoin} hybrid club={{standard:r.standard,gold:r.gold,branch:branch?.name}} cafeSlug={slug} locationId={locationId} cafeName={cafe.name} businessType={cafe.businessType} theme={theme} rewardTarget={r.target} rewardName={r.milestones.find(m => m.enabled && m.stamp === r.target)?.name??"Stamp reward"}/></div></main>
   }
   return (
-    <main data-bebo={bebo || jo || undefined} data-jo={jo || undefined} data-loyalty-join className="min-h-dvh px-3 py-4 min-[380px]:px-4 sm:px-6 sm:py-10"
+    <main data-cut-join={cut || undefined} data-bebo={bebo || jo || undefined} data-jo={jo || undefined} data-loyalty-join className="min-h-dvh px-3 py-4 min-[380px]:px-4 sm:px-6 sm:py-10"
       style={{ ...dashboardThemeVariables(businessTheme), background: jo ? "linear-gradient(160deg,#e7edf3,#cfd9e7)" : bebo ? "#efefed" : louran ? "#000000" : blackGold ? "radial-gradient(ellipse at top, #231908, #000 55%)" : businessTheme.pageBackground, accentColor: businessTheme.accent }}>
       <div className={louran ? "louran-join mx-auto max-w-lg font-sans" : "mx-auto max-w-md"}>
         <section className={cardFrame} style={{
@@ -136,7 +136,7 @@ export default async function JoinPage({
           background: louran ? LOURAN_SURFACE : businessTheme.shellBackground,
           color: businessTheme.textPrimary,
         }}>
-          {cut ? <header className="pt-5 text-center">
+          {cut ? <header className="pt-10 text-center">
             <CutLogo/>
             <p dir="ltr" className="mt-2 text-[10px] font-semibold tracking-[.3em] text-[#e8c685]">AL YASMEEN ◆ AMMAN</p>
           </header> : jo ? (

@@ -899,3 +899,17 @@ test("CUT N’ SHAVE signed pass replaces the fifth badge after redemption",asyn
  }
  assert.notDeepEqual(strips[0],strips[1]);
 });
+
+test("CUT N’ SHAVE signed pass shows both rewards and updates the midpoint", async () => {
+  const { createAppleWalletPass } = load("lib/wallet/apple.ts");
+  const cafe = {...member.cafe,slug:"cut-n-shave",businessType:"BARBERSHOP",rewardTarget:11,
+    rewardName:"Free Express Facial · 15 JOD",milestoneAt:5,milestoneLabel:"20%",milestoneReward:"20% discount"};
+  for (const milestoneUsed of [false,true]) {
+    const zip = unzipSync(await createAppleWalletPass({...member,cafe,stamps:5,milestoneUsed}));
+    const fields = JSON.parse(strFromU8(zip["pass.json"])).storeCard.auxiliaryFields;
+    assert.equal(fields[0].label,milestoneUsed?"05 · USED":"05 · READY");
+    assert.equal(fields[0].value,"20% discount");
+    assert.match(fields[1].value,/Express Facial/);
+    assert.equal((await require("sharp")(zip["strip@3x.png"]).metadata()).width,1125);
+  }
+});
