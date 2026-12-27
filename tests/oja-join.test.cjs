@@ -11,10 +11,20 @@ function loadComponent(file, mocks = {}, navigator = {}) {
   }).outputText;
   new Function("exports", "require", "navigator", compiled)(exports, id => {
     if (id.endsWith(".css")) return {};
+    if (id === "@/lib/hybrid/reception-access") return loadComponent("lib/hybrid/reception-access.ts");
     if (id === "@/lib/business/jordan") return require("./load-business.cjs")("jordan");
     return Object.hasOwn(mocks, id) ? mocks[id] : require(id);
   }, navigator);
   return exports;
+}
+
+function matchesReception(where, id, branch, cafeId) {
+  assert.deepEqual(where, {
+    id, role:"CASHIER", isEnabled:true, cashierLocationId:branch,
+    cashierLocation:{cafeId:"oja", archivedAt:null},
+    OR:[{staffCafeId:"oja"},{staffCafeId:null,cashierCafeId:"oja"}],
+  });
+  return where.OR[1].cashierCafeId === cafeId;
 }
 
 function walk(element) {
@@ -83,7 +93,9 @@ test("staff enrollment requires a valid OJA phone, assigned branch and atomic jo
     customer: { findFirst: async () => null },
     $transaction: async callback => {
       const pending = [];
-      const tx = { customer: { create: async ({data}) => {
+      const tx = {
+        user:{findFirst:async ({where})=>matchesReception(where,user.id,"other",user.cashierCafeId)?{id:user.id}:null},
+        customer: { create: async ({data}) => {
         const row = { ...data, id: "new-member" };
         pending.push(row);
         return row;
@@ -312,7 +324,7 @@ test("OJA reception can manage members without a scan but cannot access financia
   const tx = {
     $queryRaw: async () => [],
     user: { findFirst: async ({where}) => where.isEnabled && where.role === role &&
-      (role === "CASHIER" ? where.cashierCafeId === "oja" && where.cashierLocationId === "main" : where.cafeId === "oja") ? {id:"staff"} : null },
+      (role === "CASHIER" ? matchesReception(where,"staff","main","oja") : where.cafeId === "oja") ? {id:"staff"} : null },
     hybridConfig: {updateMany: async ({where}) => ({count: Number(where.cafeId === "oja" && where.version === 1)})},
     customer: {
       findFirst: async ({where}) => where.cafeId === "oja" && where.memberNumber === "BL-1" && where.id === "member" ? {id:"member"} : null,

@@ -453,13 +453,13 @@ test('push runs after response, removes expired device tokens, and contains deli
   const bytes = await createAppleWalletPass(readyMember, { text: 'Existing campaign message', updatedAt: 1 }, {stampSuffix:'Thank you',rewardSuffix:'Enjoy it!'});
   const pass = JSON.parse(unzipSync(bytes)['pass.json']);
   assert.equal(pass.storeCard.headerFields[0].value,'6/6');
-  assert.equal(pass.storeCard.headerFields[0].changeMessage,'Your loyalty progress is now %@. Your reward is ready: Free Cookie. Enjoy it!');
+  assert.equal(pass.storeCard.backFields.find(f=>f.key==="balance").changeMessage,'Your loyalty progress is now %@. Your reward is ready: Free Cookie. Enjoy it!');
   assert.equal(pass.storeCard.auxiliaryFields.find(f=>f.key==='reward').value,'Free Cookie');
   assert.equal(pass.storeCard.backFields.find(f=>f.key==='member-message').value,'Existing campaign message');
   assert.equal(pass.barcodes[0].message,`BL:${member.publicToken}`);
   const reset = JSON.parse(unzipSync(await createAppleWalletPass({...readyMember, stamps:0, rewardEarnedAt:null}, undefined, {stampSuffix:'One step closer!',rewardSuffix:'Enjoy!'}))['pass.json']);
   assert.equal(reset.storeCard.headerFields[0].value,'0/6');
-  assert.equal(reset.storeCard.headerFields[0].changeMessage,'Your loyalty progress is now %@. A fresh start towards your next reward ✨');
+  assert.equal(reset.storeCard.backFields.find(f=>f.key==="balance").changeMessage,'Your loyalty progress is now %@. A fresh start towards your next reward ✨');
  });
 
  test('nearby pass uses the saved business location and message only when enabled', async () => {
@@ -577,7 +577,7 @@ test("Firey Nash signs a points pass with flame artwork and the existing checkou
       {name:"النقل والهندسة", latitude:31.2178516, longitude:29.9524809, message:"النقل والهندسة"},
     ] }));
   const pass = JSON.parse(strFromU8(zip["pass.json"]));
-  assert.equal(pass.storeCard.headerFields[0].changeMessage, "Your flame balance is now %@. 100%% delicious");
+  assert.equal(pass.storeCard.backFields.find(f=>f.key==="balance").changeMessage, "Your flame balance is now %@. 100%% delicious");
   assert.deepEqual(pass.locations.map(location => location.relevantText), ["سيدي جابر","النقل والهندسة"]);
   assert.match(pass.storeCard.secondaryFields.find(f => f.key === "rewards-hint").value, /Pass Details/);
   assert.ok(pass.storeCard.backFields.find(f => f.key === "progress").value.endsWith("/card/" + member.publicToken));
@@ -674,7 +674,7 @@ test("only the verified pharmacy Apple pass carries medication names and the sta
   assert.equal(verifiedPass.storeCard.secondaryFields.find(field => field.key === "member").value, pharmacy.name);
   assert.ok(verifiedPass.storeCard.auxiliaryFields.find(field => field.key === "reward"));
   assert.equal(verifiedPass.storeCard.auxiliaryFields.some(field => field.key === "pharmacy-stamp-progress"), false);
-  assert.match(verifiedPass.storeCard.headerFields.find(field => field.key === "balance").changeMessage, /pharmacy/);
+  assert.match(verifiedPass.storeCard.backFields.find(field => field.key === "balance").changeMessage, /pharmacy/);
   const artwork = load("lib/wallet/pharmacy-artwork.ts");
   const names = Array.from({ length: 24 }, (_, index) => `Test medication ${index + 1} XR 5 mg`);
   const layout = artwork.pharmacyMedicationLayout(names);
@@ -852,7 +852,7 @@ test('Hybrid signs both tiers with same serial, QR, update service and custom me
  assert.equal(pass.storeCard.headerFields[0].value,gold?'680 pts':'4 / 10 stamps')
  assert.equal(pass.storeCard.secondaryFields[1].value,h.expiry)
  assert.equal(pass.storeCard.secondaryFields[1].label,h.expiryLabel.toUpperCase())
- assert.equal(pass.storeCard.backFields[0].changeMessage,'%@');assert.equal(pass.storeCard.backFields[0].value,h.message)
+ assert.equal(pass.storeCard.backFields.find(f=>f.key==="club").changeMessage,'%@');assert.equal(pass.storeCard.backFields.find(f=>f.key==="club").value,h.message)
  assert.ok(pass.webServiceURL)
  assert.equal(pass.storeCard.backFields.find(f=>f.key==='online').label,'Rewards & Referrals')
  if(!gold){
