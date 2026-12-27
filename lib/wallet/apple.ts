@@ -281,7 +281,7 @@ export async function createAppleWalletPass(
     pass.setLocations(...locations.map(({latitude, longitude, message}) => ({latitude, longitude, relevantText: message})));
   }
   if(hybrid){
-    pass.headerFields.push({key:"membership",label:(ojaLogo?hybrid.title.replace(/^OJA\s+/i,""):hybrid.title).toUpperCase(),value:hybrid.value+(hybrid.gold?" pts":" stamps")});
+    pass.headerFields.push({key:`membership-${hybrid.gold ? "points" : "stamps"}-${hybrid.value}`,label:(ojaLogo?hybrid.title.replace(/^OJA\s+/i,""):hybrid.title).toUpperCase(),value:hybrid.value+(hybrid.gold?" pts":" stamps")});
     pass.secondaryFields.push({key:"name",label:"MEMBER",value:member.name},{key:"expiry",label:(hybrid.expiryLabel??"Expires").toUpperCase(),value:hybrid.expiry})
     if(ojaLogo && hybrid.gold && hybrid.pack) {
       const remaining = hybrid.pack.sessions - hybrid.pack.used;
@@ -323,7 +323,10 @@ export async function createAppleWalletPass(
     pass.backFields.push({ key: "balance", label: balanceLabel, value: balance,
       ...(!medicationNotice ? { changeMessage: alert } : {}) });
   } else {
-    pass.headerFields.push({ key: "balance", label: balanceLabel, value: balance,
+    // Follow the pharmacy pattern: keep alerts stable in Pass Details while
+    // replacing the visible field when its value changes.
+    pass.headerFields.push({ key: `progress-${points ? "points" : "stamps"}-${balance}`, label: balanceLabel, value: balance });
+    pass.backFields.push({ key: "balance", label: balanceLabel, value: balance,
       ...(walid ? {} : { changeMessage: balanceChangeMessage }) });
   }
   if (medicationOnFront) {
