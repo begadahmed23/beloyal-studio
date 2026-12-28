@@ -430,7 +430,7 @@ main[data-cut-join] > div { width:100% }
 main[data-cut-join] section { position:relative }
 main[data-cut-join] .business-enroll { position:static }
 main[data-cut-join] .business-enroll > div:first-child {
-  position:absolute; top:10px; right:12px; margin:0; z-index:1;
+  position:absolute; top:10px; inset-inline:auto 12px; width:max-content; margin:0; z-index:1;
   border:1px solid #594625; border-radius:20px; padding:0 6px;
 }
 main[data-cut-join] .business-enroll .oja-start { margin-top:22px; border:0; padding:0 }
