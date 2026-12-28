@@ -89,7 +89,7 @@ export function googleWalletObject(member: WalletMember, settings?: GoogleLocati
   const points = member.cafe.loyaltyMode === "POINTS";
   const firey = member.cafe.slug === fireyNashBrand.slug;
   const hasMilestone = !points && validMilestone(member.cafe,target);
-  const heroImage = hasMilestone ? walletImage(new URL(`/api/wallet/artwork/milestone?s=${stamps}${member.cafe.slug==="luxurious-phone"?"&phone=1":""}&t=${target}&a=${member.cafe.milestoneAt}&l=${encodeURIComponent(member.cafe.milestoneLabel!)}&u=${member.milestoneUsed?1:0}`,site),progress) : isJo(member.cafe) && !points ? walletImage(new URL(`/api/wallet/artwork/jo?stamps=${artStamps}&target=${artTarget}`, site), progress) : isBebo(member.cafe) ? walletImage(new URL("/brands/bebo/hero.png", site), "BEBO Barbershop") : firey ? walletImage(new URL(fireyNashBrand.walletStrip, site), "Firey Nash") : points ? undefined : member.cafe.slug === "walid-saad" ? walletImage(new URL(walidStripPath(artStamps, artTarget), site), progress) : gourmeal ? walletImage(new URL(gourmealStripPath(artStamps, artTarget, "google-strip"), site), progress)
+  const heroImage = member.cafe.slug === "rony-el-soury" ? walletImage(new URL("/brands/rony-el-soury/hero.png",site),member.cafe.name) : hasMilestone ? walletImage(new URL(`/api/wallet/artwork/milestone?s=${stamps}${member.cafe.slug==="luxurious-phone"?"&phone=1":""}&t=${target}&a=${member.cafe.milestoneAt}&l=${encodeURIComponent(member.cafe.milestoneLabel!)}&u=${member.milestoneUsed?1:0}`,site),progress) : isJo(member.cafe) && !points ? walletImage(new URL(`/api/wallet/artwork/jo?stamps=${artStamps}&target=${artTarget}`, site), progress) : isBebo(member.cafe) ? walletImage(new URL("/brands/bebo/hero.png", site), "BEBO Barbershop") : firey ? walletImage(new URL(fireyNashBrand.walletStrip, site), "Firey Nash") : points ? undefined : member.cafe.slug === "walid-saad" ? walletImage(new URL(walidStripPath(artStamps, artTarget), site), progress) : gourmeal ? walletImage(new URL(gourmealStripPath(artStamps, artTarget, "google-strip"), site), progress)
     : demoBrand ? walletImage(new URL(demoCafeArtworkPath(demoBrand, "google-strip", { stamps: artStamps, target: artTarget }), site), progress) : mbVape
     ? walletImage(new URL(`${MB_VAPE_ARTWORK_PATH}?asset=strip&stamps=${artStamps}&target=${artTarget}`, site),
         ready ? "All stamps collected. Reward ready." : `${stamps} of ${target} stamps collected.`)
@@ -126,6 +126,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
   const site = process.env.GOOGLE_WALLET_SITE_URL!;
   const firey = cafe.slug === fireyNashBrand.slug;
   const oja = cafe.slug === "oja" && cafe.loyaltyMode === "HYBRID";
+  if(cafe.slug==="rony-el-soury") logo=new URL("/brands/rony-el-soury/icon.png",site);
   if(cafe.slug==="luxurious-phone")logo=new URL("/brands/luxurious-phone/icon.webp",site);
   if(cafe.slug==="cut-n-shave")logo=new URL("/brands/cut-n-shave/logo.webp",site);
   if(oja || cafe.logoUrl==="/brands/oja/logo.jpg")logo=new URL("/brands/oja/logo.jpg",site);
@@ -174,7 +175,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
       ]}},
     } : {}),
     reviewStatus: "UNDER_REVIEW",
-    hexBackgroundColor: ["luxurious-phone","cut-n-shave"].includes(cafe.slug) ? "#050505" : isJo(cafe) ? "#F5F8FC" : isBebo(cafe) ? "#FFFFFF" : oja ? "#FFF7DE" : louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? (/^#[0-9a-f]{6}$/i.test(cafe.backgroundColor) ? cafe.backgroundColor : "#111111"),
+    hexBackgroundColor: cafe.slug==="rony-el-soury" ? "#fffcf7" : ["luxurious-phone","cut-n-shave"].includes(cafe.slug) ? "#050505" : isJo(cafe) ? "#F5F8FC" : isBebo(cafe) ? "#FFFFFF" : oja ? "#FFF7DE" : louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? (/^#[0-9a-f]{6}$/i.test(cafe.backgroundColor) ? cafe.backgroundColor : "#111111"),
     ...(settings ? { merchantLocations: [] } : {}),
   };
 }

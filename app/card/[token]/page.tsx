@@ -1230,7 +1230,7 @@ const visibleStamps = rewardReady
   const demoBrand = getDemoCafeCard(customer.cafe);
   const mbVape = isMbVape(customer.cafe);
   const cut = ["cut-n-shave","luxurious-phone"].includes(customer.cafe.slug);
-  const savedBrand = cut ? {primaryColor:"#e9c47e",secondaryColor:"#ffdfa0",backgroundColor:"#050505"} : getMbVapeBrandColors(customer.cafe);
+  const savedBrand = customer.cafe.slug === "rony-el-soury" ? {primaryColor:"#522938",secondaryColor:"#853c53",backgroundColor:"#fffcf7"} : cut ? {primaryColor:"#e9c47e",secondaryColor:"#ffdfa0",backgroundColor:"#050505"} : getMbVapeBrandColors(customer.cafe);
   const restaurantTheme = isRestaurantPalette(customer.cafe.theme) ? getDashboardTheme(customer.cafe.theme, savedBrand) : null;
   const brand = restaurantTheme ? {
     ...savedBrand, primaryColor: restaurantTheme.accent, secondaryColor: restaurantTheme.accentHover,
@@ -1287,7 +1287,7 @@ const visibleStamps = rewardReady
   const isKekaCream = isKeka && customer.cafe.theme === "MODERN_MINIMAL";
   const blackGold = cut || customer.cafe.theme === "BLACK_GOLD" ? getDashboardTheme("BLACK_GOLD", brand) : null;
   const louran = customer.cafe.slug === "mr-louran" && !!blackGold;
-  const cardBackground = cut ? "#050505" : jo ? "#ffffff" : bebo ? "#FFFFFF" : louran ? "#000000" : blackGold?.surface ?? (customer.cafe.businessType === "RESTAURANT" ? restaurantTheme?.surface ?? backgroundColor : gourmeal ? GOURMEAL.stone : isLoretto
+  const cardBackground = customer.cafe.slug === "rony-el-soury" ? "#fffcf7" : cut ? "#050505" : jo ? "#ffffff" : bebo ? "#FFFFFF" : louran ? "#000000" : blackGold?.surface ?? (customer.cafe.businessType === "RESTAURANT" ? restaurantTheme?.surface ?? backgroundColor : gourmeal ? GOURMEAL.stone : isLoretto
     ? backgroundColor
     : isKeka
       ? (isKekaCream ? "#FFF6E6" : "#741A1D")
@@ -1316,7 +1316,7 @@ const visibleStamps = rewardReady
     ? withAlpha("#171717", 0.5)
     : withAlpha("#FFFFFF", 0.48));
 
-  const cardBorder = jo ? "#ced7e4" : bebo ? "#CCCCCA" : louran ? "#C9AE7C" : blackGold?.border ?? (cardIsLight
+  const cardBorder = customer.cafe.slug === "rony-el-soury" ? "#c89b65" : jo ? "#ced7e4" : bebo ? "#CCCCCA" : louran ? "#C9AE7C" : blackGold?.border ?? (cardIsLight
     ? withAlpha("#000000", 0.1)
     : withAlpha("#FFFFFF", 0.1));
 

@@ -64,6 +64,7 @@ export default function JoinForm({
   const router = useRouter();
   const barberCopy = cafeSlug==="cut-n-shave" || isJo({businessType,slug:cafeSlug}) || isBebo({ businessType, slug: cafeSlug });
   const standardSteps = !hybrid && (guidedJoin || (businessType === "BARBERSHOP" && !pointsMode));
+  const rony = cafeSlug === "rony-el-soury";
   const themed = standardSteps && cafeSlug !== "mr-louran";
   const reviewStep = hybrid ? 4 : 3;
   const oja = guidedJoin || standardSteps || club?.standard.logo === "/brands/oja/logo.jpg";
@@ -614,9 +615,9 @@ export default function JoinForm({
     <div data-cut={jordan ? "" : undefined} className={themed?"oja-enroll business-enroll":oja?"oja-enroll":undefined} style={themed?{color:theme.textPrimary,"--join-primary":theme.primary,"--join-button-text":theme.buttonText} as React.CSSProperties:undefined} lang={lang} dir={dir}>
       <div className="mb-3 flex justify-end"><LanguageToggle /></div>
       {standardSteps && (pointsMode || (!isBarbershop && !stampRewards)) && <div className="px-2 text-center">
-        <h2 className="text-2xl font-semibold">{pointsMode ? (arabic?"نقاطك ومكافآتك":"Your points and rewards") : <bdi>{rewardName}</bdi>}</h2>
+        <h2 className="text-2xl font-semibold">{rony ? (arabic ? "كارتك في روني السوري" : "Your salon card") : pointsMode ? (arabic?"نقاطك ومكافآتك":"Your points and rewards") : <bdi>{rewardName}</bdi>}</h2>
         <p className="mt-3 text-sm leading-6" style={{color:theme.textSecondary}}>
-          {pointsMode ? (arabic ? "سجّل علشان تتابع رصيدك والمكافآت المتاحة." : "Join to track your balance and available rewards.") :
+          {rony ? (arabic ? "اجمعي نقاط مع كل زيارة واستبدليها بمكافآت." : "Earn points with every visit and redeem them for salon rewards.") : pointsMode ? (arabic ? "سجّل علشان تتابع رصيدك والمكافآت المتاحة." : "Join to track your balance and available rewards.") :
             (arabic ? `اجمع ${loyaltyTarget} أختام علشان تفتح مكافأتك.` : `Collect ${loyaltyTarget} stamps to unlock your reward.`)}
         </p>
       </div>}

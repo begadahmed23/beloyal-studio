@@ -153,7 +153,14 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
           fontFamily: jo || isBebo(cafe) || demoBrand || louran || points ? "system-ui, sans-serif" : undefined,
         }}
       >
-        {cut ? <header dir="ltr" className="mx-5 flex items-center justify-between border-b border-[#644f2e] py-3">
+        {cafe.slug === "rony-el-soury" ? <header className="bg-[#fffcf7] text-[#522938]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brands/rony-el-soury/hero.png" alt={cafe.name} width={1125} height={369} className="block w-full"/>
+          <div className="flex items-center justify-between border-b border-[#cfaa79] px-6 py-3">
+            <span className="text-sm font-semibold">{copy("Points balance","رصيد النقاط")}</span>
+            <strong className="font-serif text-3xl tabular-nums">{customer.pointsBalance ?? "0"}</strong>
+          </div>
+        </header> : cut ? <header dir="ltr" className="mx-5 flex items-center justify-between border-b border-[#644f2e] py-3">
           <CutLogo compact phone={phone}/>
           <div className="text-right text-[#eacc8a]">
             <p className="text-[10px] font-semibold tracking-[.19em]">LOYALTY PASS</p>

@@ -437,3 +437,27 @@ main[data-cut-join] .business-enroll .oja-start { margin-top:22px; border:0; pad
 main[data-cut-join] .oja-line #customer-phone { text-align:left; min-width:0; letter-spacing:.06em }
 main[data-cut-join] .oja-modal .oja-line label span { color:#cfb989!important }
 main[data-cut-join] header img { mask-image:radial-gradient(ellipse 55% 36% at 50% 48%,black 71%,transparent 100%) }
+
+/* Rony's printed membership palette stays independent of staff preferences. */
+main[data-rony] { font-family:system-ui,sans-serif; }
+main[data-rony] section > header + div { padding-top:8px; }
+main[data-rony] .business-enroll > div:first-child { margin:0 0 4px; }
+main[data-rony] .business-enroll > .text-center h2 { font:normal clamp(29px,8vw,36px)/1.2 Georgia,serif; }
+main[data-rony] .business-enroll > .text-center p { max-width:30ch; margin:10px auto; font:400 15px/1.6 system-ui; }
+main[data-rony] .oja-start { margin-top:22px; padding-top:20px; border-color:#ddc39d; }
+main[data-rony] .oja-start button:first-child { box-shadow:0 6px 16px #52293824; }
+main[data-rony] .business-enroll .oja-modal {
+  background:#fffcf7; color:#38242b; border:1px solid #c89b65;
+  box-shadow:0 24px 70px #35152244; accent-color:#853c53;
+}
+main[data-rony] .oja-modal::backdrop { background:#32142080; }
+main[data-rony] .oja-modal :is(.oja-modal-bar button,.oja-ornament,.oja-line>svg) {background:#f4e5dd;color:#72374a}
+main[data-rony] .oja-modal :is(.oja-progress i,.oja-birthday) { background:#eee1d7; color:#522938; border-color:#bd9465; }
+main[data-rony] .oja-modal :is(.oja-progress i[data-done=true],.oja-line:focus-within>svg) { background:#853c53; color:#fff; }
+main[data-rony] .oja-modal :is(.oja-line,.oja-review button) { border-color:#d7bda7; }
+main[data-rony] .oja-modal :is(.oja-line,.oja-birthday):focus-within { border-color:#853c53; box-shadow:0 2px #853c53; }
+main[data-rony] .oja-modal input { caret-color:#853c53; accent-color:#853c53; }
+main[data-rony] .oja-modal input::placeholder { color:#78656a; }
+main[data-rony] .oja-modal input:-webkit-autofill { -webkit-box-shadow:inset 0 0 0 1000px #fffcf7!important; -webkit-text-fill-color:#38242b; }
+main[data-rony] .oja-modal form button[type=submit] { background:#522938!important; color:white!important;box-shadow:none; }
+main[data-rony] .business-enroll form label input[type=checkbox] {accent-color:#853c53}

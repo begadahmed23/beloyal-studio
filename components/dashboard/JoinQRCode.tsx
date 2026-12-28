@@ -35,7 +35,8 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
   const oja = hybrid && (cafe.slug === "oja" || cafe.slug === "oja-demo" || cafe.logoUrl === "/brands/oja/logo.jpg");
   const bebo = isBebo(cafe);
   const jo = isJo(cafe);
-  const brand = phone ? "luxurious-phone" : cut ? "cut-n-shave" : jo ? "jo" : bebo ? "bebo" : oja ? "oja" : blackGold ? "black-gold" : firey ? "firey-nash" : gourmeal ? "gourmeal" : mbVape ? "mb-vape" : undefined;
+  const rony = cafe.slug === "rony-el-soury";
+  const brand = rony ? "rony" : phone ? "luxurious-phone" : cut ? "cut-n-shave" : jo ? "jo" : bebo ? "bebo" : oja ? "oja" : blackGold ? "black-gold" : firey ? "firey-nash" : gourmeal ? "gourmeal" : mbVape ? "mb-vape" : undefined;
   const logoUrl = phone ? "/brands/luxurious-phone/icon.webp" : cut ? "/brands/cut-n-shave/logo.webp" : cafe.logoUrl;
   const posterLogoUrl = oja ? "/brands/oja/logo.jpg" : logoUrl === `https://getbeloyal.app${LOURAN_LOGO_PATH}` ? LOURAN_CREST_PATH : logoUrl;
   const isBarbershop = cafe.businessType === "BARBERSHOP";
@@ -352,9 +353,9 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
             {brand ? (
               <>
                 <div ref={posterRef} className="sr-only" aria-hidden="true">
-                  {(jo || bebo || oja || mbVape || firey || (blackGold && logoUrl)) && (
+                  {(rony || jo || bebo || oja || mbVape || firey || (blackGold && logoUrl)) && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={jo ? "/brands/jo/poster.webp" : bebo ? "/brands/bebo/logo.png" : oja ? posterLogoUrl ?? undefined : firey ? fireyNashBrand.wordmark : blackGold ? posterLogoUrl ?? undefined : MB_VAPE_LOGO_URL} crossOrigin={blackGold ? "anonymous" : undefined} alt="" />
+                    <img src={rony ? "/brands/rony-el-soury/logo.png" : jo ? "/brands/jo/poster.webp" : bebo ? "/brands/bebo/logo.png" : oja ? posterLogoUrl ?? undefined : firey ? fireyNashBrand.wordmark : blackGold ? posterLogoUrl ?? undefined : MB_VAPE_LOGO_URL} crossOrigin={blackGold ? "anonymous" : undefined} alt="" />
                   )}
                   <QRCode value={joinUrl} size={210} level="H" />
                 </div>

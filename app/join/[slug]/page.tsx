@@ -69,6 +69,7 @@ export default async function JoinPage({
   }) : null;
   if (location !== undefined && !branch) notFound();
 
+  const rony = cafe.slug === "rony-el-soury";
   const phone = cafe.slug==="luxurious-phone";
   const cut = phone || cafe.slug==="cut-n-shave";
   const blackGold = cut || cafe.theme === "BLACK_GOLD";
@@ -79,7 +80,7 @@ export default async function JoinPage({
   const bebo = isBebo(cafe);
   const jo = isJo(cafe);
   const baseTheme = getJoinTheme(cut ? {...cafe, theme:"BLACK_GOLD",hasDashboardPalette:true,primaryColor:"#e9c47e",secondaryColor:"#ffdfa0",backgroundColor:"#050505"} : { ...cafe, ...palette });
-  const businessTheme = cut ? {...baseTheme,shellBackground:"#050505",primary:"#e9c47e",accent:"#e9c47e",buttonText:"#100d08",border:"#826438",light:false} : jo ? {...baseTheme,primary:"#101632",accent:"#101632",buttonText:"#ffffff",textPrimary:"#101632",textSecondary:"#303c56",textMuted:"#45516b",shellBackground:"#ffffff",border:"#d6dee9"} : bebo ? {...baseTheme, primary:"#111111",buttonText:"#ffffff",accent:"#111111",textPrimary:"#101010",textSecondary:"#444444",textMuted:"#555555",shellBackground:"#ffffff",border:"#dedede"} : baseTheme;
+  const businessTheme = rony ? {...getJoinTheme({...cafe, theme:"ROSE_GOLD", hasDashboardPalette:true, primaryColor:null, secondaryColor:null, backgroundColor:null}), pageBackground:"#f7efe7", shellBackground:"#fffcf7", border:"#c89b65", primary:"#522938", accent:"#853c53", textPrimary:"#38242b", textSecondary:"#59424a", buttonText:"#ffffff"} : cut ? {...baseTheme,shellBackground:"#050505",primary:"#e9c47e",accent:"#e9c47e",buttonText:"#100d08",border:"#826438",light:false} : jo ? {...baseTheme,primary:"#101632",accent:"#101632",buttonText:"#ffffff",textPrimary:"#101632",textSecondary:"#303c56",textMuted:"#45516b",shellBackground:"#ffffff",border:"#d6dee9"} : bebo ? {...baseTheme, primary:"#111111",buttonText:"#ffffff",accent:"#111111",textPrimary:"#101010",textSecondary:"#444444",textMuted:"#555555",shellBackground:"#ffffff",border:"#dedede"} : baseTheme;
 
   /*
    * Check whether this device already has a remembered
@@ -129,7 +130,7 @@ export default async function JoinPage({
     <JoinForm guidedJoin={guidedJoin} hybrid club={{standard:r.standard,gold:r.gold,branch:branch?.name}} cafeSlug={slug} locationId={locationId} cafeName={cafe.name} businessType={cafe.businessType} theme={theme} rewardTarget={r.target} rewardName={r.milestones.find(m => m.enabled && m.stamp === r.target)?.name??"Stamp reward"}/></div></main>
   }
   return (
-    <main data-cut-join={cut || undefined} data-bebo={bebo || jo || undefined} data-jo={jo || undefined} data-loyalty-join className="min-h-dvh px-3 py-4 min-[380px]:px-4 sm:px-6 sm:py-10"
+    <main data-rony={rony || undefined} data-cut-join={cut || undefined} data-bebo={bebo || jo || undefined} data-jo={jo || undefined} data-loyalty-join className="min-h-dvh px-3 py-4 min-[380px]:px-4 sm:px-6 sm:py-10"
       style={{ ...dashboardThemeVariables(businessTheme), background: jo ? "linear-gradient(160deg,#e7edf3,#cfd9e7)" : bebo ? "#efefed" : louran ? "#000000" : blackGold ? "radial-gradient(ellipse at top, #231908, #000 55%)" : businessTheme.pageBackground, accentColor: businessTheme.accent }}>
       <div className={louran ? "louran-join mx-auto max-w-lg font-sans" : "mx-auto max-w-md"}>
         <section className={cardFrame} style={{
@@ -137,7 +138,11 @@ export default async function JoinPage({
           background: louran ? LOURAN_SURFACE : businessTheme.shellBackground,
           color: businessTheme.textPrimary,
         }}>
-          {cut ? <header className="pt-10 text-center">
+          {rony ? <header className="relative bg-[#fffcf7]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brands/rony-el-soury/hero.png" alt={cafe.name} width={1125} height={369} className="block w-full"/>
+            {branch && <p className="mt-2 text-center text-sm" dir="auto">{branch.name}</p>}
+          </header> : cut ? <header className="pt-10 text-center">
             <CutLogo phone={phone}/>
             <p dir="ltr" className="mt-2 text-[10px] font-semibold tracking-[.3em] text-[#e8c685]">AL YASMEEN ◆ AMMAN</p>
           </header> : jo ? (
@@ -192,7 +197,7 @@ export default async function JoinPage({
               </header>
             ) : <CardBrandHeader business={cafe} logoUrl={cafe.logoUrl} inheritColors />
           )}
-          <div className={`px-4 pb-6 pt-5 min-[380px]:px-5 sm:px-6 ${cut || jo || bebo || gourmeal || alma || louran ? "" : "border-t"}`}
+          <div className={`px-4 pb-6 pt-5 min-[380px]:px-5 sm:px-6 ${rony || cut || jo || bebo || gourmeal || alma || louran ? "" : "border-t"}`}
             style={{ borderColor: businessTheme.border }}>
             <JoinForm
               guidedJoin={guidedJoin}
