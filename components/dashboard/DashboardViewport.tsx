@@ -14,7 +14,7 @@ export default function DashboardViewport({
   children: ReactNode;
   className?: string;
 }) {
-  const { theme } = useCafeTheme();
+  const { theme, cafe } = useCafeTheme();
   const { dir, lang } = useBeLoyalLanguage();
   const chromeColor = normalizeHex(theme.surface, "#fffefa");
   const pageColor = normalizeHex(theme.pageBackground, chromeColor);
@@ -26,7 +26,7 @@ export default function DashboardViewport({
       dir={dir}
       lang={lang}
       className={`flex min-h-dvh min-w-0 flex-col lg:block lg:min-h-screen ${className}`}
-      style={{ ...dashboardThemeVariables(theme), backgroundColor: theme.pageBackground, color: theme.textPrimary }}
+      style={{ ...dashboardThemeVariables(theme), ...(cafe.businessType === "WOMENS_SALON" && { fontFamily: "system-ui, sans-serif" }), backgroundColor: theme.pageBackground, color: theme.textPrimary }}
     >
       {/* Safari can extend the document background into the area around its controls. */}
       <style>{`

@@ -376,7 +376,7 @@ export function getBusinessThemeColors(
   businessType: ThemeBusinessType,
 ): [string, string, string] {
   if (businessType === "RESTAURANT" && isRestaurantPalette(themeName)) return getDashboardThemeColors(themeName);
-  if (themeName === "ROSE_GOLD") return getDashboardThemeColors(themeName);
+  if (themeName === "ROSE_GOLD") return [themes.ROSE_GOLD.accent, themes.ROSE_GOLD.accentHover, themes.ROSE_GOLD.pageBackground];
   if (themeName === BLACK_GOLD_THEME) return [...BLACK_GOLD_COLORS];
   if (businessType === "PHARMACY") return [...PHARMACY_COLORS];
   if (businessType === "VAPE" && themeName === "MODERN_MINIMAL") {
@@ -463,7 +463,13 @@ const dashboardThemes: Record<Exclude<DashboardThemeName, "RED_ORANGE_LIGHT" | "
     inputBackground: "#fafafa",
     inputBorder: "#777777",
   },
-  ROSE_GOLD: themes.ROSE_GOLD,
+  ROSE_GOLD: {
+    ...themes.ROSE_GOLD, pageBackground: "#faf8f5", surface: "#ffffff", surfaceRaised: "#fffdfa",
+    textPrimary: "#261e21", textSecondary: "#473d41", textMuted: "#665960", border: "#d5c9c5",
+    accent: "#853c53", accentHover: "#65283e", accentSoft: "#f7e9eb", accentText: "#ffffff",
+    inputBackground: "#ffffff", inputBorder: "#98878a", buttonText: "#ffffff",
+    success: "#206143", warning: "#80551e", danger: "#a32438", cardShadow: "0 6px 24px #381c250c",
+  },
   BLACK_GOLD: themes.BLACK_GOLD,
   PHARMACY_PURPLE: {
     ...sharedTheme,
@@ -602,6 +608,7 @@ const previousRestaurantColors = {
 } as const;
 
 export function getDashboardTheme(themeName: DashboardThemeName, saved?: BrandColors): CafeThemeConfig {
+  if (themeName === "ROSE_GOLD" && saved?.backgroundColor?.toLowerCase() === themes.ROSE_GOLD.pageBackground && saved.primaryColor?.toLowerCase() === themes.ROSE_GOLD.accent && saved.secondaryColor?.toLowerCase() === themes.ROSE_GOLD.accentHover) return dashboardThemes.ROSE_GOLD;
   const base = isRestaurantPalette(themeName) ? restaurantThemes[themeName] : dashboardThemes[themeName] ?? dashboardThemes.MODERN_MINIMAL;
   const defaults = getDashboardThemeColors(themeName);
   const values = [saved?.primaryColor, saved?.secondaryColor, saved?.backgroundColor].map((color, i) =>

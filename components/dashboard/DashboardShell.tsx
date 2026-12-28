@@ -29,7 +29,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
     .filter(item => userRole !== "CASHIER" || !("adminOnly" in item))
     .map(item => cafe.slug === "oja" && cafe.loyaltyMode === "HYBRID" && item.href === "/dashboard/customers"
       ? { ...item, label: "Customer Data" }
-      : cafe.loyaltyMode === "POINTS" && item.href === "/dashboard/campaigns"
+      : cafe.businessType !== "WOMENS_SALON" && cafe.loyaltyMode === "POINTS" && item.href === "/dashboard/campaigns"
       ? { ...item, mobileLabel: "Messages" }
       : item);
 

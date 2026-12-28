@@ -6,7 +6,8 @@ import { Bell, Loader2, LockKeyhole, Save } from "lucide-react";
 import { pointsChangeMessage, configuredWalletLocations, walletNotificationPreview, DEFAULT_PHARMACY_MESSAGES, type WalletLocation, type WalletNotificationSettings } from "@/lib/wallet/notification-text";
 
 type Data = { canEditPin?: boolean; points?: boolean; firey?: boolean; settings: WalletNotificationSettings; rewardName: string; target: number; pharmacyGoogleNoticesEnabled?: boolean };
-export default function WalletNotificationSettings({ cafeId, section, manageLocation = false, editNearbyMessages = false, pointsMode = false, pharmacyMode = false }: {
+export default function WalletNotificationSettings({ salon=false, cafeId, section, manageLocation = false, editNearbyMessages = false, pointsMode = false, pharmacyMode = false }: {
+  salon?: boolean;
   cafeId: string;
   section?: string;
   manageLocation?: boolean;
@@ -123,7 +124,7 @@ export default function WalletNotificationSettings({ cafeId, section, manageLoca
     </div>)}</div>}
     {points && section !== "nearby" && <div className="mt-5 grid min-w-0 gap-4 lg:grid-cols-3">
       {([
-        ["PURCHASE", arabic ? "بعد الشراء" : "After purchase", arabic ? "شكرًا لطلبك!" : "Thanks for your order!"],
+        ["PURCHASE", arabic ? "بعد الشراء" : "After purchase", salon ? (arabic ? "شكرًا لزيارتك!" : "Thanks for visiting!") : arabic ? "شكرًا لطلبك!" : "Thanks for your order!"],
         ["REDEMPTION", arabic ? "بعد الاستبدال" : "After redemption", arabic ? "استمتع بمكافأتك!" : "Enjoy your reward!"],
         ["REFUND", arabic ? "بعد استرداد المبلغ" : "After refund", arabic ? "تم تعديل رصيدك." : "Your balance has been adjusted."],
       ] as const).map(([kind,label,hint]) => {

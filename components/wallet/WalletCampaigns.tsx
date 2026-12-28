@@ -28,7 +28,7 @@ function dispatchStatus(campaign: WalletCampaign, count: ReturnType<typeof total
   if (!count.accepted) return count.failed ? "Dispatch failed" : "No notifications dispatched";
   return count.failed || count.skipped || count.partial ? "Partially accepted" : "Accepted by Wallet";
 }
-export default function WalletCampaigns({ louran=false, hybridMode=false,businesses, initialCafeId, studio = false, branded = false, businessCanSend = false, pointsMode = false, pharmacyMode = false }: { louran?:boolean; hybridMode?:boolean; businesses: Business[]; initialCafeId: string; studio?: boolean; branded?: boolean; businessCanSend?: boolean; pointsMode?: boolean; pharmacyMode?: boolean }) {
+export default function WalletCampaigns({ salon=false, louran=false, hybridMode=false,businesses, initialCafeId, studio = false, branded = false, businessCanSend = false, pointsMode = false, pharmacyMode = false }: { salon?:boolean; louran?:boolean; hybridMode?:boolean; businesses: Business[]; initialCafeId: string; studio?: boolean; branded?: boolean; businessCanSend?: boolean; pointsMode?: boolean; pharmacyMode?: boolean }) {
   const { t, arabic } = useBeLoyalLanguage();
   const [panel, setPanel] = useState(pharmacyMode && branded && !studio ? "auto" : "send");
   const split = branded && !studio;
@@ -142,7 +142,7 @@ export default function WalletCampaigns({ louran=false, hybridMode=false,busines
       {studio && <div className="w-full sm:w-64"><label htmlFor="campaign-business" className="mb-2 block text-xs font-medium text-[var(--wallet-secondary,#52525b)]">Business</label>
         <select id="campaign-business" className={field} value={cafeId} disabled={!!busy} onChange={event => changeBusiness(event.target.value)}>{businesses.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>}
     </header>}
-    {split && !hybridMode && !louran && !pointsMode && !pharmacyMode && <header className="mb-4 rounded-3xl p-5" style={{background:"var(--wallet-surface)",color:"var(--wallet-text)"}}><p>{business} · Wallet</p><h1 className="mt-2 text-3xl font-semibold">{arabic?"الحملات":"Campaigns"}</h1></header>}
+    {split && !hybridMode && !louran && (!pointsMode || salon) && !pharmacyMode && <header className="mb-4 rounded-3xl p-5" style={{background:"var(--wallet-surface)",color:"var(--wallet-text)"}}><p>{business} · Wallet</p><h1 className="mt-2 text-3xl font-semibold">{arabic?"الحملات":"Campaigns"}</h1></header>}
     {(hybridMode || louran) && <header className="mb-4 rounded-3xl bg-linear-to-br from-[#10382f] to-[#295849] p-5 text-[#fff9e8] sm:p-7">
       <p className="text-xs font-medium tracking-wide text-[#ffe29d]">{business} · Wallet</p>
       <h1 className="mt-2 font-serif text-3xl">{arabic?"الحملات":"Campaigns"}</h1>
@@ -164,7 +164,7 @@ export default function WalletCampaigns({ louran=false, hybridMode=false,busines
     </nav>}
     {data?.messagingUnavailable && <p role="status" className="mt-5 text-sm">{t("Wallet messaging is not configured in this environment.")}</p>}
     {pharmacy && <div hidden={split && panel !== "nearby" && panel !== "auto"}>
-      <WalletNotificationSettings section={split ? panel : undefined} key={cafeId} cafeId={cafeId} manageLocation={studio} editNearbyMessages={!studio} pointsMode={pointsMode} pharmacyMode />
+      <WalletNotificationSettings salon={salon} section={split ? panel : undefined} key={cafeId} cafeId={cafeId} manageLocation={studio} editNearbyMessages={!studio} pointsMode={pointsMode} pharmacyMode />
     </div>}
     {canSend && (!split || panel === "send") && !data?.messagingUnavailable && <>
     {!businesses.length && <p className="mt-8 text-sm">Create an active business to start a Wallet campaign.</p>}
@@ -247,7 +247,7 @@ export default function WalletCampaigns({ louran=false, hybridMode=false,busines
           </>}
           {pointsMode && [
             [arabic ? "تذكير بالرصيد" : "Balance reminder", arabic ? `افتح كارت ${business} وشوف رصيدك والمكافآت المتاحة.` : `Open your ${business} card to check your balance and explore rewards.`],
-            [arabic ? "الطلب القادم" : "Next order", arabic ? `ورّي الكاشير كارتك مع طلبك الجاي في ${business} عشان تزود رصيدك.` : `Show your card when you order at ${business} to earn points on your next purchase.`],
+            salon ? [arabic ? "الزيارة الجاية" : "Next visit", arabic ? `ورّينا كارتك في زيارتك الجاية في ${business} عشان تجمعي نقاط.` : `Show your card at reception on your next visit to ${business} to earn points.`] : [arabic ? "الطلب القادم" : "Next order", arabic ? `ورّي الكاشير كارتك مع طلبك الجاي في ${business} عشان تزود رصيدك.` : `Show your card when you order at ${business} to earn points on your next purchase.`],
           ].map(([label, text]) => <button key={label} className={secondary} disabled={!!busy} onClick={() => { setMessage(text.slice(0, 180)); resetReview(); }}>{label}</button>)}
           {segment === "reward_ready" && data && <button className={secondary} disabled={!!busy} onClick={() => { setMessage((hybridMode ? (arabic?"عندك مكافأة متاحة! راجعي الكارت واسألي الاستقبال عن شروط استخدامها.":"You have a reward available. Check your card and ask reception about redemption conditions.") : pointsMode ? (arabic ? `عندك مكافأة متاحة في ${business}! افتح كارتك واختار مكافأتك.` : `You have a reward available at ${business}! Open your card to choose it.`) : arabic ? `مكافأتك جاهزة: ${data.cafe.rewardName}! عدّي على ${business} عشان تستلمها.` : `Your reward is ready: ${data.cafe.rewardName}! Visit ${business} to redeem it.`).slice(0, 180)); resetReview(); }}><Gift size={15}/>{" " + t("Reward reminder")}</button>}{!pharmacy && <button className={secondary} disabled={!!busy} onClick={() => { setMessage(birthdayWishMessage(business, arabic)); resetReview(); }}><Cake size={15}/>{" " + t("Birthday wish")}</button>}<button className={secondary} disabled={!!busy} onClick={() => { setMessage((arabic ? `وحشتنا! كارت الولاء بتاع ${business} جاهز لزيارتك الجاية.` : `We miss you! Your ${business} loyalty card is ready for your next visit.`).slice(0, 180)); resetReview(); }}><Clock3 size={15}/>{" " + t("Welcome back")}</button></div>
         {hybridMode && <div className="mt-5 rounded-2xl border border-[#d5e2d6] bg-[#f0f5ed] p-4 text-[#193e33]">
@@ -319,7 +319,7 @@ export default function WalletCampaigns({ louran=false, hybridMode=false,busines
       </DialogContent>
     </Dialog>
     </>}
-    {!hybridMode && !pharmacy && <div hidden={split && panel !== "nearby" && panel !== "auto"}><WalletNotificationSettings section={split ? panel : undefined} key={cafeId} cafeId={cafeId} manageLocation={studio} editNearbyMessages={!studio} pointsMode={pointsMode} /></div>}
+    {!hybridMode && !pharmacy && <div hidden={split && panel !== "nearby" && panel !== "auto"}><WalletNotificationSettings salon={salon} section={split ? panel : undefined} key={cafeId} cafeId={cafeId} manageLocation={studio} editNearbyMessages={!studio} pointsMode={pointsMode} /></div>}
     <section hidden={split && panel !== "history"} className="mt-7">
       <h2 className="flex items-center gap-2 text-lg font-semibold"><Bell size={18} aria-hidden="true" /> {t("Message history")}</h2>
       <p className="mt-2 text-xs text-[var(--wallet-muted,#71717a)]">{t("See your last 10 sends from the past 30 days.")}</p>
