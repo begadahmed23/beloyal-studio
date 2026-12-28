@@ -352,6 +352,7 @@ model RateLimit {
 
 enum BusinessType {
   PILATES
+  WOMENS_SALON
   CAFE
   BARBERSHOP
   VAPE
@@ -366,6 +367,7 @@ enum CafeTheme {
   DARK_LUXURY
   MEDITERRANEAN_BLUE
   BLACK_GOLD
+  ROSE_GOLD
   RED_ORANGE_LIGHT
   RED_ORANGE_DARK
 }

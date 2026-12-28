@@ -46,6 +46,7 @@ const terminologyByBusinessType = {
     businessSingular: "restaurant", businessPlural: "restaurants", staffSingular: "cashier", staffPlural: "cashiers",
     loyaltyUnitSingular: "stamp", loyaltyUnitPlural: "stamps", qualifyingAction: "eligible order", defaultRewardName: "Restaurant Reward",
   },
+  WOMENS_SALON: { businessSingular: "salon", businessPlural: "salons", staffSingular: "receptionist", staffPlural: "receptionists", loyaltyUnitSingular: "stamp", loyaltyUnitPlural: "stamps", qualifyingAction: "eligible service or purchase", defaultRewardName: "Salon Reward" },
   PILATES: {businessSingular:"studio",businessPlural:"studios",staffSingular:"receptionist",staffPlural:"receptionists",loyaltyUnitSingular:"stamp",loyaltyUnitPlural:"stamps",qualifyingAction:"paid single session",defaultRewardName:"Free Reformer Pilates session"},
   PHARMACY: {
     businessSingular: "pharmacy", businessPlural: "pharmacies", staffSingular: "cashier", staffPlural: "cashiers",
@@ -88,5 +89,6 @@ export const businessTypeLabels: Record<BusinessType, string> = {
   VAPE: "Vape shop",
   OTHER: "Other business",
   RESTAURANT: "Restaurant",
+  WOMENS_SALON: "Women’s Salon",
   PILATES: "Pilates Studio", PHARMACY: "Pharmacy",
 };

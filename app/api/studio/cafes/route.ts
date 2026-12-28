@@ -578,7 +578,7 @@ export async function POST(
       return NextResponse.json({ message: `Enter a whole number of stores, at least ${minimumStores}.` }, { status: 400 });
     }
 
-    const loyaltyMode = pharmacy ? "STAMPS" : firey ? "POINTS" : body.loyaltyMode ?? (businessType === "PILATES" ? "HYBRID" : businessType === "RESTAURANT" ? "POINTS" : "STAMPS");
+    const loyaltyMode = pharmacy ? "STAMPS" : firey ? "POINTS" : body.loyaltyMode ?? (businessType === "PILATES" ? "HYBRID" : (businessType === "RESTAURANT" || businessType === "WOMENS_SALON") ? "POINTS" : "STAMPS");
     const rate = earningRateSchema.safeParse(body.pointsPerHundred ?? "10");
     const period = body.billingPeriod;
     if ((loyaltyMode !== "STAMPS" && loyaltyMode !== "POINTS" && loyaltyMode !== "HYBRID") || !rate.success ||
@@ -768,9 +768,10 @@ export async function POST(
     );
 
     const savedTheme = dashboardThemeOptions
-      .find(option => option.value === body.theme)?.value ?? DEFAULT_DASHBOARD_THEME;
+      .find(option => option.value === body.theme)?.value ?? (businessType === "WOMENS_SALON" ? "ROSE_GOLD" : DEFAULT_DASHBOARD_THEME);
     const theme = pharmacy ? (savedTheme === APPLE_GREEN_DASHBOARD_THEME ? APPLE_GREEN_DASHBOARD_THEME : PHARMACY_PURPLE_DASHBOARD_THEME) : firey && !isRestaurantPalette(savedTheme) ? "RED_ORANGE_DARK" : savedTheme === PHARMACY_PURPLE_DASHBOARD_THEME ? DEFAULT_DASHBOARD_THEME : savedTheme;
 
+    if (theme === "ROSE_GOLD" && businessType !== "WOMENS_SALON") return NextResponse.json({ message: "Rose Gold requires Women’s Salon." }, { status: 400 });
     if (theme === "BLACK_GOLD" && businessType !== "BARBERSHOP" && slug !== "luxurious-phone") {
       return NextResponse.json({ error: "Black & Gold is a barbershop theme." }, { status: 400 });
     }
@@ -834,6 +835,9 @@ export async function POST(
 
           ...(milestone && {milestoneAt:body.milestoneAt, milestoneReward:body.milestoneReward.trim(),
             milestoneLabel:body.milestoneLabel, feedbackRewardEnabled:false}),
+          ...(slug === "rony-el-soury" && businessType === "WOMENS_SALON" && {
+            logoUrl: "/brands/rony-el-soury/logo.png",
+          }),
           ...(slug === "luxurious-phone" && businessType === "OTHER" && {
             timezone:"Asia/Amman",logoUrl:"/brands/luxurious-phone/icon.webp",
             locations:{create:{name:"Yazid Bin Al Hareth St · Dahiyat Al Yasmeen · Amman"}},

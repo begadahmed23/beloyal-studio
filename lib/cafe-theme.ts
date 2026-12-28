@@ -8,6 +8,7 @@ export type CafeThemeName =
   | "DARK_LUXURY"
   | "MEDITERRANEAN_BLUE"
   | "BLACK_GOLD"
+  | "ROSE_GOLD"
   | "RED_ORANGE_LIGHT"
   | "RED_ORANGE_DARK";
 
@@ -174,6 +175,14 @@ const themes: Record<Exclude<CafeThemeName, "RED_ORANGE_LIGHT" | "RED_ORANGE_DAR
     radiusMedium: "18px",
   },
 
+  ROSE_GOLD: {
+    pageBackground: "#522938", surface: "#623447", surfaceRaised: "#743e51", border: "#ae7582",
+    textPrimary: "#fff8f3", textSecondary: "#ffe2dd", textMuted: "#edc3c5",
+    accent: "#ffda9f", accentHover: "#f1bda9", accentSoft: "#783f50", accentText: "#40212c",
+    success: "#b1e6cc", warning: "#ffda9f", danger: "#ffbaba", inputBackground: "#44202e",
+    inputBorder: "#bb8591", buttonText: "#40212c", cardShadow: "0 18px 48px #310e2033",
+    radiusLarge: "20px", radiusMedium: "12px",
+  },
   BLACK_GOLD: {
     pageBackground: BLACK_GOLD_COLORS[2],
     surface: "#13110e",
@@ -291,6 +300,7 @@ const barberThemes: Partial<
 
 export function getDefaultBusinessTheme(businessType: ThemeBusinessType): CafeThemeName {
   switch (businessType) {
+    case "WOMENS_SALON": return "ROSE_GOLD";
     case "BARBERSHOP": return "DARK_LUXURY";
     case "PHARMACY": return "MODERN_MINIMAL";
     case "VAPE": return "MODERN_MINIMAL";
@@ -366,6 +376,7 @@ export function getBusinessThemeColors(
   businessType: ThemeBusinessType,
 ): [string, string, string] {
   if (businessType === "RESTAURANT" && isRestaurantPalette(themeName)) return getDashboardThemeColors(themeName);
+  if (themeName === "ROSE_GOLD") return getDashboardThemeColors(themeName);
   if (themeName === BLACK_GOLD_THEME) return [...BLACK_GOLD_COLORS];
   if (businessType === "PHARMACY") return [...PHARMACY_COLORS];
   if (businessType === "VAPE" && themeName === "MODERN_MINIMAL") {
@@ -452,6 +463,7 @@ const dashboardThemes: Record<Exclude<DashboardThemeName, "RED_ORANGE_LIGHT" | "
     inputBackground: "#fafafa",
     inputBorder: "#777777",
   },
+  ROSE_GOLD: themes.ROSE_GOLD,
   BLACK_GOLD: themes.BLACK_GOLD,
   PHARMACY_PURPLE: {
     ...sharedTheme,
@@ -548,6 +560,7 @@ export const dashboardThemeOptions: BusinessThemeOption[] = [
   { value: "MEDITERRANEAN_BLUE", label: "Blue and White", description: "Blue accents on white." },
   { value: "DARK_LUXURY", label: "Black", description: "White accents on black." },
   { value: "MODERN_MINIMAL", label: "Beige", description: "Beige with charcoal accents." },
+  { value: "ROSE_GOLD", label: "Rose Gold", description: "Dusty rose with champagne gold accents." },
   { value: BLACK_GOLD_THEME, label: "Black & Gold", description: "Warm gold detailing on jet black." },
   { value: "PHARMACY_PURPLE", label: "Purple", description: "Alma burgundy, gold and warm cream." },
   { value: "APPLE_GREEN", label: "Apple Green", description: "Apple green and dark green with stone and sand." },

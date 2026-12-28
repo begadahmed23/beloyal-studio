@@ -116,10 +116,11 @@ export default function CreateCafeDialog({
     setRule(initialMilestone);
     setBusinessType(nextBusinessType);
     if (nextBusinessType === "PHARMACY" && Number(storeLimit) > 50) setStoreLimit("1");
-    setLoyaltyMode(nextBusinessType === "PILATES" ? "HYBRID" : nextBusinessType === "RESTAURANT" ? "POINTS" : "STAMPS");
+    setLoyaltyMode(nextBusinessType === "PILATES" ? "HYBRID" : (nextBusinessType === "RESTAURANT" || nextBusinessType === "WOMENS_SALON") ? "POINTS" : "STAMPS");
     if (nextBusinessType === "RESTAURANT" && isFireyNashName(cafeName)) applyFireyDefaults();
     else if (nextBusinessType === "RESTAURANT") setTheme("RED_ORANGE_LIGHT");
-    else if (isRestaurantPalette(theme)) setTheme(DEFAULT_DASHBOARD_THEME);
+    else if (nextBusinessType === "WOMENS_SALON") setTheme("ROSE_GOLD");
+    else if (isRestaurantPalette(theme) || theme === "ROSE_GOLD") setTheme(DEFAULT_DASHBOARD_THEME);
     setRewardName(nextTerminology.defaultRewardName);
     setRewardTarget(
       nextBusinessType === "BARBERSHOP" ? "3" : "7",
@@ -330,7 +331,7 @@ export default function CreateCafeDialog({
                     handleCafeNameChange(event.target.value)
                   }
                   placeholder={
-                    businessType === "BARBERSHOP" ? "The Barber Club"
+                    businessType === "WOMENS_SALON" ? "The Beauty Salon" : businessType === "BARBERSHOP" ? "The Barber Club"
                       : businessType === "CAFE" ? "Coffee Lab" : "Business name"
                   }
                   required
@@ -530,6 +531,10 @@ export default function CreateCafeDialog({
                   {Object.entries(restaurantCategories).map(([value, item]) => <option key={value} value={value}>{item.en} · {item.ar}</option>)}
                 </select>
               </label>}
+              {businessType === "WOMENS_SALON" && <button type="button" className="rounded-xl bg-[#522938] p-3 text-[#ffda9f]" onClick={() => {
+                setCafeName("Rony El Soury"); setSlug("rony-el-soury");
+                setTheme("ROSE_GOLD"); setLoyaltyMode("POINTS");
+              }}>Apply Rony El Soury branding</button>}
               {businessType==="OTHER" && <button type="button" className="rounded-xl bg-black p-3 text-[#f4d98c]" onClick={()=>{
                 setCafeName("LUXURIOUS PHONE EXPRESS®"); setSlug("luxurious-phone"); setTheme("BLACK_GOLD");
                 setLoyaltyMode("STAMPS"); setStoreLimit("1");

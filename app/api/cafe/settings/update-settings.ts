@@ -22,6 +22,7 @@ export async function updateCafeSettings(
       ...(settings.rewardTarget != null && current && { milestoneAt: current.milestoneAt }),
       ...(restaurantTheme && { businessType: "RESTAURANT" }),
       ...(theme === "PHARMACY_PURPLE" && { businessType: "PHARMACY" }),
+      ...(theme === "ROSE_GOLD" && { businessType: "WOMENS_SALON" }),
       ...(blackGold && { OR: [{ businessType: "BARBERSHOP" as const }, { slug: "luxurious-phone" }] }),
     },
     data: {
