@@ -15,7 +15,7 @@ export default function WalletNotificationSettings({ salon=false, cafeId, sectio
   pointsMode?: boolean;
   pharmacyMode?: boolean;
 }) {
-  const { t, arabic } = useBeLoyalLanguage();
+  const { t, arabic, jordan } = useBeLoyalLanguage();
   const [pinDrafts, setPinDrafts] = useState<Record<number,string>>({});
   const [nearbyDrafts, setNearbyDrafts] = useState<Record<number, string>>({});
   const [data, setData] = useState<Data | null>(null);
@@ -204,7 +204,7 @@ export default function WalletNotificationSettings({ salon=false, cafeId, sectio
       <button type="button" disabled={saving||locations.length>=10} onClick={()=>setLocations([...locations,{name:"",latitude:NaN,longitude:NaN,message:"Your loyalty card is ready for your next visit."}])} className="mt-3 rounded-xl border px-4 py-3 text-sm disabled:opacity-40">+ Add branch</button>
       <p className="mt-3 text-xs text-[var(--wallet-muted,#71717a)]">Paste the Google Maps link for each branch. Device permissions and Wallet determine when reminders appear.</p>
     </div>}
-    {section !== "nearby" && <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="max-w-xl text-xs leading-5 text-[var(--wallet-muted,#71717a)]">{arabic ? "تظهر التغييرات عند تحديث الكارت." : "Changes appear on the next Wallet update."}</p><ActionButton onClick={save} pending={saving} icon={<Save size={16} />} className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-[var(--wallet-accent,#18181b)] px-5 py-3 text-sm font-medium text-[var(--wallet-accent-text,#ffffff)] disabled:opacity-60">{manageLocation ? "Save messages and locations" : arabic ? "حفظ الرسائل" : "Save messages"}</ActionButton></div>}</>}
+    {section !== "nearby" && <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><p className="max-w-xl text-xs leading-5 text-[var(--wallet-muted,#71717a)]">{arabic ? jordan ? "التغييرات رح تظهر مع التحديث الجاي للبطاقة." : "تظهر التغييرات عند تحديث الكارت." : "Changes appear on the next Wallet update."}</p><ActionButton onClick={save} pending={saving} icon={<Save size={16} />} className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-[var(--wallet-accent,#18181b)] px-5 py-3 text-sm font-medium text-[var(--wallet-accent-text,#ffffff)] disabled:opacity-60">{manageLocation ? "Save messages and locations" : arabic ? "حفظ الرسائل" : "Save messages"}</ActionButton></div>}</>}
     {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
     <p role="status" className="mt-3 min-h-5 text-sm">{saving ? "Saving messages…" : status}</p>
   </section>;

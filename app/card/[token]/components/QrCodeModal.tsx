@@ -173,7 +173,7 @@ export default function QrCodeModal({
   onStampDetected,
   onLogoError,
 }: QrCodeModalProps) {
-  const { t, lang, dir, arabic } = useBeLoyalLanguage();
+  const { t, lang, dir, arabic, jordan } = useBeLoyalLanguage(cafeSlug);
   const isBarbershop = businessType === "BARBERSHOP";
   const normalizedCafeName = cafeName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const isLoretto = businessType === "CAFE" && (cafeSlug.toLowerCase().includes("loretto") || normalizedCafeName.includes("loretto"));
@@ -455,7 +455,7 @@ export default function QrCodeModal({
           {redeemReward && (reward.status === "expired" || reward.status === "error") && <div className="mt-5 space-y-3">
             <p role="status" className="text-sm">{reward.status === "expired"
               ? (arabic ? "انتهت صلاحية الكود." : "This code expired.")
-              : (arabic ? "تعذّر تجهيز الكود. حاول مرة تانية." : "Could not prepare the code. Try again.")}</p>
+              : (arabic ? jordan ? "ما قدرنا نجهّز الرمز. جرّب مرة ثانية." : "تعذّر تجهيز الكود. حاول مرة تانية." : "Could not prepare the code. Try again.")}</p>
             <button type="button" onClick={reward.retry} className="min-h-11 rounded-xl border px-4 text-sm font-semibold" style={{ borderColor: cardBorder, backgroundColor: surfaceColor }}>
               {arabic ? "اعرض كود جديد" : "Get a fresh code"}
             </button>

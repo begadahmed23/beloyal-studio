@@ -142,7 +142,7 @@ const toJordanian = (key: string) => jordanCopy.get(key) ?? toArabic(key);
 export function useBeLoyalLanguage(slug?: string) {
   const jordan = useContext(JordanLanguage) || isJordan(slug);
   const arabic = useSyncExternalStore(subscribe, getLanguage, serverLanguage);
-  return { arabic, lang: arabic ? "ar" : "en", dir: arabic ? "rtl" : "ltr",
+  return { arabic, jordan, lang: arabic ? "ar" : "en", dir: arabic ? "rtl" : "ltr",
     t: arabic ? (jordan ? toJordanian : toArabic) : toEnglish,
   } as const;
 }

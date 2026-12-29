@@ -79,7 +79,7 @@ type Props = {
 export default function MemberCard({
   customer: originalCustomer,
 }: Props) {
-  const { t, arabic } = useBeLoyalLanguage();
+  const { t, arabic, jordan } = useBeLoyalLanguage();
   const { theme, cafe, pharmacyEnabled } = useCafeTheme();
   const isBarbershop = cafe.businessType === "BARBERSHOP";
   const spendingEnabled = isSpendingTrackingEnabled(cafe);
@@ -246,7 +246,7 @@ export default function MemberCard({
     }
 
     const text = arabic
-      ? `أهلاً يا ${customer.name} في ${cafe.name}. ده كارت الولاء بتاعك.`
+      ? jordan ? `يا هلا ${customer.name}، هاي بطاقة الولاء الخاصة فيك من ${cafe.name}.` : `أهلاً يا ${customer.name} في ${cafe.name}. ده كارت الولاء بتاعك.`
       : `Welcome to ${cafe.name}, ${customer.name}. Here is your digital loyalty card.`;
 
     try {
