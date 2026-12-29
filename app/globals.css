@@ -461,3 +461,30 @@ main[data-rony] .oja-modal input::placeholder { color:#78656a; }
 main[data-rony] .oja-modal input:-webkit-autofill { -webkit-box-shadow:inset 0 0 0 1000px #fffcf7!important; -webkit-text-fill-color:#38242b; }
 main[data-rony] .oja-modal form button[type=submit] { background:#522938!important; color:white!important;box-shadow:none; }
 main[data-rony] .business-enroll form label input[type=checkbox] {accent-color:#853c53}
+
+/* Keep the page at its current offset until the last modal closes.
+   Native dialogs, custom card overlays and portalled Base UI popups share this. */
+html:has(dialog[open], [aria-modal="true"]:not([hidden]), [data-slot="dialog-content"][data-open], [data-slot="alert-dialog-content"][data-open]) {
+  overflow: hidden;
+  overscroll-behavior: none;
+
+  body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+}
+
+dialog[open], [aria-modal="true"], [data-slot="dialog-content"][data-open], [data-slot="alert-dialog-content"][data-open] {
+  overscroll-behavior: contain;
+}
+
+dialog[open]::backdrop,
+[data-slot="dialog-overlay"],
+[data-slot="alert-dialog-overlay"] {
+  touch-action: pinch-zoom;
+}
+
+/* A tall QR panel must remain reachable from both ends on short screens. */
+[role="dialog"][aria-modal="true"].fixed.overflow-y-auto {
+  align-items: safe center;
+}

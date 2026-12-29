@@ -772,8 +772,7 @@ export default function DigitalCardPage() {
   }, [customer]);
 
   /*
-   * Lock page scrolling while a modal
-   * is open.
+   * Handle Escape for card overlays. Global CSS locks the page for all modals.
    */
   useEffect(() => {
     const modalOpen =
@@ -785,19 +784,6 @@ export default function DigitalCardPage() {
     if (!modalOpen) {
       return;
     }
-
-    const previousBodyOverflow =
-      document.body.style.overflow;
-
-    const previousHtmlOverflow =
-      document.documentElement.style
-        .overflow;
-
-    document.body.style.overflow =
-      "hidden";
-
-    document.documentElement.style.overflow =
-      "hidden";
 
     const handleKeyDown = (
       event: KeyboardEvent,
@@ -821,12 +807,6 @@ export default function DigitalCardPage() {
     );
 
     return () => {
-      document.body.style.overflow =
-        previousBodyOverflow;
-
-      document.documentElement.style.overflow =
-        previousHtmlOverflow;
-
       window.removeEventListener(
         "keydown",
         handleKeyDown,
