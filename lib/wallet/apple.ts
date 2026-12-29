@@ -255,7 +255,7 @@ export async function createAppleWalletPass(
   }
   const logo = cut ? await cutHeader(phone) : jo ? await sharp(path.join(process.cwd(),"public/brands/jo/card.png")).resize(282,150,{fit:"contain",background:"#00000000"}).png().toBuffer() : bebo ? await beboHeader() : louran ? await renderLouranHeader() : firey ? await renderFireyWalletMark("wordmark", logoWidth * 3, logoHeight * 3) : gourmeal ? await renderGourmealWordmark(logoWidth * 3, logoHeight * 3, "left") : demoBrand ? await renderDemoCafeIcon(demoBrand, logoWidth * 3) : mbVape ? await renderMbVapeLogo(logoWidth * 3, logoHeight * 3, background) : customLogo ?? await sharp(icon)
     .resize(logoWidth * 3, logoHeight * 3).png().toBuffer();
-  const notificationIcon = rony ? await sharp(path.join(process.cwd(),"public/brands/rony-el-soury/notification.png")).resize(87,87).png().toBuffer() : icon;
+  const notificationIcon = rony ? await sharp(path.join(process.cwd(),"public/brands/rony-el-soury/signature-r.png")).resize(87,87).png().toBuffer() : icon;
   const stripHeight = medicationOnFront || (!points && vapeShop) ? 144 : 123;
   const locations = hybrid || member.marketingConsentAt === null ? [] : walletLocations(notificationSettings);
   const nearby = locations.length ? notificationSettings : null;
@@ -357,6 +357,7 @@ export async function createAppleWalletPass(
           orderBy: {cost:"asc"}, take: 20, select: {cost:true,name:true}
         }}
       });
+      pass.backFields.push({key:"salon-location",label:"SAN STEFANO · DIRECTIONS",value:"https://maps.app.goo.gl/arCTdXuV8PtP3VgL6"});
       if (salon.pointsRewards.length) pass.backFields.push({key:"salon-gifts",label:"SALON REWARDS",value:salon.pointsRewards.map(r=>r.name+" · "+r.cost.toString()+" points").join("\n")});
       const cost = salon.pointsRewards[0]?.cost;
       const remaining = cost?.minus(typeof member.pointsBalance === "string" ? member.pointsBalance : member.pointsBalance?.toFixed() ?? "0");

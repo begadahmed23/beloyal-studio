@@ -23,13 +23,13 @@ const actor = { id: "cashier", role: "CASHIER" };
 const base = { locationId: "A", customerId: "member" };
 const purchase = { ...base, kind: "PURCHASE", amount: "1500" };
 const redeem = { ...base, kind: "REDEMPTION", rewardId: "meal", claimCode: "a".repeat(48) };
-function fixture() {
+function fixture(slug = "shop") {
   const entries = [];
   const member = { pointsBalance: new Decimal(0) };
   const claim = { code: redeem.claimCode, cost: new Decimal(100), expiresAt: new Date(Date.now()+300000), consumedAt: null };
   const tx = {
     $queryRaw: () => [{ storeLimit: 2 }],
-    cafe: { findUniqueOrThrow: () => ({ isActive: true, loyaltyMode: "POINTS", pointsPerHundred: new Decimal(10) }) },
+    cafe: { findUniqueOrThrow: () => ({ slug, isActive: true, loyaltyMode: "POINTS", pointsPerHundred: new Decimal(10) }) },
     user: { findFirst: ({where}) => {
       assert.equal(where.role, "CASHIER");
       assert.equal(where.isEnabled, true);
@@ -146,4 +146,21 @@ test("cashier refunds enforce the original branch, customer, time and available 
   await run(redeem);
   await assert.rejects(run(refund),/insufficient points/);
   assert.equal(entries.length,2);
+});
+
+test("salon reception redeems with the reviewed balance and price only at the assigned branch", async () => {
+  const {run, entries} = fixture("rony-el-soury");
+  const gift = {...redeem, claimCode:undefined, expectedBalance:"150", expectedCost:"100", requestId:randomUUID()};
+  await run(purchase);
+  await assert.rejects(run({...gift,locationId:"B"}), /cannot process/);
+  await assert.rejects(run({...gift,expectedCost:"90"}), /price changed/);
+  await assert.rejects(run(redeem), /membership/);
+  assert.equal((await run(gift)).balance.toString(), "50");
+  assert.equal((await run(gift)).replay, true);
+  await assert.rejects(run({...gift,requestId:randomUUID()}), /balance/);
+  await assert.rejects(run({...gift,expectedBalance:"50",requestId:randomUUID()}), /insufficient/);
+  assert.equal(entries.length,2);
+  const other = fixture();
+  await other.run(purchase);
+  await assert.rejects(other.run(gift), /expired/);
 });

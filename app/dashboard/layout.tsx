@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { isSpendingTrackingEnabled } from "@/lib/business/spending-tracking";
 import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
 import { ReactNode } from "react";
@@ -44,6 +45,29 @@ export default async function DashboardLayout({
 
   if (!cafe.isActive) {
     redirect("/login");
+  }
+
+  // Run once from the salon's authenticated dashboard for already installed passes.
+  if (cafe.slug === "rony-el-soury" && process.env.VERCEL_ENV === "production" && Date.now() < Date.UTC(2027, 0, 15)) {
+    after(async () => {
+      try {
+        const { walletRedis, refreshBusinessWalletMembers } = await import("@/lib/wallet/updates");
+        const key = "beloyal:wallet:release:rony-signature-v2:" + cafe.id;
+        const redis = walletRedis();
+        if (!await redis.set(key, "running", { nx: true, ex: 600 })) return;
+        const { prisma } = await import("@/lib/prisma");
+        const salon = await prisma.cafe.findUniqueOrThrow({ where: { id: cafe.id, slug: "rony-el-soury" } });
+        const { getWalletNotificationSettings } = await import("@/lib/wallet/notification-settings");
+        const { updateGoogleWalletClass } = await import("@/lib/wallet/google");
+        const [brand, sync] = await Promise.allSettled([
+          getWalletNotificationSettings(salon.id).then(settings => updateGoogleWalletClass(salon, settings)),
+          refreshBusinessWalletMembers(salon.id),
+        ]);
+        if (brand.status === "fulfilled" && sync.status === "fulfilled" && !sync.value.failures && !sync.value.appleFailed) {
+          await redis.set(key, "done", { ex: 30 * 86400 });
+        } else console.warn("Salon pass refresh incomplete");
+      } catch { console.error("Could not refresh the salon Wallet artwork"); }
+    });
   }
 
   return (

@@ -21,7 +21,7 @@ export const pointsEntrySchema = z.discriminatedUnion("kind", [
     expectedBalance: z.string().regex(/^\d{1,12}(?:\.\d{1,6})?$/).optional() }),
   z.object({ ...requestFields, kind: z.literal("REFUND"), purchaseId: id, amount: purchaseAmountSchema,
     reason: z.string().trim().max(240).optional() }),
-]);
+]).refine(entry => entry.kind !== "REDEMPTION" || Boolean(entry.claimCode || (entry.expectedBalance && entry.expectedCost)), "Missing redemption details");
 type Entry = z.infer<typeof pointsEntrySchema>;
 type Actor = { id: string; role: "CAFE_ADMIN" | "CASHIER" };
 

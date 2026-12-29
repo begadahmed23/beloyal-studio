@@ -110,7 +110,7 @@ export function googleWalletObject(member: WalletMember, settings?: GoogleLocati
       ...(hasMilestone ? [{id:"milestone",header:"Stamp "+member.cafe.milestoneAt,body:member.cafe.milestoneReward+(member.milestoneUsed?" · Used":stamps>=member.cafe.milestoneAt!?" · Available":"")}] : []),
       ...(demoBrand ? [{ id: "progress", header: ready ? "REWARD READY" : "STAMPS", body: `${ready ? target : stamps}/${target}` }] : []),
     ],
-    linksModuleData: { uris: [{ id: "card", uri: new URL(`/card/${member.publicToken}`, site).href, description: points ? "View rewards" : "Open your BeLoyal card" }] } };
+    linksModuleData: { uris: [...(member.cafe.slug==="rony-el-soury" ? [{id:"directions",uri:"https://maps.app.goo.gl/arCTdXuV8PtP3VgL6",description:"Directions · San Stefano"}] : []), { id: "card", uri: new URL(`/card/${member.publicToken}`, site).href, description: points ? "View rewards" : "Open your BeLoyal card" }] } };
 }
 type GoogleBrand = WalletMember["cafe"] & { logoUrl?: string | null };
 type GoogleLocation = Parameters<typeof walletLocations>[0];
@@ -126,7 +126,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
   const site = process.env.GOOGLE_WALLET_SITE_URL!;
   const firey = cafe.slug === fireyNashBrand.slug;
   const oja = cafe.slug === "oja" && cafe.loyaltyMode === "HYBRID";
-  if(cafe.slug==="rony-el-soury") logo=new URL("/brands/rony-el-soury/notification.png",site);
+  if(cafe.slug==="rony-el-soury") logo=new URL("/brands/rony-el-soury/signature-r.png",site);
   if(cafe.slug==="luxurious-phone")logo=new URL("/brands/luxurious-phone/icon.webp",site);
   if(cafe.slug==="cut-n-shave")logo=new URL("/brands/cut-n-shave/logo.webp",site);
   if(oja || cafe.logoUrl==="/brands/oja/logo.jpg")logo=new URL("/brands/oja/logo.jpg",site);

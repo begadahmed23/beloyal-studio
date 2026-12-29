@@ -234,6 +234,10 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) return json({ message: "Enter valid points or reward settings." }, 400);
     const action = parsed.data;
     await withStoreCapacity(cafeId, async tx => {
+      // Saved passes use the business revision to discover catalog changes.
+      if (access.cafe.slug === "rony-el-soury" && action.action !== "rate") {
+        await tx.cafe.update({where:{id:cafeId},data:{updatedAt:new Date()}});
+      }
       if (action.action === "rate") {
         await tx.cafe.update({ where: { id: cafeId }, data: { pointsPerHundred: action.rate } });
         return;
