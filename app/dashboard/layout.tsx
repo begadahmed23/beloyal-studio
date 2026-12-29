@@ -52,7 +52,7 @@ export default async function DashboardLayout({
     after(async () => {
       try {
         const { walletRedis, refreshBusinessWalletMembers } = await import("@/lib/wallet/updates");
-        const key = "beloyal:wallet:release:rony-zezinia-v3:" + cafe.id;
+        const key = "beloyal:wallet:release:rony-apple-signature-v4:" + cafe.id;
         const redis = walletRedis();
         if (!await redis.set(key, "running", { nx: true, ex: 600 })) return;
         const { prisma } = await import("@/lib/prisma");
