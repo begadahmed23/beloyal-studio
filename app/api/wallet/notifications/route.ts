@@ -94,7 +94,9 @@ async function handle(request: NextRequest) {
   if (typeof cafeId !== "string" || (!auth.isSuperAdmin && cafeId !== auth.cafeId)) return json({ message: "Business access denied." }, 403);
   const cafe = await prisma.cafe.findFirst({ where: { id: cafeId, isActive: true } });
   if (!cafe) return json({ message: "Active business not found." }, 404);
-  const canEditPin = ["cmy4wd4wq0000l908syn4o27p", "cmy52toda0000l408ra32l0yf"].includes(cafe.id) && cafe.businessType === "BARBERSHOP";
+  const canEditPin =
+    (cafe.slug === "rony-el-soury" && cafe.businessType === "WOMENS_SALON") ||
+    (["cmy4wd4wq0000l908syn4o27p", "cmy52toda0000l408ra32l0yf"].includes(cafe.id) && cafe.businessType === "BARBERSHOP");
   if (request.method === "PATCH") {
     const parsed = nearbyMessageSchema.safeParse(body);
     if (!parsed.success) return json({ message: "Enter a nearby message of 1–100 characters." }, 400);

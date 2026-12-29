@@ -491,3 +491,35 @@ test('business admins can edit nearby wording without changing branch configurat
   assert.equal(settings.nearbyLocations, undefined);
   assert.equal(settings.nearbyEnabled, false);
 });
+
+test('Rony owner can see and update the Zezinia pin independently of reviews', async () => {
+  const cafe = { id: 'cafe1', slug: 'rony-el-soury', businessType: 'WOMENS_SALON', loyaltyMode: 'POINTS', rewardTarget: 6, rewardName: 'Gift' };
+  const pin = { name: 'Zezinia', latitude: 31.2428322, longitude: 29.9667588, mapsUrl: 'https://maps.app.goo.gl/arCTdXuV8PtP3VgL6', message: 'Welcome' };
+  let settings = { nearbyEnabled: true, nearbyLocations: [pin] };
+  let refreshed = 0;
+  const route = loader({
+    '@/lib/require-auth': { requireAuth: async () => admin },
+    '@/lib/require-active-cafe': { requireActiveCafe: async () => ({ allowed: true }) },
+    '@/lib/prisma': { prisma: { cafe: { findFirst: async () => cafe } } },
+    '@/lib/wallet/updates': { scheduleBusinessWalletUpdate: () => refreshed++ },
+    '@/lib/wallet/google': {},
+    '@/lib/wallet/notification-settings': {
+      getWalletNotificationSettings: async () => settings,
+      saveWalletNotificationSettings: async (_, next) => { settings = next; return true; },
+    },
+  })('app/api/wallet/notifications/route.ts');
+  const url = 'https://example.com/api/wallet/notifications?cafeId=cafe1';
+  const data = await (await route.GET(new NextRequest(url))).json();
+  assert.equal(data.canEditPin, true);
+  assert.equal(data.settings.nearbyLocations[0].mapsUrl, pin.mapsUrl);
+  const mapsUrl = 'https://maps.google.com/?q=31.24,29.96';
+  const edit = { ...pin, index: 0, previousUrl: pin.mapsUrl, previousMessage: pin.message, mapsUrl };
+  const patch = () => route.PATCH(new NextRequest(url, { method: 'PATCH', headers: { origin: 'https://example.com' },
+    body: JSON.stringify({ cafeId: cafe.id, edits: [edit] }) }));
+  cafe.slug = 'other-salon';
+  assert.equal((await patch()).status, 403);
+  cafe.slug = 'rony-el-soury';
+  assert.equal((await patch()).status, 200);
+  assert.deepEqual(settings.nearbyLocations, [{ ...pin, mapsUrl, latitude: 31.24, longitude: 29.96 }]);
+  assert.equal(refreshed, 1);
+});
