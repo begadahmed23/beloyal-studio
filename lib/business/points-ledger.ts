@@ -16,7 +16,9 @@ const requestFields = {
 export const pointsEntrySchema = z.discriminatedUnion("kind", [
   z.object({ ...requestFields, kind: z.literal("PURCHASE"), amount: purchaseAmountSchema,
     confirmPurchaseId: id.optional() }),
-  z.object({ ...requestFields, kind: z.literal("REDEMPTION"), rewardId: id, claimCode: z.string().regex(loyaltyTokenPattern) }),
+  z.object({ ...requestFields, kind: z.literal("REDEMPTION"), rewardId: id, claimCode: z.string().regex(loyaltyTokenPattern).optional(),
+    expectedCost: z.string().regex(/^\d{1,12}(?:\.\d{1,6})?$/).optional(),
+    expectedBalance: z.string().regex(/^\d{1,12}(?:\.\d{1,6})?$/).optional() }),
   z.object({ ...requestFields, kind: z.literal("REFUND"), purchaseId: id, amount: purchaseAmountSchema,
     reason: z.string().trim().max(240).optional() }),
 ]);
@@ -36,7 +38,7 @@ export function activeRewardWhere(now = new Date()): Prisma.PointsRewardWhereInp
 export function recordPointsEntry(cafeId: string, actor: Actor, entry: Entry) {
   return withStoreCapacity(cafeId, async tx => {
     const [cafe, user, location, customer] = await Promise.all([
-      tx.cafe.findUniqueOrThrow({ where: { id: cafeId }, select: { isActive: true, loyaltyMode: true, pointsPerHundred: true } }),
+      tx.cafe.findUniqueOrThrow({ where: { id: cafeId }, select: { slug: true, isActive: true, loyaltyMode: true, pointsPerHundred: true } }),
       tx.user.findFirst({ where: {
         id: actor.id, isEnabled: true,
         ...(actor.role === "CASHIER" ? businessCashiers(cafeId) : { role: "CAFE_ADMIN", OR: [{ staffCafeId: cafeId }, { staffCafeId: null, cafeId }] }),
@@ -78,11 +80,15 @@ export function recordPointsEntry(cafeId: string, actor: Actor, entry: Entry) {
     } else if (entry.kind === "REDEMPTION") {
       const now = new Date();
       const key = { cafeId, customerId: entry.customerId, rewardId: entry.rewardId };
-      const claim = await tx.pointsRewardClaim.findUnique({ where: { cafeId_customerId_rewardId: key } });
-      if (!claim || claim.code !== entry.claimCode || rewardClaimStatus(claim, now) === "expired") {
+      const staffOnly = cafe.slug === "rony-el-soury";
+      if (staffOnly && (entry.claimCode || !entry.expectedCost || !entry.expectedBalance || !customer.pointsBalance.eq(entry.expectedBalance))) {
+        throw new StoreCapacityError("Reopen the membership card and check the current balance.");
+      }
+      const claim = staffOnly ? null : await tx.pointsRewardClaim.findUnique({ where: { cafeId_customerId_rewardId: key } });
+      if (!staffOnly && (!claim || claim.code !== entry.claimCode || rewardClaimStatus(claim, now) === "expired")) {
         throw new StoreCapacityError("This reward code has expired. Ask the customer to open a fresh code.", 410);
       }
-      if (claim.consumedAt) {
+      if (claim?.consumedAt) {
         throw new StoreCapacityError("This reward code has already been redeemed.");
       }
 
@@ -92,13 +98,16 @@ export function recordPointsEntry(cafeId: string, actor: Actor, entry: Entry) {
         select: { name: true, cost: true, description: true, conditions: true, photoUrl: true, expiresAt: true },
       });
       if (!reward) throw new StoreCapacityError("This reward is unavailable at this branch.");
-      if (!claim.cost.eq(reward.cost)) throw new StoreCapacityError("The reward changed. Ask the customer to open a fresh code.");
-      const consumedAt = new Date();
-      const consumed = await tx.pointsRewardClaim.updateMany({
-        where: { ...key, code: entry.claimCode, consumedAt: null, expiresAt: { gt: consumedAt } },
-        data: { consumedAt },
-      });
-      if (consumed.count !== 1) throw new StoreCapacityError("Ask the customer for a fresh reward code.", 410);
+      if (staffOnly && !reward.cost.eq(entry.expectedCost!)) throw new StoreCapacityError("Reward price changed. Reopen checkout.");
+      if (claim) {
+        if (!claim.cost.eq(reward.cost)) throw new StoreCapacityError("The reward changed. Ask the customer to open a fresh code.");
+        const consumedAt = new Date();
+        const consumed = await tx.pointsRewardClaim.updateMany({
+          where: { ...key, code: entry.claimCode, consumedAt: null, expiresAt: { gt: consumedAt } },
+          data: { consumedAt },
+        });
+        if (consumed.count !== 1) throw new StoreCapacityError("Ask the customer for a fresh reward code.", 410);
+      }
       details.rewardId = entry.rewardId;
       details.rewardName = reward.name;
       details.rewardSnapshot = { ...reward, cost: reward.cost.toFixed(), expiresAt: reward.expiresAt?.toISOString() ?? null };

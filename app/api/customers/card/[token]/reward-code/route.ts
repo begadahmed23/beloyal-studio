@@ -32,10 +32,11 @@ export async function POST(request: NextRequest, { params }: Context) {
 
     const identity = await prisma.customer.findFirst({
       where: { publicToken: token, cafe: { isActive: true, loyaltyMode: "POINTS" } },
-      select: { id: true, cafeId: true },
+      select: { id: true, cafeId: true, cafe:{select:{slug:true}} },
     });
     if (!identity) return json({ message: "Member not found." }, 404);
 
+    if (identity.cafe.slug === "rony-el-soury") return json({ message: "Ask reception to redeem your reward." }, 403);
     return await withStoreCapacity(identity.cafeId, async tx => {
       const now = new Date();
       const key = { cafeId: identity.cafeId, customerId: identity.id, rewardId: input.data.rewardId };

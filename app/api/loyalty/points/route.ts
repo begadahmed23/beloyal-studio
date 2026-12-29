@@ -61,6 +61,7 @@ export async function GET(request: NextRequest) {
   const checkout = request.nextUrl.searchParams.get("checkout") === "1";
   const rewardsOnly = request.nextUrl.searchParams.get("view") === "rewards";
   const claimCode = checkout ? request.headers.get("x-reward-code") : null;
+  if (claimCode && cafe.slug === "rony-el-soury") return json({ message: "Scan the membership QR instead." }, 400);
   const claim = claimCode && loyaltyTokenPattern.test(claimCode)
     ? await prisma.pointsRewardClaim.findFirst({
         where: { code: claimCode, cafeId },
@@ -266,7 +267,7 @@ export async function POST(request: NextRequest) {
       const rewardId = action.id ?? (await tx.pointsReward.create({ data: { ...data, cafeId } })).id;
       await tx.pointsRewardLocation.createMany({ data: locationIds.map(locationId => ({ cafeId, rewardId, locationId })) });
     });
-    if (action.action === "rate") scheduleBusinessWalletUpdate(cafeId);
+    if (action.action === "rate" || access.cafe.slug === "rony-el-soury") scheduleBusinessWalletUpdate(cafeId);
     return json({ ok: true });
   } catch (error) {
     if (error instanceof RecentPurchaseError) {

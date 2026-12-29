@@ -13,7 +13,8 @@ import Image from "next/image";
 import FireyCardFace from "@/components/loyalty/FireyCardFace";
 import { getDemoCafeCard } from "@/lib/business/demo-cafe-cards";
 import { fireyNashBrand } from "@/lib/business/points";
-import { ArrowUpRight, ChevronDown, Flame, Gift, MapPin, MessageCircle, QrCode, RefreshCw } from "lucide-react";
+import { useRef } from "react";
+import { LockKeyhole, ChevronRight, X, ArrowUpRight, ChevronDown, Flame, Gift, MapPin, MessageCircle, QrCode, RefreshCw } from "lucide-react";
 import { CardBrandHeader, CardStampStrip, cardFrame } from "@/components/loyalty/CardBrand";
 import { MB_VAPE_IVORY, MB_VAPE_WALNUT } from "@/lib/business/mb-vape";
 import AppleWalletButton from "./AppleWalletButton";
@@ -103,6 +104,49 @@ export type LoyaltyCardProps = {
   onRedeemReward: (reward: { id: string; name: string }) => void;
   onShowFeedback: () => void;
 };
+
+function SalonRewards({customer,arabic}:{customer:Customer; arabic:boolean}) {
+  const modal = useRef<HTMLDialogElement>(null);
+  const rewards = customer.rewards ?? [];
+  const count = rewards.filter(r=>r.remaining==="0").length;
+  const copy = (en:string, ar:string)=>arabic ? ar : en;
+  const unit = copy("points","نقطة");
+  return <>
+    <button id="rewards" type="button" aria-haspopup="dialog" onClick={()=>modal.current?.showModal()}
+      className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-[#c89b65] bg-[#522938] px-4 py-3 text-start text-[#fffcf7]">
+      <Gift className="text-[#ffda9f]" size={21}/>
+      <span className="min-w-0 flex-1 font-semibold">{copy("Your rewards","مكافآتك")}
+        {rewards[0] && <span className="mt-1 block wrap-anywhere text-xs font-normal text-[#ffedd2]"><bdi>{rewards[0].name}</bdi> · {rewards[0].cost} {unit}</span>}
+      </span>
+      <span className="text-sm text-[#ffda9f]">{count ? copy(count+" available",count+" متاحة") : copy("View all","عرض الكل")}</span>
+      <ChevronRight size={17} className="rtl:rotate-180"/>
+    </button>
+    <dialog ref={modal} aria-label={copy("Your rewards","مكافآتك")} className="m-auto max-h-[85dvh] w-[min(92vw,430px)] overflow-y-auto rounded-3xl border border-[#c89b65] bg-[#fffcf7] p-0 text-[#38242b] backdrop:bg-[#32142099] backdrop:backdrop-blur-sm">
+      <header className="sticky top-0 flex items-center justify-between border-b-2 border-[#c89b65] bg-[#522938] p-5 text-[#fffcf7]">
+        <div><h2 className="font-serif text-2xl">{copy("Your rewards","مكافآتك")}</h2>
+          <p className="mt-1 text-sm text-[#ffda9f]">{customer.pointsBalance ?? "0"} {unit}</p></div>
+        <button className="grid size-11 place-items-center rounded-full border border-white/40" type="button" aria-label={copy("Close","إغلاق")} onClick={()=>modal.current?.close()}><X size={20}/></button>
+      </header>
+      <div className="space-y-3 p-4">
+        <p className="text-sm leading-relaxed">{copy("Show your membership QR at reception and tell us which reward you’d like.","ورّي كود العضوية للاستقبال وقولي لهم عايزة تستبدلي أنهي مكافأة.")}</p>
+        {!rewards.length && <p>{copy("No rewards available yet.","لسه مفيش مكافآت.")}</p>}
+        {rewards.map(r=>{
+          const ready = r.remaining==="0";
+          return <article key={r.id} className="rounded-2xl border border-[#dec6a7] bg-white p-4">
+            <div className="flex items-center gap-3">
+              {ready ? <Gift size={19} className="shrink-0 text-[#853c53]"/> : <LockKeyhole size={17} className="shrink-0"/>}
+              <h3 dir="auto" className="min-w-0 flex-1 wrap-anywhere font-semibold">{r.name}</h3>
+              <span className="text-sm font-semibold text-[#853c53]">{r.cost} {unit}</span>
+            </div>
+            {r.description && <p dir="auto" className="mt-2 wrap-anywhere text-sm">{r.description}</p>}
+            <p className="mt-3 rounded-xl bg-[#f8ede7] px-3 py-2 text-sm font-medium text-[#63293e]">{ready ? copy("Available at reception","متاحة عند الاستقبال") : copy(r.remaining+" more points to unlock","فاضل "+r.remaining+" نقطة")}</p>
+            {r.conditions && <details className="mt-2 text-sm"><summary className="cursor-pointer">{copy("Conditions","الشروط")}</summary><p className="wrap-anywhere" dir="auto">{r.conditions}</p></details>}
+          </article>
+        })}
+      </div>
+    </dialog>
+  </>;
+}
 
 export default function LoyaltyCard(props: LoyaltyCardProps) {
   const { t, lang, dir } = useBeLoyalLanguage();
@@ -231,6 +275,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
           </button>
 
           </>}
+          {points && cafe.slug === "rony-el-soury" && <SalonRewards customer={customer} arabic={lang==="ar"}/>}
           {cafe.feedbackEnabled && (
             <button
               type="button"
@@ -251,7 +296,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
           )}
 
           {props.birthdayText && <BirthdayCustomerDisplay {...props} />}
-          {points && !!customer.rewards?.length && (
+          {points && cafe.slug !== "rony-el-soury" && !!customer.rewards?.length && (
             <section id="rewards" aria-labelledby="card-rewards" className="scroll-mt-4 space-y-4 border-t pt-5" style={{ borderColor: cardBorder }}>
               <header className="flex flex-wrap items-center justify-between gap-2">
                 <h2 id="card-rewards" className="text-2xl font-semibold tracking-tight">{copy("Your rewards", "مكافآتك")}</h2>

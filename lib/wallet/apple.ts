@@ -255,12 +255,13 @@ export async function createAppleWalletPass(
   }
   const logo = cut ? await cutHeader(phone) : jo ? await sharp(path.join(process.cwd(),"public/brands/jo/card.png")).resize(282,150,{fit:"contain",background:"#00000000"}).png().toBuffer() : bebo ? await beboHeader() : louran ? await renderLouranHeader() : firey ? await renderFireyWalletMark("wordmark", logoWidth * 3, logoHeight * 3) : gourmeal ? await renderGourmealWordmark(logoWidth * 3, logoHeight * 3, "left") : demoBrand ? await renderDemoCafeIcon(demoBrand, logoWidth * 3) : mbVape ? await renderMbVapeLogo(logoWidth * 3, logoHeight * 3, background) : customLogo ?? await sharp(icon)
     .resize(logoWidth * 3, logoHeight * 3).png().toBuffer();
+  const notificationIcon = rony ? await sharp(path.join(process.cwd(),"public/brands/rony-el-soury/notification.png")).resize(87,87).png().toBuffer() : icon;
   const stripHeight = medicationOnFront || (!points && vapeShop) ? 144 : 123;
   const locations = hybrid || member.marketingConsentAt === null ? [] : walletLocations(notificationSettings);
   const nearby = locations.length ? notificationSettings : null;
   const [icon1x, icon2x, logo1x, logo2x, strip1x, strip2x, signerCert, signerKey, wwdr] = await Promise.all([
-    sharp(icon).resize(iconSize, iconSize).png().toBuffer(),
-    sharp(icon).resize(iconSize * 2, iconSize * 2).png().toBuffer(),
+    sharp(notificationIcon).resize(iconSize, iconSize).png().toBuffer(),
+    sharp(notificationIcon).resize(iconSize * 2, iconSize * 2).png().toBuffer(),
     sharp(logo).resize(logoWidth, logoHeight).png().toBuffer(),
     sharp(logo).resize(logoWidth * 2, logoHeight * 2).png().toBuffer(),
     sharp(strip).resize(375, stripHeight).png().toBuffer(),
@@ -268,7 +269,7 @@ export async function createAppleWalletPass(
     credential("CERT", passType), credential("KEY", passType), credential("WWDR"),
   ]);
   const pass = new PKPass(
-    { "icon.png": icon1x, "icon@2x.png": icon2x, "icon@3x.png": icon,
+    { "icon.png": icon1x, "icon@2x.png": icon2x, "icon@3x.png": notificationIcon,
       "logo.png": logo1x, "logo@2x.png": logo2x, "logo@3x.png": logo,
       "strip.png": strip1x, "strip@2x.png": strip2x, "strip@3x.png": strip },
     { signerCert, signerKey, wwdr, signerKeyPassphrase: walletKeyPassphrase(passType) },
@@ -352,10 +353,11 @@ export async function createAppleWalletPass(
       const salon = await prisma.cafe.findUniqueOrThrow({
         where: { slug: cafe.slug },
         select: { pointsPerHundred: true, pointsRewards: {
-          where: { enabled: true, archivedAt: null, OR: [{expiresAt:null},{expiresAt:{gt:new Date()}}] },
-          orderBy: {cost:"asc"}, take: 1, select: {cost:true}
+          where: { enabled: true, archivedAt: null, locations:{some:{location:{archivedAt:null}}}, OR: [{expiresAt:null},{expiresAt:{gt:new Date()}}] },
+          orderBy: {cost:"asc"}, take: 20, select: {cost:true,name:true}
         }}
       });
+      if (salon.pointsRewards.length) pass.backFields.push({key:"salon-gifts",label:"SALON REWARDS",value:salon.pointsRewards.map(r=>r.name+" · "+r.cost.toString()+" points").join("\n")});
       const cost = salon.pointsRewards[0]?.cost;
       const remaining = cost?.minus(typeof member.pointsBalance === "string" ? member.pointsBalance : member.pointsBalance?.toFixed() ?? "0");
       pass.secondaryFields.push(remaining
@@ -395,8 +397,8 @@ export async function createAppleWalletPass(
     value: privatePharmacy.missingMedications.join("\n"),
   });
   pass.backFields.push(
-    { key: "progress", label: points ? "View rewards & get a reward QR" : "Live stamps & rewards", value: cardUrl },
-    { key: "instructions", label: "How to use", value: medicationOnFront ? "Show this loyalty QR at the pharmacy to record your visit." : points ? "Show your membership QR to earn points. To redeem, open the rewards link, choose a reward and show its timed QR to the cashier." : "Show this QR code at checkout. Open your online card for your current stamps and rewards." },
+    { key: "progress", label: rony ? "Your salon card & rewards" : points ? "View rewards & get a reward QR" : "Live stamps & rewards", value: cardUrl },
+    { key: "instructions", label: "How to use", value: rony ? "Show your membership QR at reception to earn points or redeem a reward." : medicationOnFront ? "Show this loyalty QR at the pharmacy to record your visit." : points ? "Show your membership QR to earn points. To redeem, open the rewards link, choose a reward and show its timed QR to the cashier." : "Show this QR code at checkout. Open your online card for your current stamps and rewards." },
     { key: "provider", label: "Powered by", value: "BeLoyal" },
   );
   // The QR contains only the existing opaque loyalty token, never medication data.

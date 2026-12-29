@@ -33,6 +33,8 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
   const [branch, setBranch] = useState("");
   const [claimExpired, setClaimExpired] = useState(false);
   const [recent, setRecent] = useState<{ id: string; amount: string; points: string } | null>(null);
+  const salon = cafe.slug === "rony-el-soury";
+  const [gift, setGift] = useState("");
   const [refund, setRefund] = useState(false);
   const [purchaseId, setPurchaseId] = useState("");
   const [reason, setReason] = useState("");
@@ -73,9 +75,9 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
   const locationId = branch || data?.locations[0]?.id || "";
   const rewards = data?.rewards.filter(item =>
     item.locations.some(itemLocation => itemLocation.locationId === locationId)) ?? [];
-  const rewardId = data?.claim?.rewardId;
+  const rewardId = salon ? gift : data?.claim?.rewardId;
   const selected = rewards.find(item => item.id === rewardId);
-  const redeem = Boolean(claimCode);
+  const redeem = Boolean(claimCode || gift);
   const purchase = data?.refundOptions?.find(row => row.id === purchaseId);
   const field = "mt-1 min-h-12 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-base";
   const affordable = selected && !!member && Number(selected.cost) <= Number(member.pointsBalance);
@@ -97,7 +99,7 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
     setError("");
     const details = {
       customerId: member.id, locationId,
-      ...(refund ? { kind: "REFUND", purchaseId, amount: review, reason: reason.trim() } : redeem ? { kind: "REDEMPTION", rewardId, claimCode }
+      ...(refund ? { kind: "REFUND", purchaseId, amount: review, reason: reason.trim() } : redeem ? { kind: "REDEMPTION", rewardId, claimCode, ...(salon && {expectedCost:String(selected?.cost),expectedBalance:String(member.pointsBalance)}) }
         : { kind: "PURCHASE", amount, ...(recent && { confirmPurchaseId: recent.id }) }),
     };
     const payload = JSON.stringify(details);
@@ -139,6 +141,19 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
         unit, refund, requiresAmount: !redeem && !recent && !review && (!refund || !!purchase), allowed: (!refund || !!purchase) && !claimExpired && !!member && !!locationId && (!redeem || !!affordable),
         rate: refund ? undefined : data?.rate, onConfirm: amount => void submit(recent?.amount ?? amount),
         controls: member && <div className="mb-4 space-y-3">
+          {salon && !refund && !recent && !claimCode && rewards.length > 0 && <fieldset disabled={busy} className="space-y-2">
+            <legend className="mb-2 font-semibold">{copy("Salon rewards", "مكافآت الصالون")}</legend>
+            {rewards.map(item => {
+              const locked = Number(item.cost) > Number(member.pointsBalance);
+              return <button type="button" key={item.id} disabled={locked} aria-pressed={gift===item.id}
+                onClick={()=>{setGift(gift===item.id ? "" : item.id);setError("")}}
+                className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-[#c89b65] bg-[#fffcf7] px-3 py-2 text-start text-sm text-[#522938] aria-pressed:bg-[#522938] aria-pressed:text-white disabled:opacity-60">
+                <bdi className="wrap-anywhere">{item.name}</bdi>
+                <span>{item.cost} {unit} · {locked ? copy("Locked","غير متاحة") : gift===item.id ? copy("Cancel","إلغاء") : copy("Redeem","استبدال")}</span>
+              </button>
+            })}
+            {selected && <p role="status" className="text-sm">{copy("Balance after redemption","الرصيد بعد الاستبدال")} · {Number((Number(member.pointsBalance)-Number(selected.cost)).toFixed(6))} {unit}</p>}
+          </fieldset>}
           {data?.refundOptions && !redeem && !recent && !review && (
             <div className="grid grid-cols-2 gap-1 rounded-xl border border-border p-1">
               {[false,true].map(mode => <button key={String(mode)} type="button" aria-pressed={refund === mode}

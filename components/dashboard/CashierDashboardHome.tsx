@@ -27,7 +27,7 @@ type SummaryResponse = {
 };
 
 export default function CashierDashboardHome() {
-  const { t } = useBeLoyalLanguage();
+  const { t, arabic } = useBeLoyalLanguage();
   const { cafe, theme } = useCafeTheme();
   const isBarbershop =
     cafe.businessType === "BARBERSHOP";
@@ -85,7 +85,7 @@ export default function CashierDashboardHome() {
     {
       label: isBarbershop ? t("View clients") : t("View members"),
       helper: cafe.loyaltyMode === "POINTS"
-        ? t("Record purchases. Scan the timed reward QR to redeem.")
+        ? cafe.slug === "rony-el-soury" ? (arabic ? "امسح كارت العضوية لتسجيل المشتريات أو استبدال المكافآت." : "Scan a membership card to record purchases or redeem rewards.") : t("Record purchases. Scan the timed reward QR to redeem.")
         : isBarbershop
         ? t("Search clients, record visits, and redeem rewards")
         : t("Search members, add stamps, and redeem rewards"),

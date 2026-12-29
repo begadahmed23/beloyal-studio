@@ -13,7 +13,7 @@ type Location = { id: string; name: string };
 
 export default function StoreLocations() {
   const { t } = useBeLoyalLanguage();
-  const { theme } = useCafeTheme();
+  const { theme, cafe } = useCafeTheme();
   const [locations, setLocations] = useState<Location[] | null>(null);
   const [storeLimit, setStoreLimit] = useState<number | null>(null);
   const [locationId, setLocationId] = useState("");
@@ -67,7 +67,8 @@ export default function StoreLocations() {
     }
   }
 
-  const location = locations?.find(item => item.id === locationId);
+  const singleSalon = cafe.slug === "rony-el-soury" && locations?.length === 1;
+  const location = singleSalon ? locations[0] : locations?.find(item => item.id === locationId);
   const fieldStyle = { borderColor: theme.border, background: theme.surfaceRaised, color: theme.textPrimary };
 
   async function removeLocation() {
@@ -123,7 +124,8 @@ export default function StoreLocations() {
               {t("Add store")}
             </ActionButton>
           </form>}
-          {locations.length > 0 && (
+          {singleSalon && <p className="font-semibold">{locations[0].name}</p>}
+          {!singleSalon && locations.length > 0 && (
             <label className="grid max-w-sm gap-1 text-sm">
               {t("Store QR and NFC link")}
               <select className="min-h-11 rounded-xl border px-3" style={fieldStyle}

@@ -103,7 +103,7 @@ export function googleWalletObject(member: WalletMember, settings?: GoogleLocati
     ...(heroImage ? { heroImage } : {}),
     merchantLocations: member.marketingConsentAt ? walletLocations(settings).map(({ latitude, longitude }) => ({ latitude, longitude })) : [],
     textModulesData: points ? [
-      { id: "checkout", header: "AT CHECKOUT", body: "Show your membership QR to earn points. Open View rewards below to get a timed reward QR." },
+      { id: "checkout", header: "AT CHECKOUT", body: member.cafe.slug==="rony-el-soury" ? "Show your membership QR at reception to earn points or redeem a reward." : "Show your membership QR to earn points. Open View rewards below to get a timed reward QR." },
     ] : [
       { id: "reward", header: "YOUR REWARD", body: demoBrand?.id === "loretto" ? displayWalletReward(getRewardName(member.cafe)) : getRewardName(member.cafe) },
       ...(mbVape ? [{ id: "progress", header: "STAMPS", body: progress }] : []),
@@ -126,7 +126,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
   const site = process.env.GOOGLE_WALLET_SITE_URL!;
   const firey = cafe.slug === fireyNashBrand.slug;
   const oja = cafe.slug === "oja" && cafe.loyaltyMode === "HYBRID";
-  if(cafe.slug==="rony-el-soury") logo=new URL("/brands/rony-el-soury/icon.png",site);
+  if(cafe.slug==="rony-el-soury") logo=new URL("/brands/rony-el-soury/notification.png",site);
   if(cafe.slug==="luxurious-phone")logo=new URL("/brands/luxurious-phone/icon.webp",site);
   if(cafe.slug==="cut-n-shave")logo=new URL("/brands/cut-n-shave/logo.webp",site);
   if(oja || cafe.logoUrl==="/brands/oja/logo.jpg")logo=new URL("/brands/oja/logo.jpg",site);
@@ -213,6 +213,14 @@ export function hybridGoogleFields(h:{title:string,label:string,value:string,det
 }
 async function currentObject(member:WalletMember,settings?:GoogleLocation){
  const object=googleWalletObject(member,settings)
+ if(member.cafe.slug==="rony-el-soury"){
+   const {prisma}=await import("@/lib/prisma")
+   const gifts=await prisma.pointsReward.findMany({
+     where:{cafe:{slug:member.cafe.slug},enabled:true,archivedAt:null,locations:{some:{location:{archivedAt:null}}},OR:[{expiresAt:null},{expiresAt:{gt:new Date()}}]},
+     orderBy:{cost:"asc"},take:8,select:{name:true,cost:true}
+   })
+   return {...object,textModulesData:[...object.textModulesData,...gifts.map((gift,i)=>({id:"salon-"+i,header:gift.name,body:gift.cost.toString()+" points"}))]}
+ }
  if(member.cafe.loyaltyMode!=="HYBRID")return object
  const data=await (await import("@/lib/hybrid/store")).walletData(member.id)
  const base={...object,...hybridGoogleFields(data),merchantLocations:[]};

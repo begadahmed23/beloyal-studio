@@ -153,6 +153,7 @@ export default function PointsDashboard({ view }: { view: "rewards" | "overview"
   const buy = data.totals.find(row => row.kind === "PURCHASE");
   const redeem = data.totals.find(row => row.kind === "REDEMPTION");
   const refund = data.totals.find(row => row.kind === "REFUND");
+  const salon = cafe.slug === "rony-el-soury";
   const firey = cafe.slug === fireyNashBrand.slug;
   const unit = firey ? copy("Flames", "لهب") : copy("Points", "نقاط");
   const locale = arabic ? "ar-EG" : "en-EG";
@@ -219,9 +220,11 @@ export default function PointsDashboard({ view }: { view: "rewards" | "overview"
               <label className="grid min-w-0 gap-1 text-sm">{copy("Item name", "اسم العنصر")}<input className={control} name="name" defaultValue={editing?.name} maxLength={100} required /></label>
               <label className="grid min-w-0 gap-1 text-sm">{copy(firey ? "Flames needed to redeem" : "Points needed to redeem", firey ? "اللهب المطلوب للاستبدال" : "النقاط المطلوبة للاستبدال")}<input className={control} name="cost" defaultValue={editing?.cost} inputMode="decimal" required /></label>
               </div>
+              {!salon && <>
               {editing?.photoUrl && <Image src={editing.photoUrl} alt={editing.name} unoptimized width={120} height={90} className="h-24 w-32 rounded-xl object-contain"/>}
               <label className="grid min-w-0 gap-1 text-sm">{copy("Upload reward photo", "ارفع صورة المكافأة")}<input className={`${control} file:me-2 file:max-w-full file:text-sm`} name="photo" type="file" accept="image/png,image/jpeg,image/webp" /></label>
               {editing?.photoUrl && <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="removePhoto" /> {copy("Remove photo", "احذف الصورة")}</label>}
+              </>}
               <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <label className="grid min-w-0 gap-1 text-sm">{copy("Description", "الوصف")}<textarea className={`${control} min-h-24 resize-y`} name="description" defaultValue={editing?.description ?? ""} maxLength={600} /></label>
               <label className="grid min-w-0 gap-1 text-sm">{copy("Conditions", "الشروط")}<textarea className={`${control} min-h-24 resize-y`} name="conditions" defaultValue={editing?.conditions ?? ""} maxLength={1000} /></label>
@@ -260,14 +263,14 @@ export default function PointsDashboard({ view }: { view: "rewards" | "overview"
         </details>
         <div className="grid min-w-0 gap-3 lg:grid-cols-2">
           {loading && <SkeletonGroup label={copy("Loading rewards…", "جارٍ تحميل المكافآت…")}><SkeletonRows /></SkeletonGroup>}
-          {!loading && !data.rewards.length && !reward && <p className="py-3 text-sm text-muted-foreground">{copy("Add your first item with a photo and a redemption cost.", "أضف أول عنصر مع صورته وتكلفة استبداله.")}</p>}
+          {!loading && !data.rewards.length && !reward && <p className="py-3 text-sm text-muted-foreground">{salon ? copy("Add a salon reward and its points cost.","أضيفي مكافأة وحددي عدد النقاط.") : copy("Add your first item with a photo and a redemption cost.", "أضف أول عنصر مع صورته وتكلفة استبداله.")}</p>}
           {data.rewards.map(item => {
             const expired = !!item.expiresAt && Date.parse(item.expiresAt) <= (data.loadedAt ?? 0);
             const branches = data.locations.filter(branch => item.locations.some(link => link.locationId === branch.id));
             const active = item.enabled && !expired && branches.length > 0;
             return <article key={item.id} className="min-w-0 rounded-2xl border border-border p-3 sm:p-4">
               <div className="flex items-center gap-3">
-                {item.photoUrl ? <Image src={item.photoUrl} alt="" unoptimized width={96} height={96} className="size-16 shrink-0 rounded-xl bg-secondary object-contain sm:size-20"/> :
+                {!salon && item.photoUrl ? <Image src={item.photoUrl} alt="" unoptimized width={96} height={96} className="size-16 shrink-0 rounded-xl bg-secondary object-contain sm:size-20"/> :
                   <div className="grid size-16 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Gift/></div>}
                 <div className="min-w-0"><h3 className="wrap-anywhere font-semibold">{item.name}</h3>
                   <p className="text-sm font-semibold text-primary">{item.cost} {unit}</p>
