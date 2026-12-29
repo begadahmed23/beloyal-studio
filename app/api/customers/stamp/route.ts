@@ -16,6 +16,8 @@ import { isSpendingTrackingEnabled } from "@/lib/business/spending-tracking";
 export const maxDuration = 120;
 
 const MAX_REQUEST_BODY_BYTES = 500;
+import { isJordan } from "@/lib/business/jordan";
+
 const MAX_TRANSACTION_ATTEMPTS = 3;
 
 const requestSchema = z
@@ -23,6 +25,7 @@ const requestSchema = z
     id: z.string().trim().min(1).max(100).optional(),
     token: z.string().trim().max(100).optional(),
     pharmacyVisit: pharmacyVisitInput.optional(),
+    purchaseItem: z.string().trim().min(1).max(120).regex(/^[^\p{Cc}\u202a-\u202e\u2066-\u2069]+$/u).optional(),
     purchaseAmount: z.number().finite().nonnegative().max(9999999999.99).refine(v => Math.round(v * 100) === v * 100 || Math.abs(Math.round(v * 100) - v * 100) < 0.000001, "Up to two decimal places allowed").nullable().optional(),
   })
   .strict()
@@ -208,6 +211,11 @@ export async function POST(request: NextRequest) {
     }
     const purchaseAmount = spendingEnabled && validationResult.data.purchaseAmount !== undefined
       ? validationResult.data.purchaseAmount : null;
+
+    const { purchaseItem } = validationResult.data;
+    if (isJordan(authData.cafe.slug) ? Boolean(purchaseItem) !== (purchaseAmount !== null) : purchaseItem !== undefined) {
+      return jsonResponse({ message: "Check the purchase amount and item." }, 400);
+    }
 
     const customerId =
       validationResult.data.id?.trim() ?? "";
@@ -401,7 +409,7 @@ export async function POST(request: NextRequest) {
                   locationId: authData.isCashier ? authData.user.cashierLocationId : null,
                   type: "ADD",
                   ...(spendingEnabled && purchaseAmount !== null ? { purchaseAmount: new Prisma.Decimal(purchaseAmount.toFixed(2)) } : {}),
-                  description: isBarbershop
+                  description: purchaseItem ? "Purchase: " + purchaseItem : isBarbershop
                     ? "Barbershop visit recorded"
                     : "Stamp added",
                 },

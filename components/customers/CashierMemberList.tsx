@@ -155,6 +155,7 @@ export default function CashierMemberList() {
     purchaseAmount?: number | null,
     pharmacyVisit?: PharmacyVisitInput,
     milestone=false,
+    purchaseItem?: string,
   ) {
     if (requests.current.has(memberId) || (operation === "stamp" && stampConfirmation.isActive(memberId))) return;
     requests.current.add(memberId);
@@ -172,7 +173,8 @@ export default function CashierMemberList() {
         },
         body: JSON.stringify({
           id: memberId, ...(milestone && {milestone:true}),
-          ...(pharmacyVisit ? { pharmacyVisit } : {}),
+          ...(purchaseItem ? { purchaseItem } : {}),
+            ...(pharmacyVisit ? { pharmacyVisit } : {}),
           ...(operation === "stamp" && spendingEnabled ? { purchaseAmount: purchaseAmount ?? null } : {}),
         }),
       });
@@ -540,9 +542,9 @@ export default function CashierMemberList() {
           submitting={confirming}
           error={actions[pendingMember.id]?.status === "error" ? actions[pendingMember.id]?.text : undefined}
           pharmacyMember={{ id: pendingMember.id }}
-          onConfirm={(amount, visit) => {
+          onConfirm={(amount, visit, purchaseItem) => {
             setConfirming(true);
-            void runAction(pendingMember.id, "stamp", amount, visit).finally(() => setConfirming(false));
+            void runAction(pendingMember.id, "stamp", amount, visit, false, purchaseItem).finally(() => setConfirming(false));
           }}
           onCancel={() => { if (!confirming) { setPendingMember(null); setPendingOperation(null); } }}
         />

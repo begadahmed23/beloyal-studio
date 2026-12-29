@@ -72,7 +72,7 @@ function CafeDashboardHome({ missingMedications }: { missingMedications?: ReactN
       </header>
       <nav className="grid grid-cols-2 gap-2 md:grid-cols-3">
         <Link href="/dashboard/scanner/phone" className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-2 text-sm font-semibold text-primary-foreground">
-          <ScanLine size={17}/>{arabic ? "مسح الكارت" : "Scan card"}
+          <ScanLine size={17}/>{arabic ? (cafe.slug === "cut-n-shave" || cafe.slug === "luxurious-phone" ? "مسح البطاقة" : "مسح الكارت") : "Scan card"}
         </Link>
         <Link href="/dashboard/members" className="flex min-h-12 items-center justify-center gap-2 rounded-xl border bg-card px-2 text-sm font-semibold">
           <Users size={17}/>{arabic ? "الأعضاء" : "Manage members"}

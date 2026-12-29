@@ -1,4 +1,6 @@
 "use client";
+import { JordanLanguage } from "@/components/language/LanguageToggle";
+import { isJordan as usesJordanArabic } from "@/lib/business/jordan";
 
 import { isJo } from "@/lib/business/jo";
 import { isBebo } from "@/lib/business/bebo";
@@ -1420,6 +1422,7 @@ const visibleStamps = rewardReady
       .toUpperCase() || "B";
 
   return (
+    <JordanLanguage.Provider value={usesJordanArabic(customer.cafe.slug)}>
     <main
       className={`${loyaltyCardPageClass} transition-colors duration-700`}
       style={{
@@ -2008,5 +2011,6 @@ const visibleStamps = rewardReady
         </FeedbackDialog>
       ) : null}
     </main>
+    </JordanLanguage.Provider>
   );
 }

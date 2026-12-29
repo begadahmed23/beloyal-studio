@@ -287,7 +287,7 @@ export default function MemberCard({
     }
   }
 
-  async function addStamp(amount: number | null = null, pharmacyVisit?: PharmacyVisitInput) {
+  async function addStamp(amount: number | null = null, pharmacyVisit?: PharmacyVisitInput, purchaseItem?: string) {
     if (requestInFlight.current || rewardReady || stampConfirmation.isActive(customer.id)) {
       return;
     }
@@ -309,6 +309,7 @@ export default function MemberCard({
           body: JSON.stringify({
             id: customer.id,
             ...(spendingEnabled ? { purchaseAmount: amount } : {}),
+            ...(purchaseItem ? { purchaseItem } : {}),
             ...(pharmacyVisit ? { pharmacyVisit } : {}),
           }),
         },
@@ -1141,7 +1142,7 @@ export default function MemberCard({
               submitting={pendingAction === "stamp"}
               onCancel={() => setPurchaseOpen(false)}
               pharmacyMember={{ id: customer.id }}
-              onConfirm={(amount, visit) => { setPurchaseOpen(false); void addStamp(amount, visit); }}
+              onConfirm={(amount, visit, purchaseItem) => { setPurchaseOpen(false); void addStamp(amount, visit, purchaseItem); }}
             />
           )}
         </DialogContent>

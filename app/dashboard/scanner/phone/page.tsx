@@ -136,7 +136,7 @@ function LegacyScanner(){
   const [error, setError] = useState("");
 
   const processScan = useCallback(
-    async (decodedText: string, confirmed = false, amount: number | null = null, pharmacyVisit?: PharmacyVisitInput) => {
+    async (decodedText: string, confirmed = false, amount: number | null = null, pharmacyVisit?: PharmacyVisitInput, purchaseItem?: string) => {
       const cleanedValue = decodedText.trim();
       const now = Date.now();
 
@@ -186,6 +186,7 @@ function LegacyScanner(){
             body: JSON.stringify({
               token: cleanedValue,
               ...(spendingEnabled ? { purchaseAmount: amount } : {}),
+            ...(purchaseItem ? { purchaseItem } : {}),
             ...(pharmacyVisit ? { pharmacyVisit } : {}),
             }),
           }
@@ -442,7 +443,7 @@ function LegacyScanner(){
             playSuccessSound();
             resetTimeoutRef.current = setTimeout(resumeCheckout, RESULT_DISPLAY_TIME);
           }} />
-        : <PurchaseConfirmation pharmacyMember={{ token: pendingToken }} onConfirm={(amount, visit) => { processingRef.current = false; void processScan(pendingToken, true, amount, visit); }} onCancel={resumeCheckout} />)}
+        : <PurchaseConfirmation pharmacyMember={{ token: pendingToken }} onConfirm={(amount, visit, purchaseItem) => { processingRef.current = false; void processScan(pendingToken, true, amount, visit, purchaseItem); }} onCancel={resumeCheckout} />)}
       <Link
         href="/dashboard/scanner"
         prefetch={false}

@@ -1,4 +1,6 @@
 "use client";
+import { JordanLanguage } from "@/components/language/LanguageToggle";
+import { isJordan as usesJordanArabic } from "@/lib/business/jordan";
 import type { BusinessType, LoyaltyMode, RestaurantCategory } from "@prisma/client";
 
 import {
@@ -350,7 +352,7 @@ export default function CafeThemeProvider({
 
   return (
     <CafeThemeContext.Provider value={contextValue}>
-      {children}
+      <JordanLanguage.Provider value={usesJordanArabic(currentCafe.slug)}>{children}</JordanLanguage.Provider>
     </CafeThemeContext.Provider>
   );
 }

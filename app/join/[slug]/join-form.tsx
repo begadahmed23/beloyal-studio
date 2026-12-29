@@ -60,7 +60,7 @@ export default function JoinForm({
   rewardTarget,
   stampRewards, rewardName,
 }: JoinFormProps) {
-  const { t, dir, lang, arabic } = useBeLoyalLanguage();
+  const { t, dir, lang, arabic } = useBeLoyalLanguage(cafeSlug);
   const router = useRouter();
   const barberCopy = cafeSlug==="cut-n-shave" || isJo({businessType,slug:cafeSlug}) || isBebo({ businessType, slug: cafeSlug });
   const standardSteps = !hybrid && (guidedJoin || (businessType === "BARBERSHOP" && !pointsMode));
@@ -305,7 +305,7 @@ export default function JoinForm({
   };
 
   const questions=standardSteps
-    ? arabic ? ["اسمك إيه؟","نتواصل معاك إزاي؟","عيد ميلادك إمتى؟","بياناتك صح؟"]
+    ? arabic && jordan ? ["شو اسمك؟","شو رقم موبايلك؟","إمتى عيد ميلادك؟","معلوماتك صح؟"] : arabic ? ["اسمك إيه؟","نتواصل معاك إزاي؟","عيد ميلادك إمتى؟","بياناتك صح؟"]
       : ["What’s your name?","What’s your number?","When’s your birthday?","Does this look right?"]
     : arabic
     ? ["اسمك إيه؟","نتواصل معاكي إزاي؟","عيد ميلادك إمتى؟","معاكي كود دعوة؟","كل حاجة تمام؟"]
@@ -316,7 +316,7 @@ export default function JoinForm({
           <div className="oja-ornament"><SymbolIcon size={27} strokeWidth={1.6}/><Sparkles size={17}/></div>
           <h2 id="oja-question" tabIndex={-1}>{guided?questions[step]:t("Open your existing card")}</h2>
           {!guided && <p>{t("Enter the phone number you used to create your card.")}</p>}
-          {guided && step===2 && <p>{medicationConsentRequired ? (arabic ? "بنستخدم تاريخ الميلاد للتأكد من السن قبل الموافقة على متابعة الأدوية." : "We check your age before you consent to medication tracking.") : arabic?(standardSteps?"علشان نحتفل بعيد ميلادك.":"علشان نحتفل معاكي في عيد ميلادك."):"So we can celebrate your special day."}</p>}
+          {guided && step===2 && <p>{medicationConsentRequired ? (arabic ? "بنستخدم تاريخ الميلاد للتأكد من السن قبل الموافقة على متابعة الأدوية." : "We check your age before you consent to medication tracking.") : arabic?(jordan?"عشان نحتفل معك بعيد ميلادك.":standardSteps?"علشان نحتفل بعيد ميلادك.":"علشان نحتفل معاكي في عيد ميلادك."):"So we can celebrate your special day."}</p>}
           {guided && !standardSteps && step===3 && <p>{arabic?"اكتبي الكود أو الصقيه هنا.":"Type or paste the code below."}</p>}
         </div>}
         {mode === "join" && (!guided || step===0) && (
@@ -429,7 +429,7 @@ export default function JoinForm({
           </div>
         )}
 
-        {guided && step===1 && <p className="oja-contact">{jordan ? (arabic ? "أدخل رقم الموبايل كاملاً مع الصفر الأول أو الصق الرقم مع رمز الأردن ‎+962." : "Start with 07 or paste your full +962 number.") : t("Your phone number is required to reopen your card later.")}</p>}
+        {guided && step===1 && <p className="oja-contact">{jordan ? (arabic ? "اكتب رقمك من 07 أو الصقه مع رمز الأردن ‎+962." : "Start with 07 or paste your full +962 number.") : t("Your phone number is required to reopen your card later.")}</p>}
         {guided && step===2 && (
           <label className="oja-birthday">
             <CalendarDays size={21} aria-hidden/>
@@ -559,7 +559,7 @@ export default function JoinForm({
         >
           {cardReady ? <Check size={18} aria-hidden /> : isSubmitting ? <LoaderCircle size={18} aria-hidden className="motion-safe:animate-spin" /> : null}
           <span aria-live="polite">{cardReady
-            ? arabic ? "الكارت جاهز" : "Card ready"
+            ? arabic ? jordan ? "بطاقتك جاهزة" : "الكارت جاهز" : "Card ready"
             : isSubmitting
             ? mode === "join"
               ? t("Creating your card...")
@@ -606,7 +606,7 @@ export default function JoinForm({
             className="text-center text-xs leading-5"
             style={{ color: theme.textMuted }}
           >
-            {arabic ? <>سجّلت من غير رقم موبايل؟ اطلب رابط الكارت من <bdi>{cafeName}</bdi>.</> : <>Signed up without a phone number? Ask {cafeName} for your card link.</>}
+            {arabic ? <>{jordan ? "سجّلت بدون رقم موبايل؟ اطلب رابط البطاقة من" : "سجّلت من غير رقم موبايل؟ اطلب رابط الكارت من"} <bdi>{cafeName}</bdi>.</> : <>Signed up without a phone number? Ask {cafeName} for your card link.</>}
           </p>
         )}
       </form>
@@ -623,10 +623,10 @@ export default function JoinForm({
       </div>}
       {stampRewards && standardSteps && !pointsMode && <div className="text-center">
         {jordan ? <>
-        <p className="mb-4 mt-2 text-sm text-[#ecdbbb]">{cafeSlug==="luxurious-phone" ? (arabic?"ختم واحد لكل زيارة مدفوعة.":"Earn one stamp per paid visit.") : arabic?"كل حلاقة مدفوعة بتضيف ختم لبطاقتك.":"Earn one stamp with each paid haircut."}</p>
+        <p className="mb-4 mt-2 text-sm text-[#ecdbbb]">{cafeSlug==="luxurious-phone" ? (arabic?"مع كل زيارة مدفوعة بتحصل على ختم.":"Earn one stamp per paid visit.") : arabic?"مع كل حلاقة مدفوعة بتحصل على ختم.":"Earn one stamp with each paid haircut."}</p>
         <CutRewards {...stampRewards} target={loyaltyTarget} arabic={arabic}/>
         </> : <>
-          <p className="mb-3 text-sm">{arabic?"ختم واحد لكل زيارة مدفوعة.":"Earn one stamp per paid visit."}</p>
+          <p className="mb-3 text-sm">{arabic?"مع كل زيارة مدفوعة بتحصل على ختم.":"Earn one stamp per paid visit."}</p>
           <dl className="divide-y divide-current/20 border-y border-current/20 text-start">
             {[stampRewards.reward,stampRewards.final].map((name,i)=>
               <div key={i} className="flex items-baseline gap-4 py-3">
@@ -647,9 +647,9 @@ export default function JoinForm({
       {club && <Welcome name={cafeName} {...club} arabic={arabic}/>}
       {oja ? <div className="oja-start">
         <button type="button" onClick={()=>{changeMode("join");modal.current?.showModal()}}>
-          {step ? (arabic?(standardSteps?"كمّل التسجيل":"كمّلي التسجيل"):"Continue signup") : barberCopy ? (arabic ? "سجّل دلوقتي" : "Get my card") : t("Create a card")} <ArrowRight size={19} className="rtl:rotate-180"/>
+          {step ? (arabic?(standardSteps?"كمّل التسجيل":"كمّلي التسجيل"):"Continue signup") : barberCopy ? (arabic ? jordan ? "سجّل هلا" : "سجّل دلوقتي" : "Get my card") : t("Create a card")} <ArrowRight size={19} className="rtl:rotate-180"/>
         </button>
-        <button type="button" onClick={()=>{changeMode("recover");modal.current?.showModal()}}>{barberCopy ? (arabic ? "عندي كارت" : "I already have a card") : t("I have a card")}</button>
+        <button type="button" onClick={()=>{changeMode("recover");modal.current?.showModal()}}>{barberCopy ? (arabic ? jordan ? "عندي بطاقة" : "عندي كارت" : "I already have a card") : t("I have a card")}</button>
       </div> : <div
         className="grid grid-cols-2 rounded-2xl border p-1"
         style={{
@@ -689,7 +689,7 @@ export default function JoinForm({
               mode === "recover"
                 ? theme.buttonText : theme.textMuted,
           }}
-        >{barberCopy ? (arabic ? "عندي كارت" : "I already have a card") : t("I have a card")}</button>
+        >{barberCopy ? (arabic ? jordan ? "عندي بطاقة" : "عندي كارت" : "I already have a card") : t("I have a card")}</button>
       </div>}
 
       {oja ? null : club ? <p className="my-5 text-sm">{mode==="recover" && t("Enter the phone number you used to create your card.")}</p> : <div className="mb-6 mt-5">

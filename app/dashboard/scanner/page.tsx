@@ -200,7 +200,7 @@ function LegacyScanner(){
     submitScan(value);
   }, AUTO_SCAN_DELAY);
 }
-  async function submitScan(value: string, confirmed = false, amount: number | null = null, pharmacyVisit?: PharmacyVisitInput) {
+  async function submitScan(value: string, confirmed = false, amount: number | null = null, pharmacyVisit?: PharmacyVisitInput, purchaseItem?: string) {
     const cleanedValue = value.trim();
     const now = Date.now();
 
@@ -259,6 +259,7 @@ if (autoScanTimeoutRef.current) {
           body: JSON.stringify({
             token: cleanedValue,
             ...(spendingEnabled ? { purchaseAmount: amount } : {}),
+            ...(purchaseItem ? { purchaseItem } : {}),
             ...(pharmacyVisit ? { pharmacyVisit } : {}),
           }),
         }
@@ -351,7 +352,7 @@ playSuccessSound();
             playSuccessSound();
             resetTimeoutRef.current = setTimeout(resetScanner, RESET_DELAY);
           }} />
-        : <PurchaseConfirmation pharmacyMember={{ token: pendingToken }} onConfirm={(amount, visit) => { void submitScan(pendingToken, true, amount, visit); }} onCancel={resetScanner} />
+        : <PurchaseConfirmation pharmacyMember={{ token: pendingToken }} onConfirm={(amount, visit, purchaseItem) => { void submitScan(pendingToken, true, amount, visit, purchaseItem); }} onCancel={resetScanner} />
       )}
 
       <form
