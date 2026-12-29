@@ -357,7 +357,7 @@ export async function createAppleWalletPass(
           orderBy: {cost:"asc"}, take: 20, select: {cost:true,name:true}
         }}
       });
-      pass.backFields.push({key:"salon-location",label:"SAN STEFANO · DIRECTIONS",value:"https://maps.app.goo.gl/arCTdXuV8PtP3VgL6"});
+      pass.backFields.push({key:"salon-location",label:"ZEZINIA · DIRECTIONS",value:"https://maps.app.goo.gl/arCTdXuV8PtP3VgL6"});
       if (salon.pointsRewards.length) pass.backFields.push({key:"salon-gifts",label:"SALON REWARDS",value:salon.pointsRewards.map(r=>r.name+" · "+r.cost.toString()+" points").join("\n")});
       const cost = salon.pointsRewards[0]?.cost;
       const remaining = cost?.minus(typeof member.pointsBalance === "string" ? member.pointsBalance : member.pointsBalance?.toFixed() ?? "0");

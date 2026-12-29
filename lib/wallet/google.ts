@@ -110,7 +110,7 @@ export function googleWalletObject(member: WalletMember, settings?: GoogleLocati
       ...(hasMilestone ? [{id:"milestone",header:"Stamp "+member.cafe.milestoneAt,body:member.cafe.milestoneReward+(member.milestoneUsed?" · Used":stamps>=member.cafe.milestoneAt!?" · Available":"")}] : []),
       ...(demoBrand ? [{ id: "progress", header: ready ? "REWARD READY" : "STAMPS", body: `${ready ? target : stamps}/${target}` }] : []),
     ],
-    linksModuleData: { uris: [...(member.cafe.slug==="rony-el-soury" ? [{id:"directions",uri:"https://maps.app.goo.gl/arCTdXuV8PtP3VgL6",description:"Directions · San Stefano"}] : []), { id: "card", uri: new URL(`/card/${member.publicToken}`, site).href, description: points ? "View rewards" : "Open your BeLoyal card" }] } };
+    linksModuleData: { uris: [...(member.cafe.slug==="rony-el-soury" ? [{id:"directions",uri:"https://maps.app.goo.gl/arCTdXuV8PtP3VgL6",description:"Directions · Zezinia"}] : []), { id: "card", uri: new URL(`/card/${member.publicToken}`, site).href, description: points ? "View rewards" : "Open your BeLoyal card" }] } };
 }
 type GoogleBrand = WalletMember["cafe"] & { logoUrl?: string | null };
 type GoogleLocation = Parameters<typeof walletLocations>[0];
