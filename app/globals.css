@@ -439,7 +439,13 @@ main[data-cut-join] .oja-modal .oja-line label span { color:#cfb989!important }
 main[data-cut-join] header img { mask-image:radial-gradient(ellipse 55% 36% at 50% 48%,black 71%,transparent 100%) }
 
 /* Rony's printed membership palette stays independent of staff preferences. */
-main[data-rony] { font-family:system-ui,sans-serif; }
+main[data-rony] {
+  display:flex;
+  flex-direction:column;
+  min-height:100dvh;
+  font-family:system-ui,sans-serif;
+}
+main[data-rony] > div { width:100%; flex:none; margin-block:auto; }
 main[data-rony] section > header + div { padding-top:8px; }
 main[data-rony] .business-enroll > div:first-child { margin:0 0 4px; }
 main[data-rony] .business-enroll > .text-center h2 { font:normal clamp(29px,8vw,36px)/1.2 Georgia,serif; }
