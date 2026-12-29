@@ -1,4 +1,5 @@
 "use client";
+import { googleReviewLink } from "@/lib/business/google-review";
 import { JordanLanguage } from "@/components/language/LanguageToggle";
 import { isJordan as usesJordanArabic } from "@/lib/business/jordan";
 
@@ -966,7 +967,7 @@ export default function DigitalCardPage() {
       }
 
       window.open(
-        reviewUrl,
+        googleReviewLink(reviewUrl),
         "_blank",
         "noopener,noreferrer",
       );
@@ -1119,7 +1120,7 @@ export default function DigitalCardPage() {
       }
 
       window.open(
-        reviewUrl,
+        googleReviewLink(reviewUrl),
         "_blank",
         "noopener,noreferrer",
       );

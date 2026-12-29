@@ -226,7 +226,7 @@ export async function POST(request: NextRequest) {
     const transaction = pointsEntrySchema.safeParse(body);
     if (transaction.success) {
       const result = await recordPointsEntry(cafeId, { id: user.id, role: admin ? "CAFE_ADMIN" : "CASHIER" }, transaction.data);
-      if (!result.replay) scheduleWalletUpdate(transaction.data.customerId);
+      if (!result.replay) scheduleWalletUpdate(transaction.data.customerId, transaction.data.kind === "REDEMPTION" ? "redemption" : "balance");
       return json({ balance: result.balance, id: result.entry.id, replay: result.replay });
     }
     if (!admin) return json({ message: "Enter valid transaction details." }, 400);

@@ -8,7 +8,7 @@ import { getWalletNotificationSettings } from "./notification-settings";
 import { pharmacyArtworkPath } from "../pharmacy/branding";
 import { fireyNashBrand, walletPointsValue } from "../business/points";
 import { getRewardName } from "../business/terminology";
-import { createHash, sign } from "node:crypto";
+import { createHash, randomUUID, sign } from "node:crypto";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getLoyaltyProgressTarget } from "@/lib/business/loyalty-target";
@@ -258,18 +258,34 @@ export async function createGoogleWalletLink(member: WalletMember & { cafe: Goog
   } else if (!createdObject.ok) throw new GoogleWalletError("card-create", createdObject.status);
   return `https://pay.google.com/gp/v/save/${jwt({ iss: process.env.GOOGLE_WALLET_CLIENT_EMAIL, aud: "google", typ: "savetowallet", iat: Math.floor(Date.now() / 1000), origins: [site.origin], payload: { loyaltyObjects: [{ id: object.id }] } })}`;
 }
-export async function syncGoogleWalletMember(id: string): Promise<boolean> {
-  return patchSavedMember(id, true);
+export type GoogleUpdate = "silent" | "balance" | "redemption";
+export async function syncGoogleWalletMember(id: string, intent: GoogleUpdate = "silent"): Promise<boolean> {
+  return patchSavedMember(id, true, intent);
 }
 
-async function patchSavedMember(id:string, checkRevision:boolean): Promise<boolean> {
+async function patchSavedMember(id:string, checkRevision:boolean, intent: GoogleUpdate = "silent"): Promise<boolean> {
   if (!googleWalletEnabled()) return false;
   const member = await prisma.customer.findUnique({ where: { id }, include: { cafe: true } });
   if (!member) return false;
   // Do not create passes for customers who have never requested one.
   const object = await currentObject(member, await getWalletNotificationSettings(member.cafeId));
-  const response = await api(`loyaltyObject/${object.id}`, "PATCH", { ...object, heroImage: object.heroImage ?? null });
+  // Branding refreshes and revision repairs must never produce a customer alert.
+  const path = `loyaltyObject/${object.id}`;
+  const patch = { ...object, heroImage: object.heroImage ?? null };
+  const alert = intent === "balance";
+  let response = await api(path, "PATCH", alert ? { ...patch, notifyPreference: "notifyOnUpdate" } : patch);
+  if (alert && (response.status === 400 || response.status === 429)) {
+    response = await api(path, "PATCH", patch);
+  }
   if (!response.ok && response.status !== 404) throw new GoogleWalletError("balance-sync", response.status);
+  // Milestones and birthday gifts can be redeemed without changing the balance.
+  if (response.ok && intent === "redemption") {
+    try {
+      await sendGoogleWalletMessage(id, "reward-" + randomUUID(), member.cafe.name, "Your reward was redeemed.");
+    } catch {
+      console.warn("Google Wallet redemption alert failed after pass sync.");
+    }
+  }
   // A slower earlier PATCH can land after a second tier switch. Repair once
   // from committed state, without creating an object or sending another alert.
   if (response.ok && checkRevision && member.cafe.loyaltyMode === "HYBRID") {

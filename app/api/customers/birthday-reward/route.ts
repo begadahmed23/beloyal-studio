@@ -1,3 +1,4 @@
+import { scheduleWalletUpdate } from "@/lib/wallet/updates";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -586,6 +587,7 @@ export async function POST(request: NextRequest) {
         },
       );
 
+      scheduleWalletUpdate(customer.id, "redemption");
       return jsonResponse({
         message: `${config.rewardName} redeemed successfully.`,
         customer: {

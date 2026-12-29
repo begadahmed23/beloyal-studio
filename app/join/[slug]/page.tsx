@@ -141,7 +141,6 @@ export default async function JoinPage({
           {rony ? <header className="relative bg-[#fffcf7]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brands/rony-el-soury/hero.png" alt={cafe.name} width={1125} height={369} className="block w-full"/>
-            {branch && <p className="mt-2 text-center text-sm" dir="auto">{branch.name}</p>}
           </header> : cut ? <header className="pt-10 text-center">
             <CutLogo phone={phone}/>
             <p dir="ltr" className="mt-2 text-[10px] font-semibold tracking-[.3em] text-[#e8c685]">AL YASMEEN ◆ AMMAN</p>
@@ -200,6 +199,7 @@ export default async function JoinPage({
           <div className={`px-4 pb-6 pt-5 min-[380px]:px-5 sm:px-6 ${rony || cut || jo || bebo || gourmeal || alma || louran ? "" : "border-t"}`}
             style={{ borderColor: businessTheme.border }}>
             <JoinForm
+              salonBranch={rony ? branch?.name : undefined}
               guidedJoin={guidedJoin}
               cafeSlug={cafe.slug}
               locationId={locationId}

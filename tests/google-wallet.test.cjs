@@ -282,3 +282,34 @@ test("CUT N’ SHAVE Google Wallet shows both milestone states",()=>{
    assert.equal(object.loyaltyPoints.balance.string,"5/10");
  }
 });
+
+test('transaction alerts are separate from silent refreshes and redemption messages', async () => {
+  patchStatus = messageStatus = 200;
+  passSaved = true;
+  for (const loyaltyMode of ['STAMPS', 'POINTS', 'HYBRID']) {
+    savedMember = { ...member, pointsBalance: 50, cafe: { ...member.cafe, loyaltyMode } };
+    calls.length = 0;
+    await wallet.syncGoogleWalletMember(member.id, 'balance');
+    assert.equal(JSON.parse(calls.find(c => c.method === 'PATCH').body).notifyPreference, 'notifyOnUpdate');
+    calls.length = 0;
+    await wallet.syncGoogleWalletMember(member.id);
+    assert.equal(JSON.parse(calls[0].body).notifyPreference, undefined);
+    calls.length = 0;
+    await wallet.syncGoogleWalletMember(member.id, 'redemption');
+    assert.equal(JSON.parse(calls[0].body).notifyPreference, undefined);
+    assert.equal(calls.filter(c => c.url.endsWith('/addMessage')).length, 1);
+    assert.equal(JSON.parse(calls.at(-1).body).message.messageType, 'TEXT_AND_NOTIFY');
+  }
+  savedMember = member;
+  passSaved = false;
+  calls.length = 0;
+  await wallet.syncGoogleWalletMember(member.id, 'redemption');
+  assert.ok(!calls.some(c => c.url.endsWith('/addMessage')));
+  passSaved = true;
+  patchStatus = 429;
+  calls.length = 0;
+  await assert.rejects(wallet.syncGoogleWalletMember(member.id, 'balance'));
+  assert.equal(calls.length, 2);
+  assert.equal(JSON.parse(calls[1].body).notifyPreference, undefined);
+  patchStatus = 200;
+});

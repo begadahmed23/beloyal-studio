@@ -116,14 +116,14 @@ export async function notifyWalletMember(serial: string, catchUpOnRegistration =
   return summary;
 }
 
-export function scheduleWalletUpdate(serial: string) {
+export function scheduleWalletUpdate(serial: string, intent: "balance" | "redemption" = "balance") {
   if (!walletUpdatesEnabled() && !googleWalletEnabled()) return;
   after(async () => {
     await Promise.all([
       notifyWalletMember(serial, true).catch(() => {
         console.error("Wallet update scheduling failed; loyalty transaction was already committed.");
       }),
-      syncGoogleWalletMember(serial).catch(() => {
+      syncGoogleWalletMember(serial, intent).catch(() => {
         console.error("Google Wallet sync failed; loyalty transaction was already committed.");
       }),
     ]);

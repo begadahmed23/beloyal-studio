@@ -334,7 +334,7 @@ async function handle(req: NextRequest) {
         scan ? token! : undefined,
       ),
     );
-    result.ids.forEach(scheduleWalletUpdate);
+    result.ids.forEach(memberId => scheduleWalletUpdate(memberId, manualClaim && memberId === b.id ? "redemption" : "balance"));
     // The journal transaction already replayed the authoritative state.
     // Return it only after commit, and never expose other members to reception.
     if (result.projection && !scan && !direct) {

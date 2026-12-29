@@ -198,7 +198,7 @@ export async function POST(request: NextRequest) {
         return true;
       });
       if (!claimed) return jsonResponse({message:"Milestone unavailable or already redeemed."},409);
-      scheduleWalletUpdate(customerId);
+      scheduleWalletUpdate(customerId, "redemption");
       return jsonResponse({milestoneUsed:true, message:milestoneReward + " redeemed."});
     }
 
@@ -372,7 +372,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    scheduleWalletUpdate(customer.id);
+    scheduleWalletUpdate(customer.id, "redemption");
     if (authData.cafe.businessType === "PHARMACY") refreshPharmacyPrivatePass(authData.cafeId, customer.id, authData.cafe.slug);
 
     return jsonResponse({

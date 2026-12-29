@@ -22,6 +22,7 @@ import { getLoyaltyProgressTarget } from "@/lib/business/loyalty-target";
 function isFutureBirthday(value: string) { return Date.parse(value) > Date.now(); }
 
 type JoinFormProps = {
+  salonBranch?: string;
   guidedJoin?: boolean;
   cafeSlug: string;
   locationId?: string;
@@ -48,6 +49,7 @@ type JoinResponse = {
 };
 
 export default function JoinForm({
+  salonBranch,
   guidedJoin = false,
   cafeSlug,
   locationId,
@@ -613,11 +615,14 @@ export default function JoinForm({
   );
   return (
     <div data-cut={jordan ? "" : undefined} className={themed?"oja-enroll business-enroll":oja?"oja-enroll":undefined} style={themed?{color:theme.textPrimary,"--join-primary":theme.primary,"--join-button-text":theme.buttonText} as React.CSSProperties:undefined} lang={lang} dir={dir}>
-      <div className="mb-3 flex justify-end"><LanguageToggle /></div>
+      <div className={rony ? "mb-3 flex items-center justify-end" : "mb-3 flex justify-end"}>
+        {rony && salonBranch && <span className="salon-branch">{arabic && salonBranch === "Zezinia" ? "زيزينيا" : salonBranch}</span>}
+        <LanguageToggle />
+      </div>
       {standardSteps && (pointsMode || (!isBarbershop && !stampRewards)) && <div className="px-2 text-center">
-        <h2 className="text-2xl font-semibold">{rony ? (arabic ? "كارتك في روني السوري" : "Your salon card") : pointsMode ? (arabic?"نقاطك ومكافآتك":"Your points and rewards") : <bdi>{rewardName}</bdi>}</h2>
+        <h2 className="text-2xl font-semibold">{rony ? (arabic ? "مكافآت الجمال" : "Beauty Rewards") : pointsMode ? (arabic?"نقاطك ومكافآتك":"Your points and rewards") : <bdi>{rewardName}</bdi>}</h2>
         <p className="mt-3 text-sm leading-6" style={{color:theme.textSecondary}}>
-          {rony ? (arabic ? "اجمعي نقاط مع كل زيارة واستبدليها بمكافآت." : "Earn points with every visit and redeem them for salon rewards.") : pointsMode ? (arabic ? "سجّل علشان تتابع رصيدك والمكافآت المتاحة." : "Join to track your balance and available rewards.") :
+          {rony ? (arabic ? "اجمعي نقاط مع كل زيارة واختاري هديتك." : "Earn points on every visit. Choose your next treat.") : pointsMode ? (arabic ? "سجّل علشان تتابع رصيدك والمكافآت المتاحة." : "Join to track your balance and available rewards.") :
             (arabic ? `اجمع ${loyaltyTarget} أختام علشان تفتح مكافأتك.` : `Collect ${loyaltyTarget} stamps to unlock your reward.`)}
         </p>
       </div>}
@@ -647,7 +652,7 @@ export default function JoinForm({
       {club && <Welcome name={cafeName} {...club} arabic={arabic}/>}
       {oja ? <div className="oja-start">
         <button type="button" onClick={()=>{changeMode("join");modal.current?.showModal()}}>
-          {step ? (arabic?(standardSteps?"كمّل التسجيل":"كمّلي التسجيل"):"Continue signup") : barberCopy ? (arabic ? jordan ? "سجّل هلا" : "سجّل دلوقتي" : "Get my card") : t("Create a card")} <ArrowRight size={19} className="rtl:rotate-180"/>
+          {step ? (arabic?(standardSteps?"كمّل التسجيل":"كمّلي التسجيل"):"Continue signup") : rony ? (arabic ? "احصلي على كارتك" : "Get my card") : barberCopy ? (arabic ? jordan ? "سجّل هلا" : "سجّل دلوقتي" : "Get my card") : t("Create a card")} <ArrowRight size={19} className="rtl:rotate-180"/>
         </button>
         <button type="button" onClick={()=>{changeMode("recover");modal.current?.showModal()}}>{barberCopy ? (arabic ? jordan ? "عندي بطاقة" : "عندي كارت" : "I already have a card") : t("I have a card")}</button>
       </div> : <div

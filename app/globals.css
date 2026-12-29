@@ -447,10 +447,24 @@ main[data-rony] {
 }
 main[data-rony] > div { width:100%; flex:none; margin-block:auto; }
 main[data-rony] section > header + div { padding-top:8px; }
-main[data-rony] .business-enroll > div:first-child { margin:0 0 4px; }
-main[data-rony] .business-enroll > .text-center h2 { font:normal clamp(29px,8vw,36px)/1.2 Georgia,serif; }
-main[data-rony] .business-enroll > .text-center p { max-width:30ch; margin:10px auto; font:400 15px/1.6 system-ui; }
-main[data-rony] .oja-start { margin-top:22px; padding-top:20px; border-color:#ddc39d; }
+main[data-rony] .business-enroll > div:first-child { margin:0 0 12px; }
+main[data-rony] .salon-branch { margin-inline-end:auto; color:#744054; font:600 11px/1.5 system-ui; }
+main[data-rony] [lang="en"] .salon-branch { text-transform:uppercase; letter-spacing:.18em; }
+main[data-rony] .business-enroll > .text-center h2 {
+  color:#522938; font:normal clamp(28px,8vw,35px)/1.25 Georgia,serif;
+}
+main[data-rony] .business-enroll[lang="ar"] > .text-center h2 { font:600 27px/1.5 system-ui; }
+main[data-rony] .business-enroll > .text-center h2::after {
+  content:""; display:block; width:68px; height:7px; margin:12px auto;
+  background:linear-gradient(#bc8c50 0 0) left center/26px 1px no-repeat,
+    linear-gradient(#bc8c50 0 0) right center/26px 1px no-repeat,
+    linear-gradient(#bc8c50 0 0) center/7px 7px no-repeat;
+  clip-path:polygon(0 0,44% 0,44% 50%,50% 0,56% 50%,56% 0,100% 0,100% 100%,56% 100%,56% 50%,50% 100%,44% 50%,44% 100%,0 100%);
+}
+main[data-rony] .business-enroll > .text-center p {
+  max-width:29ch; margin:0 auto; text-wrap:balance; font:400 15px/1.55 system-ui;
+}
+main[data-rony] .oja-start { margin-top:24px; padding-top:0; border:0; }
 main[data-rony] .oja-start button:first-child { box-shadow:0 6px 16px #52293824; }
 main[data-rony] .business-enroll .oja-modal {
   background:#fffcf7; color:#38242b; border:1px solid #c89b65;
