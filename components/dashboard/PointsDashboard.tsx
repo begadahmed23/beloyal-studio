@@ -123,6 +123,19 @@ export default function PointsDashboard({ view }: { view: "rewards" | "overview"
 
   const editing = reward && reward !== "new" ? reward : null;
 
+  function deleteButton(item: Reward) {
+    return <ConfirmAction
+      title={copy(`Delete “${item.name}”?`, `حذف «${item.name}»؟`)}
+      description={copy("This removes the reward from all branches, customer cards and checkout. You can’t restore it. Past redemptions and points stay unchanged.",
+        "المكافأة هتتحذف من كل الفروع وكروت العملاء والكاشير ومش هتقدر ترجعها. النقاط وعمليات الاستبدال السابقة مش هتتغيّر.")}
+      cancelLabel={copy("Cancel", "إلغاء")} confirmLabel={copy("Delete", "حذف")}
+      onConfirm={() => void save(() => sendPoints({ action: "delete", id: item.id, archivedAt: item.archivedAt }), reward ? closeReward : undefined)}>
+      <button type="button" disabled={busy} className={`${button} border-destructive/40 text-destructive`}>
+        {copy("Delete reward", "حذف المكافأة")}
+      </button>
+    </ConfirmAction>;
+  }
+
   function saveReward(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -238,7 +251,7 @@ export default function PointsDashboard({ view }: { view: "rewards" | "overview"
               </fieldset>
               <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="enabled" defaultChecked={editing?.archivedAt ? true : editing?.enabled ?? true} /> {copy("Show on customer cards", "عرض المكافأة على كروت العملاء")}</label>
             </fieldset>
-            <div className="grid gap-2 sm:flex">
+            <div className="grid gap-2 sm:flex sm:flex-wrap">
               <button className={primary} disabled={busy}>{busy ? copy("Saving…", "جارٍ الحفظ…") : editing?.archivedAt ? copy("Restore reward","استعادة المكافأة") : copy("Save reward", "احفظ المكافأة")}</button>
               {editing && !editing.archivedAt && <ConfirmAction
                 title={copy(`Archive “${editing.name}”?`, `أرشفة «${editing.name}»؟`)}
@@ -247,6 +260,7 @@ export default function PointsDashboard({ view }: { view: "rewards" | "overview"
                 onConfirm={() => void save(() => sendPoints({ action: "archive", id: editing.id }), closeReward)}>
                 <button type="button" className={button} disabled={busy}>{copy("Archive reward", "أرشف المكافأة")}</button>
               </ConfirmAction>}
+              {editing && deleteButton(editing)}
             </div>
           </form>
         </section>}
@@ -285,6 +299,7 @@ export default function PointsDashboard({ view }: { view: "rewards" | "overview"
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                 <span className="flex items-center gap-2 text-sm"><span className={`size-2 rounded-full ${active ? "bg-emerald-500" : "bg-zinc-400"}`}/>{item.archivedAt ? copy("Unavailable","غير متاحة") : expired ? copy("Expired","منتهية") : active ? copy("Available","متاحة") : copy("Hidden","مخفية")}</span>
+                {deleteButton(item)}
                 <button type="button" className={button} disabled={busy} onClick={event => openReward(item, event.currentTarget)}>{item.archivedAt ? copy("Edit & restore","تعديل واستعادة") : copy("Edit reward","تعديل المكافأة")}</button>
               </div>
             </article>;

@@ -37,6 +37,7 @@ const rewardInput = z.object({
 const adminInput = z.discriminatedUnion("action", [
   rewardInput,
   z.object({ action: z.literal("rate"), rate: earningRateSchema }),
+  z.object({ action: z.literal("delete"), id: z.string().min(1).max(100), archivedAt: z.iso.datetime().nullable() }).strict(),
   z.object({ action: z.literal("archive"), id: z.string().max(100) }),
 ]);
 
@@ -111,7 +112,7 @@ export async function GET(request: NextRequest) {
     admin && customerId && !checkout ? [] : prisma.pointsReward.findMany({
       where: {
         cafeId,
-        ...(admin && !checkout ? (rewardsOnly ? {} : { archivedAt: null }) : activeRewardWhere()),
+        ...(admin && !checkout ? (rewardsOnly ? { locations: { some: {} } } : { archivedAt: null }) : activeRewardWhere()),
         ...(!admin && { locations: { some: { locationId: user.cashierLocationId ?? "", location: { archivedAt: null } } } }),
       },
       orderBy: { cost: "asc" }, include: { locations: { select: { locationId: true } } },
@@ -243,6 +244,21 @@ export async function POST(request: NextRequest) {
         await tx.cafe.update({ where: { id: cafeId }, data: { pointsPerHundred: action.rate } });
         return;
       }
+      if (action.action === "delete") {
+        // A listed reward always has a branch. Detach it permanently, retaining
+        // the underlying row only when transaction history references it.
+        const key = { cafeId, rewardId: action.id };
+        const removed = await tx.pointsReward.updateMany({
+          where: { cafeId, id: action.id, locations: { some: {} },
+            archivedAt: action.archivedAt ? new Date(action.archivedAt) : null },
+          data: { enabled: false, archivedAt: new Date() },
+        });
+        if (!removed.count) throw new StoreCapacityError("Reward changed or no longer exists. Refresh rewards.", 409);
+        await tx.pointsRewardClaim.deleteMany({ where: key });
+        await tx.pointsRewardLocation.deleteMany({ where: key });
+        await tx.pointsReward.deleteMany({ where: { cafeId, id: action.id, transactions: { none: {} } } });
+        return;
+      }
       if (action.action === "archive") {
         const result = await tx.pointsReward.updateMany({
           where: { cafeId, id: action.id, archivedAt: null }, data: { enabled: false, archivedAt: new Date() },
@@ -266,7 +282,7 @@ export async function POST(request: NextRequest) {
       };
       if (action.id) {
         const changed = await tx.pointsReward.updateMany({
-          where: { cafeId, id: action.id, archivedAt: action.restoreFrom ? new Date(action.restoreFrom) : null },
+          where: { cafeId, id: action.id, locations: { some: {} }, archivedAt: action.restoreFrom ? new Date(action.restoreFrom) : null },
           data: { ...data, archivedAt: null },
         });
         if (!changed.count) throw new StoreCapacityError("Reward not found.", 404);
