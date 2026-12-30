@@ -3,14 +3,13 @@ import { Skeleton, SkeletonGroup, SkeletonRows } from "@/components/ui/skeleton"
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Bell, Cake, Check, Clock3, Gift, Loader2, MapPin, Search, Send, Trash2, Users, Wallet } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bell, Check, Clock3, Gift, Loader2, MapPin, Search, Send, Trash2, Users, Wallet } from "lucide-react";
 import { campaignSegments, MAX_CAMPAIGN_RECIPIENTS, type CampaignMember, type CampaignSegment } from "@/lib/wallet/campaign-segments";
 import { ActionButton } from "@/components/ui/action-button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SlidingSelection } from "@/components/ui/sliding-selection";
 import WalletNotificationSettings from "./WalletNotificationSettings";
 import type { WalletCampaign } from "@/lib/wallet/campaigns";
-import { birthdayWishMessage } from "@/lib/wallet/notification-text";
 import { dashboardThemeVariables, type CafeThemeConfig } from "@/lib/cafe-theme";
 
 type Business = { id: string; name: string; theme?: CafeThemeConfig };
@@ -184,7 +183,7 @@ export default function WalletCampaigns({ salon=false, louran=false, hybridMode=
           role="group"
           aria-label={t("Campaign audience filters")}
         >
-          {campaignSegments.filter(({ id }) => (hybridMode || !["gold","standard","expiring"].includes(id)) && (!pharmacy || !id.startsWith("birthday_"))).map(({ id, label }) => {
+          {campaignSegments.filter(({ id }) => (hybridMode || !["gold","standard","expiring"].includes(id))).map(({ id, label }) => {
             const active = segment === id;
             return (
               <button
@@ -249,7 +248,7 @@ export default function WalletCampaigns({ salon=false, louran=false, hybridMode=
             [arabic ? "تذكير بالرصيد" : "Balance reminder", arabic ? `افتح كارت ${business} وشوف رصيدك والمكافآت المتاحة.` : `Open your ${business} card to check your balance and explore rewards.`],
             salon ? [arabic ? "الزيارة الجاية" : "Next visit", arabic ? `ورّينا كارتك في زيارتك الجاية في ${business} عشان تجمعي نقاط.` : `Show your card at reception on your next visit to ${business} to earn points.`] : [arabic ? "الطلب القادم" : "Next order", arabic ? `ورّي الكاشير كارتك مع طلبك الجاي في ${business} عشان تزود رصيدك.` : `Show your card when you order at ${business} to earn points on your next purchase.`],
           ].map(([label, text]) => <button key={label} className={secondary} disabled={!!busy} onClick={() => { setMessage(text.slice(0, 180)); resetReview(); }}>{label}</button>)}
-          {segment === "reward_ready" && data && <button className={secondary} disabled={!!busy} onClick={() => { setMessage((hybridMode ? (arabic?"عندك مكافأة متاحة! راجعي الكارت واسألي الاستقبال عن شروط استخدامها.":"You have a reward available. Check your card and ask reception about redemption conditions.") : pointsMode ? (arabic ? `عندك مكافأة متاحة في ${business}! افتح كارتك واختار مكافأتك.` : `You have a reward available at ${business}! Open your card to choose it.`) : arabic ? `مكافأتك جاهزة: ${data.cafe.rewardName}! عدّي على ${business} عشان تستلمها.` : `Your reward is ready: ${data.cafe.rewardName}! Visit ${business} to redeem it.`).slice(0, 180)); resetReview(); }}><Gift size={15}/>{" " + t("Reward reminder")}</button>}{!pharmacy && <button className={secondary} disabled={!!busy} onClick={() => { setMessage(birthdayWishMessage(business, arabic)); resetReview(); }}><Cake size={15}/>{" " + t("Birthday wish")}</button>}<button className={secondary} disabled={!!busy} onClick={() => { setMessage((arabic ? `وحشتنا! كارت الولاء بتاع ${business} جاهز لزيارتك الجاية.` : `We miss you! Your ${business} loyalty card is ready for your next visit.`).slice(0, 180)); resetReview(); }}><Clock3 size={15}/>{" " + t("Welcome back")}</button></div>
+          {segment === "reward_ready" && data && <button className={secondary} disabled={!!busy} onClick={() => { setMessage((hybridMode ? (arabic?"عندك مكافأة متاحة! راجعي الكارت واسألي الاستقبال عن شروط استخدامها.":"You have a reward available. Check your card and ask reception about redemption conditions.") : pointsMode ? (arabic ? `عندك مكافأة متاحة في ${business}! افتح كارتك واختار مكافأتك.` : `You have a reward available at ${business}! Open your card to choose it.`) : arabic ? `مكافأتك جاهزة: ${data.cafe.rewardName}! عدّي على ${business} عشان تستلمها.` : `Your reward is ready: ${data.cafe.rewardName}! Visit ${business} to redeem it.`).slice(0, 180)); resetReview(); }}><Gift size={15}/>{" " + t("Reward reminder")}</button>}<button className={secondary} disabled={!!busy} onClick={() => { setMessage((arabic ? `وحشتنا! كارت الولاء بتاع ${business} جاهز لزيارتك الجاية.` : `We miss you! Your ${business} loyalty card is ready for your next visit.`).slice(0, 180)); resetReview(); }}><Clock3 size={15}/>{" " + t("Welcome back")}</button></div>
         {hybridMode && <div className="mt-5 rounded-2xl border border-[#d5e2d6] bg-[#f0f5ed] p-4 text-[#193e33]">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold"><span>{arabic?"معاينة":"Message preview"}</span><span>{selected.length} / {MAX_CAMPAIGN_RECIPIENTS} · {t(chosenSegment.label)}</span></div>
           <p dir="auto" className="mt-3 whitespace-pre-wrap wrap-anywhere text-sm">{message.trim() || (arabic?"اكتب رسالتك لمعاينتها هنا.":"Your message will appear here.")}</p>

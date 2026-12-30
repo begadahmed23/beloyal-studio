@@ -24,7 +24,6 @@ import {
   Users,
 } from "lucide-react";
 
-import FeedbackTabs from "./FeedbackTabs";
 import SpendingAnalytics from "./SpendingAnalytics";
 import { isSpendingTrackingEnabled } from "@/lib/business/spending-tracking";
 import { useCafeTheme } from "@/components/theme/CafeThemeProvider";
@@ -49,18 +48,6 @@ type RecentRating = {
   };
 };
 
-type RecentFeedback = {
-  id: string;
-  comment: string;
-  createdAt: string;
-  rating: number | null;
-  customer: {
-    id: string;
-    name: string;
-    memberNumber: string;
-  };
-};
-
 type AnalyticsData = {
   totalMembers: number;
   newMembersToday: number;
@@ -74,11 +61,9 @@ type AnalyticsData = {
     totalRatings: number;
     breakdown: RatingBreakdown;
     recentRatings: RecentRating[];
-    recentFeedback: RecentFeedback[];
   };
 };
 
-type ActivityTab = "ratings" | "comments";
 
 function formatRatingDate(value: string) {
   const date = new Date(value);
@@ -111,13 +96,7 @@ export default function SimpleAnalytics() {
   const [error, setError] =
     useState("");
 
-  const [activeTab, setActiveTab] =
-    useState<ActivityTab>("ratings");
-
   const [showAllRatings, setShowAllRatings] =
-    useState(false);
-
-  const [showAllComments, setShowAllComments] =
     useState(false);
 
   const loadAnalytics = useCallback(
@@ -309,24 +288,14 @@ export default function SimpleAnalytics() {
   const recentRatings =
     data.reviews.recentRatings || [];
 
-  const recentFeedback =
-    data.reviews.recentFeedback || [];
-
   const visibleRatings =
     showAllRatings
       ? recentRatings
       : recentRatings.slice(0, 5);
 
-  const visibleComments =
-    showAllComments
-      ? recentFeedback
-      : recentFeedback.slice(0, 5);
-
   const hasMoreRatings =
     recentRatings.length > 5;
 
-  const hasMoreComments =
-    recentFeedback.length > 5;
 
   const report = (
     <div className="space-y-5 sm:space-y-6">
@@ -744,16 +713,12 @@ export default function SimpleAnalytics() {
                     theme.textMuted,
                 }}
               >
-                Browse star ratings
-                and written feedback
-                separately.
+                Browse star ratings.
               </p>
             </div>
 
-            <FeedbackTabs value={activeTab} onChange={setActiveTab} />
           </div>
 
-          {activeTab === "ratings" ? (
             <>
               {recentRatings.length ===
               0 ? (
@@ -945,239 +910,6 @@ export default function SimpleAnalytics() {
                 </>
               )}
             </>
-          ) : (
-            <>
-              {recentFeedback.length ===
-              0 ? (
-                <div
-                  className="mt-4 border p-8 text-center"
-                  style={{
-                    borderColor:
-                      theme.border,
-                    backgroundColor:
-                      theme.surfaceRaised,
-                    borderRadius:
-                      theme.radiusMedium,
-                  }}
-                >
-                  <MessageCircle
-                    size={25}
-                    className="mx-auto"
-                    style={{
-                      color:
-                        theme.textMuted,
-                    }}
-                  />
-
-                  <p
-                    className="mt-4 font-medium"
-                    style={{
-                      color:
-                        theme.textPrimary,
-                    }}
-                  >
-                    No comments yet
-                  </p>
-
-                  <p
-                    className="mt-2 text-sm"
-                    style={{
-                      color:
-                        theme.textMuted,
-                    }}
-                  >
-                    Written customer
-                    feedback will
-                    appear here.
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <div className="mt-4 space-y-3">
-                    {visibleComments.map(
-                      (feedback) => (
-                        <article
-                          key={
-                            feedback.id
-                          }
-                          className="border p-4 sm:p-5"
-                          style={{
-                            borderColor:
-                              theme.border,
-                            backgroundColor:
-                              theme.surfaceRaised,
-                            borderRadius:
-                              theme.radiusMedium,
-                          }}
-                        >
-                          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                            <div className="min-w-0">
-                              <p
-                                className="truncate font-medium"
-                                style={{
-                                  color:
-                                    theme.textPrimary,
-                                }}
-                              >
-                                {
-                                  feedback
-                                    .customer
-                                    .name
-                                }
-                              </p>
-
-                              <p
-                                className="mt-1 text-xs"
-                                style={{
-                                  color:
-                                    theme.textMuted,
-                                }}
-                              >
-                                Member #
-                                {
-                                  feedback
-                                    .customer
-                                    .memberNumber
-                                }{" "}
-                                ·{" "}
-                                {formatRatingDate(
-                                  feedback.createdAt,
-                                )}
-                              </p>
-                            </div>
-
-                            {feedback.rating !==
-                            null ? (
-                              <div className="flex shrink-0 items-center gap-1">
-                                {Array.from({
-                                  length: 5,
-                                }).map(
-                                  (
-                                    _,
-                                    index,
-                                  ) => {
-                                    const filled =
-                                      index <
-                                      feedback.rating!;
-
-                                    return (
-                                      <Star
-                                        key={
-                                          index
-                                        }
-                                        size={
-                                          16
-                                        }
-                                        fill={
-                                          filled
-                                            ? "currentColor"
-                                            : "none"
-                                        }
-                                        style={{
-                                          color:
-                                            filled
-                                              ? theme.accent
-                                              : theme.textMuted,
-                                        }}
-                                      />
-                                    );
-                                  },
-                                )}
-
-                                <span
-                                  className="ml-1 text-xs font-medium"
-                                  style={{
-                                    color:
-                                      theme.textSecondary,
-                                  }}
-                                >
-                                  {
-                                    feedback.rating
-                                  }
-                                  /5
-                                </span>
-                              </div>
-                            ) : (
-                              <span
-                                className="shrink-0 text-xs"
-                                style={{
-                                  color:
-                                    theme.textMuted,
-                                }}
-                              >
-                                No rating
-                              </span>
-                            )}
-                          </div>
-
-                          <div
-                            className="mt-4 border-t pt-4"
-                            style={{
-                              borderColor:
-                                theme.border,
-                            }}
-                          >
-                            <p
-                              className="whitespace-pre-wrap break-words text-sm leading-6"
-                              style={{
-                                color:
-                                  theme.textSecondary,
-                              }}
-                            >
-                              “
-                              {
-                                feedback.comment
-                              }
-                              ”
-                            </p>
-                          </div>
-                        </article>
-                      ),
-                    )}
-                  </div>
-
-                  {hasMoreComments ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setShowAllComments(
-                          (current) =>
-                            !current,
-                        )
-                      }
-                      className="mt-4 flex h-11 w-full items-center justify-center gap-2 border text-sm font-medium transition hover:opacity-85"
-                      style={{
-                        borderColor:
-                          theme.border,
-                        backgroundColor:
-                          theme.surfaceRaised,
-                        color:
-                          theme.textPrimary,
-                        borderRadius:
-                          theme.radiusMedium,
-                      }}
-                    >
-                      {showAllComments ? (
-                        <>
-                          <ChevronUp
-                            size={16}
-                          />
-                          Show less
-                        </>
-                      ) : (
-                        <>
-                          <ChevronDown
-                            size={16}
-                          />
-                          View all comments
-                        </>
-                      )}
-                    </button>
-                  ) : null}
-                </>
-              )}
-            </>
-          )}
         </div>
       </section>
     </div>

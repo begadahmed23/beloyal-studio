@@ -227,7 +227,6 @@ export async function GET(request: NextRequest) {
       ratingAggregate,
       ratingGroups,
       recentRatings,
-      recentFeedback,
       revenue,
     ] = await Promise.all([
       prisma.customer.count({
@@ -316,32 +315,6 @@ export async function GET(request: NextRequest) {
         },
       }),
 
-      prisma.customerFeedback.findMany({
-        where: {
-          cafeId,
-        },
-        orderBy: {
-          createdAt: "desc",
-        },
-        take: isBarberSummary ? 0 : 35,
-        select: {
-          id: true,
-          comment: true,
-          createdAt: true,
-          customer: {
-            select: {
-              id: true,
-              name: true,
-              memberNumber: true,
-              review: {
-                select: {
-                  rating: true,
-                },
-              },
-            },
-          },
-        },
-      }),
       showRevenue ? revenueReport() : null,
     ]);
 
@@ -361,20 +334,6 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const formattedRecentFeedback = recentFeedback.map(
-      (feedback) => ({
-        id: feedback.id,
-        comment: feedback.comment,
-        createdAt: feedback.createdAt,
-        customer: {
-          id: feedback.customer.id,
-          name: feedback.customer.name,
-          memberNumber: feedback.customer.memberNumber,
-        },
-        rating: feedback.customer.review?.rating ?? null,
-      })
-    );
-
     return NextResponse.json({
       ...(revenue ? { revenueReport: revenue } : {}),
       totalMembers,
@@ -392,7 +351,6 @@ export async function GET(request: NextRequest) {
           ratingAggregate._count.rating,
         breakdown: ratingBreakdown,
         recentRatings,
-        recentFeedback: formattedRecentFeedback,
       },
     });
   } catch (error) {

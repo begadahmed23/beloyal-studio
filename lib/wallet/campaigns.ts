@@ -30,12 +30,12 @@ async function hybridMembers(cafeId: string, now: number) {
   const states = replay(events, now);
   return (id: string) => hybridAudience(states.get(id) ?? empty(), rules, now);
 }
-export async function walletAudience(cafeId: string, timezone: string, now = new Date(), selectedIds?: string[]) {
+export async function walletAudience(cafeId: string, now = new Date(), selectedIds?: string[]) {
   const members = await prisma.customer.findMany({
     where: { cafeId, ...(selectedIds ? { id: { in: selectedIds } } : {}) },
     orderBy: [{ name: "asc" }, { id: "asc" }],
     take: selectedIds?.length ?? 10001,
-    select: { id: true, pharmacyAppleReplacedAt: true, pharmacyCustomerPass: { select: { serial: true } }, marketingConsentAt: true, marketingWithdrawnAt: true, name: true, memberNumber: true, birthday: true, createdAt: true, stamps: true, pointsBalance: true, rewardEarnedAt: true, cafe: { select: { businessType: true, rewardTarget: true, loyaltyMode: true } },
+    select: { id: true, pharmacyAppleReplacedAt: true, pharmacyCustomerPass: { select: { serial: true } }, marketingConsentAt: true, marketingWithdrawnAt: true, name: true, memberNumber: true, createdAt: true, stamps: true, pointsBalance: true, rewardEarnedAt: true, cafe: { select: { businessType: true, rewardTarget: true, loyaltyMode: true } },
       joinLocation: { select: { name: true } },
       pointsTransactions: { where: { kind: "PURCHASE" }, orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
       transactions: { where: { OR: [{ description: null }, { NOT: { description: { startsWith: "Feedback", mode: "insensitive" } } }] }, orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } } } });
@@ -86,7 +86,7 @@ export async function walletAudience(cafeId: string, timezone: string, now = new
       const lastVisit = club ? club.lastVisit : (points ? member.pointsTransactions[0] : member.transactions[0])?.createdAt ?? null;
       const ready = club ? club.ready : points ? Boolean(lowestCost && member.pointsBalance.gte(lowestCost.cost))
         : Boolean(member.rewardEarnedAt) || member.stamps >= getLoyaltyProgressTarget(member.cafe);
-      const activity = memberSegments(member.birthday, member.createdAt, lastVisit, now, timezone, ready, member.cafe.businessType === "PHARMACY");
+      const activity = memberSegments(member.createdAt, lastVisit, now, ready);
       if (club) {
         activity.segments.push(club.tier);
         if (club.expiring) activity.segments.push("expiring");
@@ -125,28 +125,8 @@ export async function deleteCampaignHistoryEntry(cafeId: string, id: string) {
   return "deleted";
 }
 
-async function releaseBirthdayClaim(key: string, campaignId: string) {
-  await walletRedis().eval("if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) else return 0 end", [key], [campaignId]);
-}
-
-async function claimBirthdaySend(key: string, campaign: WalletCampaign, recipientId: string) {
-  const redis = walletRedis();
-  const options = { nx: true, ex: 366 * 86400 } as const;
-  if (await redis.set(key, campaign.id, options)) return true;
-
-  const previousId = await redis.get<string>(key);
-  if (previousId) {
-    // Older sends kept the cooldown even when neither Wallet provider accepted.
-    const previous = await getCampaign(previousId);
-    const outcome = previous?.recipients.find(recipient => recipient.id === recipientId);
-    if (previous?.cafeId !== campaign.cafeId || previous.status !== "complete" ||
-        (outcome?.status !== "failed" && outcome?.status !== "skipped")) return false;
-    await releaseBirthdayClaim(key, previousId);
-  }
-  return Boolean(await redis.set(key, campaign.id, options));
-}
-
 export async function sendCampaign(campaign: WalletCampaign, eligibleIds: Set<string>) {
+  if (campaign.segment.startsWith("birthday_")) throw new Error("Birthday campaigns are disabled.");
   // Persistent claim: a repeat click or HTTP retry cannot send this campaign twice.
   if (!await walletRedis().set(`${campaignKey(campaign.id)}:claimed`, "1", { nx: true, ex: 30 * 86400 })) return getCampaign(campaign.id);
   campaign.status = "sending"; campaign.sentAt = Date.now();
@@ -156,18 +136,11 @@ export async function sendCampaign(campaign: WalletCampaign, eligibleIds: Set<st
   for (let start = 0; start < campaign.recipients.length; start += 5) {
     await Promise.all(campaign.recipients.slice(start, start + 5).map(async recipient => {
       let accepted = 0, failed = 0;
-      let birthdayClaim: string | undefined;
       try {
         if (!eligibleIds.has(recipient.id)) return;
         // Recheck ownership and registration at send time (e.g. pass removed after preview).
         const member = await prisma.customer.findFirst({ where: { id: recipient.id, cafeId: campaign.cafeId, cafe: { isActive: true }, marketingConsentAt: { not: null }, marketingWithdrawnAt: null }, select: { pharmacyAppleReplacedAt: true, pharmacyCustomerPass: { select: { serial: true } }, cafe: { select: { slug: true, timezone: true, businessType: true } } } });
         if (!member) return;
-        if (campaign.segment === "birthday_today") {
-          const year = new Intl.DateTimeFormat("en", { year: "numeric", timeZone: member.cafe.timezone }).format(new Date());
-          const birthdayKey = `${prefix()}cooldown:${campaign.cafeId}:${recipient.id}:birthday:${year}`;
-          if (!await claimBirthdaySend(birthdayKey, campaign, recipient.id)) return;
-          birthdayClaim = birthdayKey;
-        }
         if (walletUpdatesEnabled()) {
           try {
             const serial = member.cafe.businessType === "PHARMACY" && member.pharmacyAppleReplacedAt ? member.pharmacyCustomerPass?.serial : recipient.id;
@@ -192,11 +165,6 @@ export async function sendCampaign(campaign: WalletCampaign, eligibleIds: Set<st
         recipient.acceptedDevices = accepted;
         recipient.failedDevices = failed;
         recipient.status = accepted ? "accepted" : failed ? "failed" : "skipped";
-        if (birthdayClaim && !accepted) {
-          await releaseBirthdayClaim(birthdayClaim, campaign.id).catch(() => {
-            console.warn("Could not release unsuccessful Wallet birthday campaign claim.");
-          });
-        }
       }
     }));
     await saveCampaign(campaign);

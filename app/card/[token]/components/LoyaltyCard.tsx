@@ -14,7 +14,7 @@ import FireyCardFace from "@/components/loyalty/FireyCardFace";
 import { getDemoCafeCard } from "@/lib/business/demo-cafe-cards";
 import { fireyNashBrand } from "@/lib/business/points";
 import { useRef } from "react";
-import { LockKeyhole, ChevronRight, X, ArrowUpRight, ChevronDown, Flame, Gift, MapPin, MessageCircle, QrCode, RefreshCw } from "lucide-react";
+import { LockKeyhole, ChevronRight, X, ArrowUpRight, ChevronDown, Flame, Gift, MapPin, QrCode, RefreshCw } from "lucide-react";
 import { CardBrandHeader, CardStampStrip, cardFrame } from "@/components/loyalty/CardBrand";
 import { MB_VAPE_IVORY, MB_VAPE_WALNUT } from "@/lib/business/mb-vape";
 import AppleWalletButton from "./AppleWalletButton";
@@ -102,7 +102,6 @@ export type LoyaltyCardProps = {
   onLogoError: (logoUrl: string) => void;
   onShowQrCode: () => void;
   onRedeemReward: (reward: { id: string; name: string }) => void;
-  onShowFeedback: () => void;
 };
 
 function SalonRewards({customer,arabic}:{customer:Customer; arabic:boolean}) {
@@ -153,7 +152,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
   const { t, lang, dir } = useBeLoyalLanguage();
   const {
     customer, rewardTarget, visibleStamps, rewardReady, refreshing, onRefresh,
-    walletEnabled, googleEnabled, onShowQrCode, onShowFeedback,
+    walletEnabled, googleEnabled, onShowQrCode,
     cardBackground, cardBorder, cardIsLight, textPrimary, textSecondary, textMuted,
   } = props;
   const { cafe } = customer;
@@ -277,17 +276,6 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
 
           </>}
           {points && cafe.slug === "rony-el-soury" && <SalonRewards customer={customer} arabic={lang==="ar"}/>}
-          {cafe.feedbackEnabled && (
-            <button
-              type="button"
-              onClick={onShowFeedback}
-              aria-haspopup="dialog"
-              className="flex min-h-11 w-full touch-manipulation items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-opacity hover:opacity-85 active:opacity-75"
-              style={{ backgroundColor: props.surfaceColor, borderColor: props.primaryBorder, color: textPrimary }}
-            >
-              <MessageCircle size={18} aria-hidden="true" /> {points ? copy("Send feedback", "إرسال ملاحظات") : t("Share your thoughts")}
-            </button>
-          )}
 
           {(walletEnabled || googleEnabled) && (
             <div className="-mx-3 flex flex-wrap items-start justify-center gap-x-2 [&>div]:m-0 [&>div]:w-auto">

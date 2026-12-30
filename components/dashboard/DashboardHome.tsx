@@ -19,9 +19,7 @@ import MbVapeLogo from "@/components/brand/MbVapeLogo";
 import MbVapeStamp from "@/components/brand/MbVapeStamp";
 import { isMbVape, MB_VAPE_WOOD_BACKGROUND } from "@/lib/business/mb-vape";
 import KatoMark from "@/components/brand/KatoMark";
-import AdminFeedbackPanel from "@/components/dashboard/AdminFeedbackPanel";
 import PointsDashboard from "@/components/dashboard/PointsDashboard";
-import BirthdaySummary from "@/components/dashboard/BirthdaySummary";
 import CashierDashboardHome from "@/components/dashboard/CashierDashboardHome";
 import StoreJoinQRCodes from "@/components/dashboard/StoreJoinQRCodes";
 import SimpleAnalytics from "@/components/dashboard/SimpleAnalytics";
@@ -35,15 +33,6 @@ export default function DashboardHome({ missingMedications }: { missingMedicatio
   if (cafe.loyaltyMode === "POINTS" && userRole !== "CASHIER") return (
     <div className="min-w-0 space-y-4">
       <PointsDashboard view="overview" />
-      <details className="group rounded-2xl border border-border bg-card px-4 sm:px-6">
-        <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-2 font-semibold">
-          {arabic ? "أعياد الميلاد وآراء العملاء" : "Birthdays & customer feedback"}<ChevronDown size={18} className="group-open:rotate-180"/>
-        </summary>
-        <div className="space-y-4 pb-4">
-          {cafe.businessType !== "PHARMACY" && <BirthdaySummary />}
-          <AdminFeedbackPanel />
-        </div>
-      </details>
     </div>
   );
 
@@ -88,12 +77,6 @@ function CafeDashboardHome({ missingMedications }: { missingMedications?: ReactN
           <QrCode size={17}/>{arabic ? "أكواد الفروع" : "Branch QR codes"}<ChevronDown size={18} className="ms-auto group-open:rotate-180"/>
         </summary>
         <div className="pb-4"><StoreJoinQRCodes /></div>
-      </details>
-      <details className="group rounded-2xl border bg-card px-4">
-        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between font-semibold">
-          {arabic ? "آراء العملاء" : "Customer feedback"}<ChevronDown size={18} className="group-open:rotate-180"/>
-        </summary>
-        <AdminFeedbackPanel />
       </details>
     </div>;
   }
@@ -171,7 +154,7 @@ function CafeDashboardHome({ missingMedications }: { missingMedications?: ReactN
                 Little rituals · bigger days
               </h2>
               <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-                Your Keka loyalty workspace — members, rewards, birthdays, and returning visits.
+                Your Keka loyalty workspace — members, rewards, and returning visits.
               </p>
             </div>
 
@@ -219,7 +202,7 @@ function CafeDashboardHome({ missingMedications }: { missingMedications?: ReactN
               </h2>
 
               <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
-                Track members, rewards, birthdays, and daily loyalty activity from one clean workspace.
+                Track members, rewards, and daily loyalty activity from one clean workspace.
               </p>
             </div>
 
@@ -317,11 +300,9 @@ function CafeDashboardHome({ missingMedications }: { missingMedications?: ReactN
 
       {missingMedications}
 
-      <BirthdaySummary />
 
       <SimpleAnalytics />
 
-      <AdminFeedbackPanel />
 
       <section>
         <div>

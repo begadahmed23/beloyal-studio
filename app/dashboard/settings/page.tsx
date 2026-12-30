@@ -40,14 +40,14 @@ export default function SettingsPage() {
       ["rewards",hybrid?"Loyalty":"Rewards",hybrid?"الولاء":"المكافآت",Gift], ["business","Business","النشاط",Store],
       ["brand","Appearance","المظهر",Palette], ["branches","Branches","الفروع",MapPin],
       ["birthdays","Birthdays","أعياد الميلاد",Cake], ["team","Staff","الموظفون",Users],
-      ["feedback","Feedback","التقييمات",MessageCircle], ["account","Account","الحساب",CreditCard],
+      ["reviews","Google Reviews","تقييمات جوجل",MessageCircle], ["account","Account","الحساب",CreditCard],
     ] as const;
     return <div data-louran-panel={louran || undefined} dir={dir} className="min-w-0 space-y-5 text-foreground">
       <header><p className="text-sm text-muted-foreground">{cafe.name}</p>
         <h1 className="text-3xl font-semibold tracking-tight">{arabic ? "الإعدادات" : "Settings"}</h1>
       </header>
       <nav aria-label={arabic ? "أقسام الإعدادات" : "Settings sections"} className={`grid grid-cols-2 gap-2 ${pharmacy ? "md:grid-cols-3" : "md:grid-cols-4"}`}>
-        {tabs.filter(([id]) => hybrid ? !["brand","feedback","business","birthdays"].includes(id) : !pharmacy || (id !== "rewards" && id !== "birthdays")).map(([id,en,ar,Icon]) => <button key={id} type="button" aria-pressed={tab === id}
+        {tabs.filter(([id]) => hybrid ? !["brand","reviews","business","birthdays"].includes(id) : !pharmacy || (id !== "rewards" && id !== "birthdays")).map(([id,en,ar,Icon]) => <button key={id} type="button" aria-pressed={tab === id}
           onClick={() => setTab(id)}
           className={`flex min-h-12 min-w-0 items-center gap-2 rounded-xl border px-3 text-start text-sm font-semibold ${tab===id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-secondary"}`}>
           <Icon size={16} className="shrink-0"/><span className="wrap-anywhere">{arabic ? ar : en}</span>
@@ -55,7 +55,7 @@ export default function SettingsPage() {
       </nav>
       {hybrid&&<div hidden={tab!=="rewards"}><Hybrid initial="Settings"/></div>}
       {!pharmacy&&!hybrid&&!stamps && <div hidden={tab !== "rewards"}><PointsDashboard view="rewards"/></div>}
-      {!hybrid&&<div hidden={!(stamps ? ["rewards","business","brand","feedback"] : ["business","brand","feedback"]).includes(tab)}><CafeSettingsForm panel={stamps && tab==="rewards" ? "stamps" : tab}/></div>}
+      {!hybrid&&<div hidden={!(stamps ? ["rewards","business","brand","reviews"] : ["business","brand","reviews"]).includes(tab)}><CafeSettingsForm panel={stamps && tab==="rewards" ? "stamps" : tab}/></div>}
       <div hidden={tab !== "branches"}>{(!hybrid||tab==="branches")&&<StoreLocations key={cafe.id}/>}</div>
       <div hidden={tab !== "birthdays"}>{!hybrid&&cafe.businessType !== "PHARMACY" && <BirthdayRewardsSettings/>}</div>
       <div hidden={tab !== "team"}>{(!hybrid||tab==="team")&&<StaffManagementPanel endpoint="/api/cafe/staff" title={arabic ? "الموظفون ونشاط الكاشير" : "Staff & cashier activity"}/>}</div>

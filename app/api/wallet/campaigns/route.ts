@@ -16,7 +16,7 @@ export const maxDuration = 300;
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers });
 const previewSchema = z.object({ action: z.literal("preview"), cafeId: z.string().min(1).max(100),
-  segment: z.enum(["gold", "standard", "expiring", "all", "birthday_today", "birthday_week", "reward_ready", "inactive_14", "inactive_30"]),
+  segment: z.enum(["gold", "standard", "expiring", "all", "reward_ready", "inactive_14", "inactive_30"]),
   message: z.string().trim().min(1).max(180).refine(value => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)),
   customerIds: z.array(z.string().min(1).max(100)).min(1).max(MAX_CAMPAIGN_RECIPIENTS).refine(ids => new Set(ids).size === ids.length),
 });
@@ -40,7 +40,6 @@ async function handle(request: NextRequest) {
   if (!auth.isSuperAdmin && auth.cafeId !== cafeId) return json({ message: "Business access denied." }, 403);
   const cafe = await prisma.cafe.findFirst({ where: { id: cafeId, isActive: true }, select: { id: true, name: true, timezone: true, rewardName: true, slug: true, businessType: true } });
   if (!cafe) return json({ message: "Active business not found." }, 404);
-  if (cafe.businessType === "PHARMACY" && body?.action === "preview" && String(body.segment).startsWith("birthday_")) return json({ message: "Birthday campaigns are disabled for pharmacies." }, 400);
   if (body?.action === "delete") {
     const parsed = deleteSchema.safeParse(body);
     if (!parsed.success) return json({ message: "Invalid campaign request." }, 400);
@@ -57,14 +56,14 @@ async function handle(request: NextRequest) {
   }
   if (!messagingEnabled) return json({ message: "Wallet messaging is not configured in this environment." }, 503);
   if (request.method === "GET") {
-    const [audience, history] = await Promise.all([walletAudience(cafeId, cafe.timezone), campaignHistory(cafeId)]);
+    const [audience, history] = await Promise.all([walletAudience(cafeId), campaignHistory(cafeId)]);
     const counts = Object.fromEntries(campaignSegments.map(segment => [segment.id, audience.members.filter(member => eligibleFor(member, segment.id)).length]));
     return json({ cafe, ...audience, counts, history, maxRecipients: MAX_CAMPAIGN_RECIPIENTS });
   }
   if (body?.action === "preview") {
     const parsed = previewSchema.safeParse(body);
     if (!parsed.success) return json({ message: "Choose up to 50 members and write a card update of 1–180 characters." }, 400);
-    const audience = await walletAudience(cafeId, cafe.timezone, new Date(), parsed.data.customerIds);
+    const audience = await walletAudience(cafeId, new Date(), parsed.data.customerIds);
     const selected = new Set(parsed.data.customerIds);
     const recipients = audience.members.filter(member => selected.has(member.id) && eligibleFor(member, parsed.data.segment));
     if (recipients.length !== selected.size) return json({ message: "Your audience has changed. Refresh the list and choose recipients again." }, 409);
@@ -76,13 +75,13 @@ async function handle(request: NextRequest) {
   if (!parsed.success) return json({ message: "Invalid campaign request." }, 400);
   const campaign = await getCampaign(parsed.data.campaignId);
   if (!campaign || campaign.cafeId !== cafeId || campaign.createdBy !== auth.user.id) return json({ message: "Preview expired or unavailable. Review your message again." }, 404);
-  if (cafe.businessType === "PHARMACY" && campaign.segment.startsWith("birthday_")) return json({ message: "Birthday campaigns are disabled for pharmacies." }, 400);
+  if (campaign.segment.startsWith("birthday_")) return json({ message: "Birthday campaigns are disabled." }, 400);
   if (campaign.status !== "draft") return json({ campaign });
   // Avoid overlapping campaigns overwriting the same card field mid-delivery.
   const lock = `${passKey("campaigns")}:business-lock:${cafeId}`;
   if (!await walletRedis().set(lock, campaign.id, { nx: true, ex: 300 })) return json({ message: "A campaign is already running for this business. Try again shortly." }, 409);
   try {
-    const audience = await walletAudience(cafeId, cafe.timezone, new Date(), campaign.recipients.map(member => member.id));
+    const audience = await walletAudience(cafeId, new Date(), campaign.recipients.map(member => member.id));
     const eligibleIds = new Set(audience.members.filter(member => eligibleFor(member, campaign.segment)).map(member => member.id));
     return json({ campaign: await sendCampaign(campaign, eligibleIds) });
   }

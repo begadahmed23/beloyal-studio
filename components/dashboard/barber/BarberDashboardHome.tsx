@@ -12,7 +12,6 @@ import {
   Users,
 } from "lucide-react";
 
-import BirthdaySummary from "@/components/dashboard/BirthdaySummary";
 import { useCafeTheme } from "@/components/theme/CafeThemeProvider";
 
 import BarberAnalytics from "./BarberAnalytics";
@@ -114,7 +113,6 @@ export default function BarberDashboardHome() {
 
       <BarberAnalytics />
 
-      <BirthdaySummary />
 
       <section>
         <div>

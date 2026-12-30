@@ -21,16 +21,13 @@ function loader(mocks = {}) {
   return load;
 }
 const segments = loader()('lib/wallet/campaign-segments.ts');
-test('birthday windows respect Cairo midnight, year rollover and leap birthdays', () => {
-  assert.equal(segments.daysUntilBirthday(new Date('2000-11-14'), new Date('2026-11-13T22:30:00Z'), 'Africa/Cairo'), 0);
-  assert.equal(segments.daysUntilBirthday(new Date('2000-01-02'), new Date('2026-12-31T12:00:00Z'), 'Africa/Cairo'), 2);
-  assert.equal(segments.daysUntilBirthday(new Date('2000-02-29'), new Date('2027-02-28T12:00:00Z'), 'Africa/Cairo'), 0);
-  assert.equal(segments.daysUntilBirthday(new Date('2000-02-29'), new Date('2028-02-28T12:00:00Z'), 'Africa/Cairo'), 1);
+test("birthday targeting is absent for all businesses", () => {
+  assert.ok(!segments.campaignSegments.some(({id}) => id.startsWith("birthday_")));
 });
 test('inactivity boundaries use visits, or joining for members with no visit', () => {
-  const now = new Date('2026-11-13T12:00:00Z'), birthday = new Date('2000-01-01');
+  const now = new Date('2026-11-13T12:00:00Z');
   const daysAgo = d => new Date(+now - d * 86400000);
-  const get = (created, visit) => segments.memberSegments(birthday, daysAgo(created), visit === null ? null : daysAgo(visit), now, 'Africa/Cairo');
+  const get = (created, visit) => segments.memberSegments(daysAgo(created), visit === null ? null : daysAgo(visit), now);
   assert.ok(!get(100, 13.999).segments.includes('inactive_14'));
   assert.ok(get(100, 14).segments.includes('inactive_14'));
   assert.ok(!get(100, 29.999).segments.includes('inactive_30'));
@@ -57,7 +54,7 @@ test('audience lists saved cards with consent status and keeps Apple available o
     } },
     './updates': { passKey: x => x, walletRedis: () => ({ pipeline: () => ({ hlen() {}, exec: async () => [2, 1, 1, 0, 0] }) }) },
   })('lib/wallet/campaigns.ts');
-  const result = await lib.walletAudience('cafe1', 'Africa/Cairo');
+  const result = await lib.walletAudience("cafe1");
   assert.equal(query.where.cafeId, 'cafe1');
   assert.equal(query.select.transactions.take, 1);
   assert.match(JSON.stringify(query.select.transactions.where), /Feedback/);
@@ -70,7 +67,7 @@ test('audience lists saved cards with consent status and keeps Apple available o
   assert.equal(result.members[0].devices, 2);
   assert.equal(result.members[0].joinLocationName, 'فرع الزيتون');
   failGoogle = true;
-  const fallback = await lib.walletAudience('cafe1', 'Africa/Cairo');
+  const fallback = await lib.walletAudience("cafe1");
   assert.equal(fallback.googleUnavailable, true);
   assert.deepEqual(fallback.members.map(member => member.id), ['installed', 'missing', 'withdrawn']);
 });
@@ -93,7 +90,7 @@ test('cashiers and cross-business access are rejected before audience access', a
 test('preview rejects stale/unregistered selections; preview never sends a push', async () => {
   let previews = 0;
   const lookedUp = [];
-  const route = routeFor(admin, { '@/lib/wallet/campaigns': { walletAudience: async (businessId, _timezone, _now, selectedIds) => {
+  const route = routeFor(admin, { '@/lib/wallet/campaigns': { walletAudience: async (businessId, _now, selectedIds) => {
     assert.equal(businessId, 'cafe1');
     lookedUp.push(selectedIds);
     return { members: [
@@ -200,21 +197,9 @@ test('manual and birthday template campaigns dispatch repeated text, while send 
   const message = birthdayWishMessage('Gourmeal', false);
   const birthday = { ...structuredClone(draft), id: 'birthday-failed', message, segment: 'birthday_today',
     recipients: [structuredClone(draft.recipients[0])] };
-  rejectApple = rejectGoogle = true;
-  const failure = await lib.sendCampaign(structuredClone(birthday), eligible);
-  assert.deepEqual([failure.recipients[0].status, failure.recipients[0].failedDevices], ['failed', 2]);
-  assert.equal((await lib.getCampaign(birthday.id)).recipients[0].status, 'failed');
-
-  // Simulate a cooldown left behind by the deployed pre-fix code.
-  const year = new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Africa/Cairo' }).format(new Date());
-  const cooldown = 'campaigns:cooldown:cafe1:ok:birthday:' + year;
-  assert.equal(records.has(cooldown), false);
-  records.set(cooldown, birthday.id);
-  rejectGoogle = false;
-  const recovered = await lib.sendCampaign({ ...structuredClone(birthday), id: 'birthday-recovered' }, eligible);
-  assert.deepEqual([recovered.recipients[0].status, recovered.recipients[0].acceptedDevices, recovered.recipients[0].failedDevices], ['accepted', 1, 1]);
-  const skipped = await lib.sendCampaign({ ...structuredClone(birthday), id: 'birthday-after-acceptance' }, eligible);
-  assert.equal(skipped.recipients[0].status, 'skipped');
+  for (const segment of ["birthday_today", "birthday_week"]) {
+    await assert.rejects(lib.sendCampaign({ ...birthday, segment }, eligible), /disabled/);
+  }
 });
 
 test('external birthday reminder and day callbacks record only tenant-scoped automation results', async (t) => {
@@ -366,7 +351,7 @@ test('Studio and the owning business admin can delete completed history entries'
     './config': {walletUpdatesEnabled:()=>true, walletPassTypesForBusiness:()=>[undefined]},
     './updates':{passKey:id=>id,walletRedis:()=>({pipeline:()=>({hlen(){},exec:async()=>rows.map(()=>1)})})}
   })('lib/wallet/campaigns.ts');
-  const audience = await lib.walletAudience('cafe1','Africa/Cairo');
+  const audience = await lib.walletAudience("cafe1");
   assert.deepEqual(audience.members.filter(m=>m.segments.includes('reward_ready')).map(m=>m.id),['cafe6','earned','barber2']);
  });
  test('notification text protects progress and uses the configured reward with safe optional text', () => {
@@ -522,4 +507,10 @@ test('Rony owner can see and update the Zezinia pin independently of reviews', a
   assert.equal((await patch()).status, 200);
   assert.deepEqual(settings.nearbyLocations, [{ ...pin, mapsUrl, latitude: 31.24, longitude: 29.96 }]);
   assert.equal(refreshed, 1);
+});
+test('birthday windows respect Cairo midnight, year rollover and leap birthdays', () => {
+  assert.equal(segments.daysUntilBirthday(new Date('2000-11-14'), new Date('2026-11-13T22:30:00Z'), 'Africa/Cairo'), 0);
+  assert.equal(segments.daysUntilBirthday(new Date('2000-01-02'), new Date('2026-12-31T12:00:00Z'), 'Africa/Cairo'), 2);
+  assert.equal(segments.daysUntilBirthday(new Date('2000-02-29'), new Date('2027-02-28T12:00:00Z'), 'Africa/Cairo'), 0);
+  assert.equal(segments.daysUntilBirthday(new Date('2000-02-29'), new Date('2028-02-28T12:00:00Z'), 'Africa/Cairo'), 1);
 });

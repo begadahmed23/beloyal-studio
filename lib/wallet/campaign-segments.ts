@@ -3,8 +3,6 @@ export const campaignSegments = [
   { id: "gold", label: "Gold", description: "Members currently in Gold." },
   { id: "standard", label: "Standard", description: "Members currently collecting stamps." },
   { id: "expiring", label: "Expiring · 7 days", description: "Active packages ending within seven days, excluding frozen and completed packages." },
-  { id: "birthday_today", label: "Birthdays today", description: "Celebrate today, in your business’s timezone." },
-  { id: "birthday_week", label: "Birthdays · next 7 days", description: "Today and the following six days." },
   { id: "reward_ready", label: "Reward ready", description: "Members with a currently available, unredeemed loyalty reward." },
   { id: "inactive_14", label: "Inactive · 14+ days", description: "No recorded visit for at least 14 days." },
   { id: "inactive_30", label: "Inactive · 30+ days", description: "No recorded visit for at least 30 days." },
@@ -15,10 +13,18 @@ export type CampaignMember = {
   id: string; name: string; memberNumber: string; devices: number;
   joinLocationName: string | null;
   offersStatus: "enabled" | "missing" | "withdrawn";
-  lastVisitAt: string | null; inactiveDays: number; birthdayInDays: number;
+  lastVisitAt: string | null; inactiveDays: number;
   segments: CampaignSegment[];
 };
 const DAY = 86400000;
+export function memberSegments(createdAt: Date, lastVisitAt: Date | null, now: Date, rewardReady = false) {
+  const inactiveDays = Math.max(0, Math.floor((now.getTime() - (lastVisitAt ?? createdAt).getTime()) / DAY));
+  const segments: CampaignSegment[] = ["all"];
+  if (rewardReady) segments.push("reward_ready");
+  if (inactiveDays >= 14) segments.push("inactive_14");
+  if (inactiveDays >= 30) segments.push("inactive_30");
+  return { inactiveDays, segments };
+}
 function calendar(date: Date, timezone: string) {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric", month: "numeric", day: "numeric" }).formatToParts(date);
   const part = (type: string) => Number(parts.find(p => p.type === type)!.value);
@@ -36,15 +42,4 @@ export function daysUntilBirthday(birthday: Date, now: Date, timezone: string) {
   let next = occurrence(today.year);
   if (next < todayNumber) next = occurrence(today.year + 1);
   return Math.round((next - todayNumber) / DAY);
-}
-export function memberSegments(birthday: Date, createdAt: Date, lastVisitAt: Date | null, now: Date, timezone: string, rewardReady = false, pharmacy = false) {
-  const birthdayInDays = pharmacy ? -1 : daysUntilBirthday(birthday, now, timezone);
-  const inactiveDays = Math.max(0, Math.floor((now.getTime() - (lastVisitAt ?? createdAt).getTime()) / DAY));
-  const segments: CampaignSegment[] = ["all"];
-  if (rewardReady) segments.push("reward_ready");
-  if (birthdayInDays === 0) segments.push("birthday_today");
-  if (birthdayInDays >= 0 && birthdayInDays < 7) segments.push("birthday_week");
-  if (inactiveDays >= 14) segments.push("inactive_14");
-  if (inactiveDays >= 30) segments.push("inactive_30");
-  return { birthdayInDays, inactiveDays, segments };
 }

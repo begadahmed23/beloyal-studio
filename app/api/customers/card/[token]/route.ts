@@ -103,8 +103,6 @@ export async function GET(
             rewardDescription: true,
             eligiblePurchaseDescription: true,
             minimumPurchaseAmount: true,
-            feedbackEnabled: true,
-            feedbackRewardEnabled: true,
             googleReviewUrl: true,
             timezone: true,
             birthdayRewardsEnabled: true,
@@ -135,11 +133,9 @@ export async function GET(
       ...customer.cafe,
       birthdayRewardsEnabled: customer.cafe.businessType !== "PHARMACY" && customer.cafe.birthdayRewardsEnabled,
       rewardName: getRewardName(customer.cafe),
-      feedbackRewardEnabled: customer.cafe.loyaltyMode === "STAMPS" && customer.cafe.feedbackRewardEnabled,
+      feedbackRewardEnabled: false,
       minimumPurchaseAmount: customer.cafe.minimumPurchaseAmount?.toString() ?? null,
-      feedbackEnabled:
-        customer.cafe.feedbackEnabled ??
-        customer.cafe.businessType === "CAFE",
+      feedbackEnabled: false,
     };
 
     const selection = request.nextUrl.searchParams.get("reward");

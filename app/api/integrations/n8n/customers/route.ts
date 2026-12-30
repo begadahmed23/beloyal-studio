@@ -275,20 +275,9 @@ export async function GET(
             id: true,
             name: true,
             phone: true,
-            birthday: true,
             memberNumber: true,
             publicToken: true,
             createdAt: true,
-            birthdayMessageSends: {
-              select: {
-                year: true,
-                messageType: true,
-                sentAt: true,
-              },
-              orderBy: {
-                sentAt: "desc",
-              },
-            },
           },
         }),
 
@@ -328,7 +317,6 @@ export async function GET(
             id: customer.id,
             name: customer.name,
             phone,
-            birthday: customer.birthday,
             memberNumber:
               customer.memberNumber,
             cardUrl: new URL(
@@ -339,8 +327,6 @@ export async function GET(
             ).toString(),
             createdAt:
               customer.createdAt,
-            birthdayMessageSends:
-              customer.birthdayMessageSends,
           },
         ];
       },
