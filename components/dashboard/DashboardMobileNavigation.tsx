@@ -16,10 +16,10 @@ import { isDashboardCurrentPage } from "./cafe-navigation";
 export default function DashboardMobileNavigation({ items }: { items: readonly DashboardNavigationItem[] }) {
   const pathname = usePathname();
   const { t, arabic, dir } = useBeLoyalLanguage();
-  const { theme, cafe } = useCafeTheme();
+  const { theme } = useCafeTheme();
   const [open, setOpen] = useState(false);
   const available = items.filter(item => !item.desktopOnly);
-  const compact = cafe.businessType !== "WOMENS_SALON" && available.length > 5 && (cafe.businessType === "PHARMACY" || cafe.loyaltyMode === "POINTS");
+  const compact = available.length > 6;
   const extra = compact ? available.filter(item => ["/dashboard/customers", "/dashboard/settings", "/dashboard/missing-medications"].includes(item.href)) : [];
   const mobileItems = available.filter(item => !extra.includes(item));
   const inMore = extra.some(item => isDashboardCurrentPage(pathname, item.href));

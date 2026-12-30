@@ -1,6 +1,6 @@
 "use client";
 
-import { Pill, ClipboardList } from "lucide-react";
+import { Pill, Scissors } from "lucide-react";
 import type { ReactNode } from "react";
 
 import MbVapeLogo from "@/components/brand/MbVapeLogo";
@@ -12,7 +12,7 @@ import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 import { isMbVape } from "@/lib/business/mb-vape";
 
 import DashboardFrame from "./DashboardFrame";
-import { cafeNavigation } from "./cafe-navigation";
+import { dashboardNavigation } from "./cafe-navigation";
 
 export default function DashboardShell({ children }: { children: ReactNode }) {
   const { lang } = useBeLoyalLanguage();
@@ -23,18 +23,14 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   const isKeka = cafe.businessType === "CAFE" && (slug.includes("keka") || normalizedName.includes("keka"));
   const name = isKato ? "KATŌ" : isKeka ? "Keka" : cafe.name;
   const subtitle = isKato ? "Specialty Coffee" : isKeka ? "Little Rituals, Big Comfort" : cafe.restaurantCategory ? restaurantCategories[cafe.restaurantCategory][lang === "ar" ? "ar" : "en"] : "Loyalty Dashboard";
-  const medicationNav = { label: "Missing Medications", mobileLabel: "Missing", href: "/dashboard/missing-medications", icon: ClipboardList };
-  const items = [...cafeNavigation, ...(pharmacyEnabled ? [medicationNav] : [])]
-    .filter(item => cafe.loyaltyMode !== "HYBRID" || cafe.slug === "oja" || (item.href !== "/dashboard/customers" && (userRole !== "CASHIER" || item.href !== "/dashboard/members")))
-    .filter(item => userRole !== "CASHIER" || !("adminOnly" in item))
-    .map(item => cafe.slug === "oja" && cafe.loyaltyMode === "HYBRID" && item.href === "/dashboard/customers"
-      ? { ...item, label: "Customer Data" }
-      : cafe.businessType !== "WOMENS_SALON" && cafe.loyaltyMode === "POINTS" && item.href === "/dashboard/campaigns"
-      ? { ...item, mobileLabel: "Messages" }
-      : item);
+  const items = dashboardNavigation({ ...cafe, userRole, pharmacyEnabled });
+  const barber = cafe.businessType === "BARBERSHOP";
+  const louran = barber && cafe.slug === "mr-louran";
 
   let mark: ReactNode;
-  if (isMbVape(cafe)) {
+  if (louran) {
+    mark = <Image src="/brands/mr-louran/crest.png" alt="" width={44} height={44} className="size-11 shrink-0 object-contain" />;
+  } else if (isMbVape(cafe)) {
     mark = <MbVapeLogo className="h-10 w-11 shrink-0 border border-black/10 p-1" />;
   } else if (cafe.slug === fireyNashBrand.slug) {
     mark = <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-secondary">
@@ -55,10 +51,11 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   } else {
     mark = (
       <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl text-base font-semibold" style={{ backgroundColor: theme.accentSoft, color: theme.accent }}>
-        {cafe.businessType === "PHARMACY" ? <Pill size={20} /> : name.charAt(0).toUpperCase()}
+        {cafe.businessType === "PHARMACY" ? <Pill size={20} /> : barber ? <Scissors size={19} /> : name.charAt(0).toUpperCase()}
       </span>
     );
   }
 
-  return <DashboardFrame items={items} name={name} subtitle={subtitle} mark={mark}>{children}</DashboardFrame>;
+  const frame = <DashboardFrame items={items} name={name} subtitle={barber ? "Barber loyalty" : subtitle} mark={mark}>{children}</DashboardFrame>;
+  return louran ? <div className="louran-desk contents">{frame}</div> : frame;
 }

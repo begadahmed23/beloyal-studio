@@ -1,4 +1,5 @@
 import {
+  ClipboardList,
   Database,
   LayoutDashboard,
   Bell,
@@ -70,4 +71,30 @@ export function isDashboardCurrentPage(
   }
 
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+type NavigationOptions = {
+  businessType: string;
+  loyaltyMode?: string;
+  slug: string;
+  userRole: "CAFE_ADMIN" | "CASHIER";
+  pharmacyEnabled: boolean;
+};
+
+export function dashboardNavigation({ businessType, loyaltyMode, slug, userRole, pharmacyEnabled }: NavigationOptions) {
+  const clients = businessType === "BARBERSHOP" || businessType === "WOMENS_SALON";
+  const cashier = userRole === "CASHIER";
+  const hybrid = loyaltyMode === "HYBRID";
+  const items = cafeNavigation
+    .filter(item => !cashier || !("adminOnly" in item))
+    .filter(item => !hybrid || slug === "oja" ||
+      (item.href !== "/dashboard/customers" && (!cashier || item.href !== "/dashboard/members")))
+    .map(item => {
+      if (clients && item.href === "/dashboard/members") return { ...item, label: "Clients", mobileLabel: "Clients" };
+      if (hybrid && item.href === "/dashboard/customers") return { ...item, label: "Customer Data" };
+      return item;
+    });
+  return pharmacyEnabled && businessType === "PHARMACY"
+    ? [...items, { label: "Missing Medications", mobileLabel: "Missing", href: "/dashboard/missing-medications", icon: ClipboardList }]
+    : items;
 }

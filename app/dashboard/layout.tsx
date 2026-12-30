@@ -7,7 +7,6 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import DashboardShell from "@/components/dashboard/DashboardShell";
-import BarberDashboardShell from "@/components/dashboard/barber/BarberDashboardShell";
 import CafeThemeProvider from "@/components/theme/CafeThemeProvider";
 import { getDashboardPalette } from "@/lib/business/dashboard-palette";
 import { requireAuth } from "@/lib/require-auth";
@@ -39,11 +38,6 @@ export default async function DashboardLayout({
 
   const cafe = authData.cafe;
   const { theme, ...palette } = getDashboardPalette(cafe);
-  const Shell =
-    cafe.businessType === "BARBERSHOP" && cafe.loyaltyMode !== "POINTS"
-      ? BarberDashboardShell
-      : DashboardShell;
-
   if (!cafe.isActive) {
     redirect("/login");
   }
@@ -150,7 +144,7 @@ export default async function DashboardLayout({
         isActive: cafe.isActive,
       }}
     >
-      <Shell>{children}</Shell>
+      <DashboardShell>{children}</DashboardShell>
     </CafeThemeProvider>
     </DashboardLanguageProvider>
   );
