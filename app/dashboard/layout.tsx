@@ -1,3 +1,4 @@
+import { DashboardLanguageProvider } from "@/components/language/LanguageToggle";
 import { after } from "next/server";
 import { isSpendingTrackingEnabled } from "@/lib/business/spending-tracking";
 import { pharmacyProcessingEnabled } from "@/lib/pharmacy/config";
@@ -71,6 +72,7 @@ export default async function DashboardLayout({
   }
 
   return (
+    <DashboardLanguageProvider>
     <CafeThemeProvider
       themeName={theme}
       userRole={authData.isCashier ? "CASHIER" : "CAFE_ADMIN"}
@@ -150,5 +152,6 @@ export default async function DashboardLayout({
     >
       <Shell>{children}</Shell>
     </CafeThemeProvider>
+    </DashboardLanguageProvider>
   );
 }
