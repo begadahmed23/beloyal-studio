@@ -42,7 +42,7 @@ type Staff = {
 
 type ActivityRow = {
   id: string;
-  type: "ADD" | "REDEEM" | "BIRTHDAY_REDEEM" | "PURCHASE" | "REDEMPTION" | "REFUND";
+  type: "ADD" | "REDEEM" | "BIRTHDAY_REDEEM" | "PURCHASE" | "REDEMPTION" | "REFUND" | "REFERRAL";
   delta?: string;
   balanceAfter?: string;
   description: string | null;
@@ -1034,6 +1034,7 @@ export default function StaffManagementPanel({
                   <option value="PURCHASE">Purchases</option>
                   <option value="REDEMPTION">Reward redemptions</option>
                   <option value="REFUND">Refunds</option>
+                  {cafeTheme?.cafe.slug === "rony-el-soury" && <option value="REFERRAL">{arabic ? "مكافآت الدعوات" : "Referral bonuses"}</option>}
                 </> : <>
                   <option value="ADD">Stamps / visits</option>
                   <option value="REDEEM">Reward redemptions</option>
@@ -1090,7 +1091,7 @@ export default function StaffManagementPanel({
                     <div className="min-w-0 wrap-anywhere">
                       <p className="text-sm font-medium">
                         {row.user?.name || "Former staff member"}{" · "}
-                        {row.type === "PURCHASE" ? "Purchase" : row.type === "REFUND" ? "Refund"
+                        {row.type === "REFERRAL" ? (arabic ? "مكافأة دعوة صديقة" : "Referral bonus") : row.type === "PURCHASE" ? "Purchase" : row.type === "REFUND" ? "Refund"
                           : row.type === "REDEMPTION" ? `Redeemed ${row.description || "reward"}` : row.type === "ADD"
                           ? "Added stamp / visit"
                           : row.type === "BIRTHDAY_REDEEM"

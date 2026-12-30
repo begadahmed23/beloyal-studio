@@ -16,7 +16,7 @@ type CheckoutData = {
   claim?: { rewardId: string; cost: string; expiresAt: string; now: string };
 };
 
-export type PointsScanResult = { name: string; balance: string; delta: string; redeemed: boolean; refunded?: boolean };
+export type PointsScanResult = { name: string; balance: string; delta: string; referralAwarded?: boolean; redeemed: boolean; refunded?: boolean };
 
 const salonRewards = new Map([
   ["BRUSHING", "تصفيف الشعر بالسيشوار"],
@@ -160,7 +160,7 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
         return;
       }
       if (!response.ok) throw new Error(result.message);
-      onComplete({ name: member.name, balance: result.balance, delta: result.delta, redeemed: redeem, refunded: refund });
+      onComplete({ name: member.name, balance: result.balance, delta: result.delta, referralAwarded: result.referralAwarded, redeemed: redeem, refunded: refund });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : copy("Checkout failed.", "تعذّر إتمام العملية."));
     } finally {

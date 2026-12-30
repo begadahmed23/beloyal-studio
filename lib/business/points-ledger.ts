@@ -1,3 +1,4 @@
+import { creditInvitation } from "./salon-referrals";
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
@@ -44,7 +45,7 @@ export function recordPointsEntry(cafeId: string, actor: Actor, entry: Entry) {
         ...(actor.role === "CASHIER" ? businessCashiers(cafeId) : { role: "CAFE_ADMIN", OR: [{ staffCafeId: cafeId }, { staffCafeId: null, cafeId }] }),
       }, select: { name: true, cashierLocationId: true } }),
       tx.cafeLocation.findFirst({ where: { id: entry.locationId, cafeId, archivedAt: null }, select: { id: true } }),
-      tx.customer.findUnique({ where: { cafeId_id: { cafeId, id: entry.customerId } }, select: { pointsBalance: true } }),
+      tx.customer.findUnique({ where: { cafeId_id: { cafeId, id: entry.customerId } }, select: { pointsBalance: true, phone: true, invitation: { select: { referrerId: true } } } }),
     ]);
     if (!cafe.isActive || cafe.loyaltyMode !== "POINTS") throw new StoreCapacityError("Points loyalty is unavailable.");
     if (!user || (actor.role === "CASHIER" && (user.cashierLocationId !== entry.locationId))) {
@@ -150,6 +151,9 @@ export function recordPointsEntry(cafeId: string, actor: Actor, entry: Entry) {
       data: { ...details, cafeId, customerId: entry.customerId, locationId: location.id, actorId: actor.id,
         actorName: user.name, kind: entry.kind, delta, balanceAfter: balance, requestId: entry.requestId, requestHash },
     });
-    return { entry: result, balance, replay: false };
+    const creditedReferrer = cafe.slug === "rony-el-soury" && entry.kind === "PURCHASE" && customer.invitation
+      ? await creditInvitation(tx, result, entry.customerId, customer.phone, customer.invitation.referrerId)
+      : undefined;
+    return { entry: result, balance, replay: false, creditedReferrer };
   });
 }

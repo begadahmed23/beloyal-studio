@@ -23,7 +23,7 @@ import { fireyJoinPosterCopy } from "./firey-join-poster";
 import { JOIN_POSTER_CREDIT } from "./join-poster-credit";
 
 export default function JoinQRCode({ location }: { location?: { id: string; name: string } }) {
-  const { t } = useBeLoyalLanguage();
+  const { t, arabic } = useBeLoyalLanguage();
   const { theme, cafe, savedThemeName } = useCafeTheme();
   const mbVape = isMbVape(cafe);
   const gourmeal = isGourmeal(cafe);
@@ -36,6 +36,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
   const bebo = isBebo(cafe);
   const jo = isJo(cafe);
   const rony = cafe.slug === "rony-el-soury";
+  const salonArabic = rony && arabic;
   const brand = rony ? "rony" : phone ? "luxurious-phone" : cut ? "cut-n-shave" : jo ? "jo" : bebo ? "bebo" : oja ? "oja" : blackGold ? "black-gold" : firey ? "firey-nash" : gourmeal ? "gourmeal" : mbVape ? "mb-vape" : undefined;
   const logoUrl = phone ? "/brands/luxurious-phone/icon.webp" : cut ? "/brands/cut-n-shave/logo.webp" : cafe.logoUrl;
   const posterLogoUrl = oja ? "/brands/oja/logo.jpg" : logoUrl === `https://getbeloyal.app${LOURAN_LOGO_PATH}` ? LOURAN_CREST_PATH : logoUrl;
@@ -165,10 +166,10 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
       document.body.appendChild(link);
       link.click();
       link.remove();
-      setDownloadMessage({ type: "success", text: "QR poster ready." });
+      setDownloadMessage({ type: "success", text: salonArabic ? "الصورة جاهزة." : "QR poster ready." });
     } catch (error) {
       console.error("Could not download QR poster:", error);
-      setDownloadMessage({ type: "error", text: "The QR poster could not be downloaded. Please try again." });
+      setDownloadMessage({ type: "error", text: salonArabic ? "تعذّر تنزيل الصورة. حاولي تاني." : "The QR poster could not be downloaded. Please try again." });
     } finally {
       setDownloading(false);
     }
@@ -192,7 +193,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
                 color: theme.accent,
               }}
             >
-              {location?.name ?? (isBarbershop ? "Client join QR" : "Customer join QR")}
+              {location?.name ?? (salonArabic ? "كود التسجيل" : isBarbershop ? "Client join QR" : "Customer join QR")}
             </p>
 
             <h3
@@ -201,7 +202,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
                 color: theme.textPrimary,
               }}
             >
-              Let {isBarbershop ? "clients" : "customers"} join in seconds
+              {salonArabic ? "التسجيل في ثواني" : <>Let {isBarbershop ? "clients" : "customers"} join in seconds</>}
             </h3>
 
             <p
@@ -210,8 +211,8 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
                 color: theme.textMuted,
               }}
             >
-              Share the join link or download the poster to print.
-              {isBarbershop ? " Clients" : " Customers"} can scan the code to create their loyalty card.
+              {salonArabic ? "ابعتي رابط التسجيل أو نزّلي الكود واطبعيه. العميلة تقدر تمسح الكود وتعمل كارتها." : <>Share the join link or download the poster to print.
+              {isBarbershop ? " Clients" : " Customers"} can scan the code to create their loyalty card.</>}
             </p>
           </div>
 
@@ -232,7 +233,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
                       color: theme.textMuted,
                     }}
                   >
-                    {isBarbershop ? "Client join link" : "Customer join link"}
+                    {salonArabic ? "رابط التسجيل" : isBarbershop ? "Client join link" : "Customer join link"}
                   </p>
 
                   <p
@@ -241,7 +242,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
                       color: theme.textSecondary,
                     }}
                   >
-                    {joinUrl}
+                    <bdi dir="ltr">{joinUrl}</bdi>
                   </p>
                 </div>
 
@@ -249,7 +250,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
                   href={joinUrl}
                   target="_blank"
                   rel="noreferrer"
-                  aria-label={`Open ${
+                  aria-label={salonArabic ? "فتح صفحة التسجيل" : `Open ${
                     isBarbershop ? "client" : "customer"
                   } join page`}
                   className="flex h-11 w-11 shrink-0 items-center justify-center border transition hover:opacity-80"
@@ -283,7 +284,7 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
                   <Copy size={17} />
                 )}
 
-                {copied ? "Link copied" : t("Copy link")}
+                {copied ? (salonArabic ? "تم نسخ الرابط" : "Link copied") : t("Copy link")}
               </button>
 
               <button
@@ -300,8 +301,8 @@ export default function JoinQRCode({ location }: { location?: { id: string; name
                 <Download size={17} />
 
                 {downloading
-                  ? "Preparing…"
-                  : "Download PNG"}
+                  ? (salonArabic ? "جارٍ التجهيز…" : "Preparing…")
+                  : (salonArabic ? "تنزيل الصورة" : "Download PNG")}
               </button>
             </div>
 

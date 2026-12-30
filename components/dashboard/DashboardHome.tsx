@@ -26,18 +26,18 @@ import SimpleAnalytics from "@/components/dashboard/SimpleAnalytics";
 import BarberDashboardHome from "@/components/dashboard/barber/BarberDashboardHome";
 import { useCafeTheme } from "@/components/theme/CafeThemeProvider";
 
-export default function DashboardHome({ missingMedications }: { missingMedications?: ReactNode }) {
+export default function DashboardHome({ missingMedications, birthdays }: { missingMedications?: ReactNode; birthdays?: ReactNode }) {
   const { cafe, userRole } = useCafeTheme();
   const { arabic } = useBeLoyalLanguage();
 
   if (cafe.loyaltyMode === "POINTS" && userRole !== "CASHIER") return (
     <div className="min-w-0 space-y-4">
-      <PointsDashboard view="overview" />
+      <PointsDashboard view="overview" birthdays={birthdays} />
     </div>
   );
 
   if (userRole === "CASHIER") {
-    return <div className="space-y-7">{missingMedications}<CashierDashboardHome /></div>;
+    return <div className="space-y-7">{missingMedications}<CashierDashboardHome birthdays={birthdays} /></div>;
   }
 
   if (cafe.businessType === "BARBERSHOP") {

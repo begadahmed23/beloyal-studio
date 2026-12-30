@@ -18,7 +18,7 @@ type Reward = {
   id: string; name: string; description: string | null; conditions: string | null; cost: string;
   archivedAt: string | null; enabled: boolean; expiresAt: string | null; photoUrl: string | null; locations: { locationId: string }[];
 };
-type ActivityKind = "PURCHASE" | "REDEMPTION" | "REFUND";
+type ActivityKind = "PURCHASE" | "REDEMPTION" | "REFUND" | "REFERRAL";
 type Data = {
   loadedAt?: number; rate: string; locations: Location[]; rewards: Reward[];
   history: { id: string; kind: ActivityKind; amount: string | null; delta: string; createdAt: string; receipt: string | null;
@@ -54,7 +54,7 @@ async function sendPoints(data: FormData | object) {
   return body;
 }
 
-export default function PointsDashboard({ view }: { view: "rewards" | "overview" }) {
+export default function PointsDashboard({ view, birthdays }: { view: "rewards" | "overview"; birthdays?: React.ReactNode }) {
   const { cafe, userRole } = useCafeTheme();
   const { lang, dir, arabic } = useBeLoyalLanguage();
   const copy = (en: string, ar: string) => arabic ? ar : en;
@@ -188,6 +188,7 @@ export default function PointsDashboard({ view }: { view: "rewards" | "overview"
             <Link className={button} href="/dashboard/scanner/phone"><ScanLine size={16} aria-hidden="true" />{copy("Scan a card", "امسح الكارت")}</Link>
           </div>
         </header>
+        {birthdays}
         {loading && <AnalyticsSkeleton points label={copy("Loading analytics…", "جارٍ تحميل التحليلات…")} />}
         {data.analytics && data.breakdown && <PointsAnalytics analytics={data.analytics} breakdown={data.breakdown}
           purchaseCount={buy?._count._all ?? 0} netSpending={Number(buy?._sum.amount ?? 0) - Number(refund?._sum.amount ?? 0)}
@@ -209,7 +210,7 @@ export default function PointsDashboard({ view }: { view: "rewards" | "overview"
           <ul className="divide-y divide-border">{data.history.slice(0, limit).map(row => <li key={row.id} className="min-w-0 py-3 text-sm">
             <div className="flex flex-wrap justify-between gap-1"><p className="min-w-0 wrap-anywhere font-semibold">{row.customer?.name ?? copy("Deleted customer", "عميل محذوف")}</p>
               <p className="wrap-anywhere font-medium tabular-nums"><bdi>{row.amount ? money.format(Number(row.amount)) : `${row.delta} ${unit}`}</bdi></p></div>
-            <p className="mt-1 wrap-anywhere text-xs text-muted-foreground">{row.rewardName ?? (row.kind === "PURCHASE" ? copy("Purchase", "شراء") : row.kind === "REFUND" ? copy("Refund", "استرداد") : copy("Reward", "مكافأة"))} · {row.location.name} · {row.actorName} · {time.format(new Date(row.createdAt))}{row.receipt && ` · ${row.receipt}`}</p>
+            <p className="mt-1 wrap-anywhere text-xs text-muted-foreground">{row.rewardName ?? (row.kind === "REFERRAL" ? copy("Referral bonus", "مكافأة دعوة صديقة") : row.kind === "PURCHASE" ? copy("Purchase", "شراء") : row.kind === "REFUND" ? copy("Refund", "استرداد") : copy("Reward", "مكافأة"))} · {row.location.name} · {row.actorName} · {time.format(new Date(row.createdAt))}{row.receipt && ` · ${row.receipt}`}</p>
           </li>)}</ul>
           {limit < data.history.length && <button className={button + " mb-4 w-full"} onClick={() => setLimit(n => n+10)}>{copy("Show more transactions","عرض المزيد")}</button>}
         </details>

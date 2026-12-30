@@ -8,7 +8,7 @@ import { ReferralField } from "@/components/hybrid/ReferralField";
 import { Welcome } from "@/components/hybrid/Welcome";
 import type { Rules } from "@/lib/hybrid/rules";
 import { PHARMACY_PROCESSING_CONSENT_TEXT, PHARMACY_WALLET_CONSENT_TEXT, PHARMACY_CONSENT_VERSION } from "@/lib/pharmacy/consent";
-import { phoneDigits } from "@/lib/business/phone-digits";
+import { egyptianPhone, phoneDigits } from "@/lib/business/phone-digits";
 import LanguageToggle, { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 import { fireyNashBrand, restaurantCategories } from "@/lib/business/points";
 import type { BusinessType, RestaurantCategory } from "@prisma/client";
@@ -77,10 +77,10 @@ export default function JoinForm({
   const [backward, setBackward] = useState(false);
   const [friendCode,setFriendCode]=useState<string>();
   useEffect(()=>{
-    if(!hybrid)return;
+    if(!hybrid && !rony)return;
     const initial=referralTarget(new URLSearchParams(window.location.search).get("ref")??"");
     if(initial)void Promise.resolve().then(()=>setFriendCode(previous=>previous??initial.slice(3)));
-  },[hybrid]);
+  },[hybrid,rony]);
   const category = restaurantCategory && restaurantCategory !== "OTHER" ? restaurantCategories[restaurantCategory] : null;
   const firey = cafeSlug === fireyNashBrand.slug;
   const unitsArabic = firey ? "اللهب" : "النقاط";
@@ -156,7 +156,7 @@ export default function JoinForm({
   }
 
   function handlePhoneChange(value: string) {
-    if (!jordan) return setPhone(phoneDigits(value).slice(0, 11));
+    if (!jordan) return setPhone(rony ? egyptianPhone(value) : phoneDigits(value).slice(0, 11));
     setError("");
     const next = jordanInput(value);
     if (next !== null) setPhone(next);
@@ -173,7 +173,7 @@ export default function JoinForm({
       if(name.trim().length<2)return setError(t("Please enter your full name."));
       return move(1);
     }
-    if(hybrid && (!guided || step>=3) && mode==="join" && friendCode && !referralTarget(friendCode)){
+    if((hybrid || rony) && (!guided || step>=3) && mode==="join" && friendCode && !referralTarget(friendCode)){
       setError(arabic?"راجعي كود الدعوة أو امسحيه.":"Check the referral code or leave it blank.");
       return;
     }
@@ -262,14 +262,14 @@ export default function JoinForm({
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({...requestBody,referral:hybrid&&mode==="join"&&friendCode?.trim()?referralTarget(friendCode):undefined}),
+        body: JSON.stringify({...requestBody,referral:(hybrid || rony)&&mode==="join"&&friendCode?.trim()?referralTarget(friendCode):undefined}),
       });
 
       const data = (await response.json()) as JoinResponse;
 
       if (!response.ok || !data.token) {
         setError(
-          data.error ||
+          rony && arabic && data.error === "Check the referral code or leave it blank." ? "راجعي كود الدعوة أو امسحيه." : data.error ||
             t("Something went wrong. Please try again."),
         );
         return;
@@ -383,7 +383,7 @@ export default function JoinForm({
             placeholder={jordan?"079 123 4567":oja?"01X XXXX XXXX":"01XXXXXXXXX"}
             required
             minLength={jordan?12:11}
-            maxLength={jordan?20:11}
+            maxLength={jordan ? 20 : rony ? 32 : 11}
             className={inputClassName}
             style={inputStyle}
           />
@@ -497,6 +497,7 @@ export default function JoinForm({
                 <bdi>{answer}</bdi><span>{arabic?"تعديل":"Edit"}</span>
               </button>)}
           </div>}
+          {rony && <ReferralField salon value={friendCode ?? ""} onChange={setFriendCode} arabic={arabic} disabled={formBusy}/>}
           <div className="space-y-2 text-sm leading-5" style={{ color: themed ? "inherit" : theme.textSecondary }}>
             <label className="flex min-h-11 items-start gap-3 py-1.5">
               <input type="checkbox" required checked={privacyAccepted} onChange={event => setPrivacyAccepted(event.target.checked)}

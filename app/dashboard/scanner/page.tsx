@@ -429,6 +429,7 @@ playSuccessSound();
                 <p className="mt-5 text-sm font-medium text-emerald-500">{pointsResult.refunded ? (arabic ? "تم تسجيل الاسترداد" : "Refund recorded") : pointsResult.redeemed ? t("Reward redeemed") : arabic ? `تمت إضافة ${pointsResult.delta} نقطة` : t("Purchase recorded")}</p>
                 <h3 className="mt-2 text-3xl font-semibold">{pointsResult.name}</h3>
                 <p className="mt-3 text-base opacity-65">{arabic ? "الرصيد الجديد " : "New balance "}<bdi>{pointsResult.balance}</bdi> {units}</p>
+                {pointsResult.referralAwarded && <p className="mt-2 text-sm">{arabic ? "صاحبة الدعوة كسبت ٢٠٠ نقطة" : "The referrer earned 200 points"}</p>}
               </div>
             )}
             {status === "success" && result && (

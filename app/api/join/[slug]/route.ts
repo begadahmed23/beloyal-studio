@@ -476,6 +476,8 @@ export async function POST(
       return jsonResponse({ error: "Contact the pharmacy about consent for children under 15." }, 400);
     }
 
+    const salon = slug === "rony-el-soury" && cafe.loyaltyMode === "POINTS";
+    const referral = validationResult.data.referral;
     const locationId = validationResult.data.locationId;
     const joinLocation = locationId
       ? await prisma.cafeLocation.findUnique({
@@ -514,7 +516,12 @@ export async function POST(
           const u=await create(tx)
           await (await import("@/lib/hybrid/store")).enroll(tx,cafe.id,u.id,joinLocation?.id??"online",validationResult.data.referral)
           return u
-        }):await create(prisma)
+        }) : salon && referral ? await prisma.$transaction(async tx => {
+          const created = await create(tx);
+          const { registerInvitation } = await import("@/lib/business/salon-referrals");
+          await registerInvitation(tx, cafe.id, created.id, phone, referral);
+          return created;
+        }) : await create(prisma);
 
         if (!customer.publicToken) {
           throw new Error(
@@ -538,7 +545,7 @@ export async function POST(
         });
         return response;
       } catch (error) {
-        if (cafe.loyaltyMode==="HYBRID" && error instanceof Error && error.message==="Invalid referral code") {
+        if ((salon || cafe.loyaltyMode==="HYBRID") && error instanceof Error && error.message==="Invalid referral code") {
           return jsonResponse({error:"Check the referral code or leave it blank."},400);
         }
         if (

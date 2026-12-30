@@ -10,7 +10,7 @@ import { fireyNashBrand, normalizePointsInput, purchaseAmountSchema } from "@/li
 import EditMemberDialog from "./EditMemberDialog";
 import type { DirectoryMember } from "./PointsMemberDirectory";
 
-type Kind = "PURCHASE" | "REDEMPTION" | "REFUND";
+type Kind = "PURCHASE" | "REDEMPTION" | "REFUND" | "REFERRAL";
 type Member = DirectoryMember & {
   publicToken: string;
   phone: string | null;
@@ -72,6 +72,7 @@ export default function PointsMemberProfile({ selected, onClose, onCheckout, onU
   const date = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: cafe.timezone }).format(new Date(value));
   const purchase = data?.totals.find(row => row.kind === "PURCHASE");
   const refund = data?.totals.find(row => row.kind === "REFUND");
+  const bonus = data?.totals.find(row => row.kind === "REFERRAL");
   const redemption = data?.totals.find(row => row.kind === "REDEMPTION");
   const net = Number(purchase?._sum.amount ?? 0) - Number(refund?._sum.amount ?? 0);
   const branch = location || data?.locations[0]?.id || "";
@@ -158,7 +159,8 @@ export default function PointsMemberProfile({ selected, onClose, onCheckout, onU
             </div>)}
           </dl>
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span>{copy("Earned", "المكتسبة")} <strong>{number.format(Number(purchase?._sum.delta ?? 0))} {units}</strong></span>
+            <span>{copy("Earned on purchases", "نقاط المشتريات")} <strong>{number.format(Number(purchase?._sum.delta ?? 0))} {units}</strong></span>
+            {bonus && <span>{copy("Referral bonuses", "نقاط الدعوات")} <strong>{number.format(Number(bonus._sum.delta))} {units}</strong></span>}
             <span>{copy("Redeemed", "المستبدلة")} <strong>{number.format(Math.abs(Number(redemption?._sum.delta ?? 0)))} {units}</strong></span>
           </p>
           <dl className="grid grid-cols-2 gap-3 rounded-xl border border-border p-3 sm:grid-cols-3">
@@ -180,7 +182,7 @@ export default function PointsMemberProfile({ selected, onClose, onCheckout, onU
             <ul className="divide-y divide-border">
               {data.history.map(row => <li key={row.id} className="min-w-0 space-y-2 py-3">
                 <div className="flex flex-wrap justify-between gap-1">
-                  <p className="wrap-anywhere font-semibold">{row.rewardName ?? (row.kind === "PURCHASE" ? copy("Purchase", "شراء") : row.kind === "REFUND" ? copy("Refund", "استرداد") : copy("Reward", "مكافأة"))}</p>
+                  <p className="wrap-anywhere font-semibold">{row.rewardName ?? (row.kind === "REFERRAL" ? copy("Referral bonus", "مكافأة دعوة صديقة") : row.kind === "PURCHASE" ? copy("Purchase", "شراء") : row.kind === "REFUND" ? copy("Refund", "استرداد") : copy("Reward", "مكافأة"))}</p>
                   <p className="tabular-nums"><bdi>{row.amount ? money(Number(row.amount)) : `${row.delta} ${units}`}</bdi></p>
                 </div>
                 <p className="wrap-anywhere text-xs text-muted-foreground">{row.location.name} · {row.actorName} · {date(row.createdAt)}{row.receipt && ` · ${row.receipt}`}</p>

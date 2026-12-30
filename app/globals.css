@@ -508,3 +508,32 @@ dialog[open]::backdrop,
 [role="dialog"][aria-modal="true"].fixed.overflow-y-auto {
   align-items: safe center;
 }
+
+.club-referral[data-salon-referral] { color: #522938; margin-block: 12px; }
+.club-referral[data-salon-referral] > div { border-color: #bd9465; color: #522938; }
+.club-referral[data-salon-referral] > div:focus-within { outline-color: #853c53; }
+.club-referral[data-salon-referral] > div button { background: #f7e9eb; color: #522938; }
+.club-referral[data-salon-referral] > div button:hover { background: #efd4dc; }
+.club-referral[data-salon-referral] p:not(:empty) { color: #744054; line-height: 1.6; }
+.club-referral[data-salon-referral]:has([aria-invalid=true]) p { color: #aa2020; }
+
+main[data-rony] .oja-modal .club-referral[data-salon-referral] > div {
+  background: #fffcf7;
+  border-color: #bd9465;
+  color: #522938;
+}
+main[data-rony] .oja-modal .club-referral[data-salon-referral] > div:focus-within {
+  border-color: #853c53;
+  box-shadow: 0 0 0 3px #853c5320;
+}
+main[data-rony] .oja-modal .club-referral[data-salon-referral] > div button:not([aria-label]) {
+  background: #853c53;
+  color: white;
+}
+main[data-rony] .oja-modal .oja-step:has([data-salon-referral]) {
+  margin-bottom: 10px;
+  .oja-question { margin: 6px 0 8px; }
+  .oja-review { margin-bottom: 0; }
+  .oja-review button { padding-block: 9px; }
+  @media (max-height: 820px) { .oja-ornament { display: none; } }
+}

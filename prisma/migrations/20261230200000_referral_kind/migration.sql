@@ -1,0 +1,1 @@
+ALTER TYPE "PointsTransactionKind" ADD VALUE IF NOT EXISTS 'REFERRAL';

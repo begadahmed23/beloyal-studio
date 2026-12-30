@@ -26,7 +26,7 @@ type SummaryResponse = {
   };
 };
 
-export default function CashierDashboardHome() {
+export default function CashierDashboardHome({ birthdays }: { birthdays?: React.ReactNode }) {
   const { t, arabic } = useBeLoyalLanguage();
   const { cafe, theme } = useCafeTheme();
   const isBarbershop =
@@ -281,6 +281,7 @@ export default function CashierDashboardHome() {
         </div>
       </section>
 
+      {birthdays}
       <StoreJoinQRCodes key={cafe.id} />
     </div>
   );

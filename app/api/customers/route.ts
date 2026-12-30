@@ -29,7 +29,7 @@ const createCustomerSchema = z
     phone: z.string().optional(),
     instagram: z.string().optional(),
     hybridLocationId: z.string().min(1).max(40).regex(/^[a-z0-9]+$/).optional(),
-    referral: z.string().regex(/^BL-[A-F0-9]{8}$/).optional(),
+    referral: z.string().regex(/^(?:BL-[A-F0-9]{8}|01\d{9})$/).optional(),
     birthday: z.string(),
     privacyAccepted: z.literal(true, { error: "The customer must agree to the terms and privacy policy." }),
     marketingConsent: z.literal(true, { error: "The customer must agree to offers and notifications." }),
@@ -342,7 +342,7 @@ export async function GET(
     }
 
     const cleanedSearchPhone =
-      isJordan(cafe?.slug) ? jordanPhone(search) : cleanPhone(search);
+      isJordan(cafe?.slug) ? jordanPhone(search) : cafe?.slug === "rony-el-soury" ? (await import("@/lib/business/phone-digits")).phoneSearch(search) : cleanPhone(search);
 
     const customers =
       await prisma.customer.findMany({
@@ -570,7 +570,8 @@ export async function POST(
     const hybrid = cafe?.loyaltyMode === "HYBRID";
     const oja = hybrid && (cafe.slug === "oja" || cafe.slug === "oja-demo");
     const { hybridLocationId, referral } = validationResult.data;
-    if (!hybrid && (hybridLocationId || referral)) return jsonResponse({ message: "Invalid membership details." }, 400);
+    const salon = cafe?.slug === "rony-el-soury" && cafe.loyaltyMode === "POINTS";
+    if ((hybrid && referral && !referral.startsWith("BL-")) || (!hybrid && (hybridLocationId || (!salon && referral)))) return jsonResponse({ message: "Invalid membership details." }, 400);
     if (hybrid && (user.role !== "CAFE_ADMIN" && (user.role !== "CASHIER" || !user.cashierLocationId || (user.staffCafeId ?? user.cashierCafeId) !== cafeId))) {
       return jsonResponse({ message: "Owner or assigned receptionist required." }, 403);
     }
@@ -603,7 +604,7 @@ export async function POST(
           .birthday,
       );
 
-    if (oja && !/^01\d{9}$/.test(phone)) return jsonResponse({ message: "Please enter a valid Egyptian 11-digit phone number." }, 400);
+    if ((oja || salon) && !/^01\d{9}$/.test(phone)) return jsonResponse({ message: "Please enter a valid Egyptian 11-digit phone number." }, 400);
 
     if (!phone) {
       return jsonResponse(
@@ -771,6 +772,11 @@ export async function POST(
           const created = await createCustomer(tx);
           await hybridStore.enroll(tx, cafeId, created.id, joinLocationId ?? "staff", referral, user.name + " · " + user.id);
           return created;
+        }) : salon && referral ? await prisma.$transaction(async tx => {
+          const created = await createCustomer(tx);
+          const { registerInvitation } = await import("@/lib/business/salon-referrals");
+          await registerInvitation(tx, cafeId, created.id, phone, referral);
+          return created;
         }) : consent ? await prisma.$transaction(async tx => {
           const created = await createCustomer(tx);
           await auditStaffConsent(tx, cafeId, access.authData.user.id, created.id, consent.wallet);
@@ -788,6 +794,9 @@ export async function POST(
         );
         return response;
       } catch (error) {
+        if (salon && error instanceof Error && error.message === "Invalid referral code") {
+          return jsonResponse({ message: "Check the referral code or phone number." }, 400);
+        }
         if (hybridStore && error instanceof (await import("@/lib/hybrid/engine")).Conflict) {
           return jsonResponse({ message: error.message }, 409);
         }

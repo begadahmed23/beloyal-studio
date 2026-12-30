@@ -229,7 +229,8 @@ export async function POST(request: NextRequest) {
     if (transaction.success) {
       const result = await recordPointsEntry(cafeId, { id: user.id, role: admin ? "CAFE_ADMIN" : "CASHIER" }, transaction.data);
       if (!result.replay) scheduleWalletUpdate(transaction.data.customerId, transaction.data.kind === "REDEMPTION" ? "redemption" : "balance");
-      return json({ balance: result.balance, delta: result.entry.delta, id: result.entry.id, replay: result.replay });
+      if (result.creditedReferrer) scheduleWalletUpdate(result.creditedReferrer, "balance");
+      return json({ referralAwarded: !!result.creditedReferrer, balance: result.balance, delta: result.entry.delta, id: result.entry.id, replay: result.replay });
     }
     if (!admin) return json({ message: "Enter valid transaction details." }, 400);
     const parsed = adminInput.safeParse(body);

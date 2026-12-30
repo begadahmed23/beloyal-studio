@@ -1,3 +1,4 @@
+import { phoneSearch } from "@/lib/business/phone-digits";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
@@ -132,11 +133,12 @@ export async function GET(request: NextRequest) {
       ? action
       : undefined;
 
-  const kind = action === "PURCHASE" || action === "REDEMPTION" || action === "REFUND" ? action : undefined;
+  const kind = action === "PURCHASE" || action === "REDEMPTION" || action === "REFUND" || action === "REFERRAL" ? action : undefined;
   const allActions = !action || action === "ALL";
   if (!allActions && !(points ? kind || action === "BIRTHDAY_REDEEM" : validAction)) {
     return json({ message: "Unknown action." }, 400);
   }
+  const phone = phoneSearch(search);
   const matchingActors = search ? users.filter(u =>
     [u.name, u.email].some(value => value.toLowerCase().includes(search.toLowerCase()))
   ).map(u => u.id) : [];
@@ -148,6 +150,7 @@ export async function GET(request: NextRequest) {
         { actorId: { in: matchingActors } },
         { actorName: { contains: search, mode: "insensitive" } },
         { rewardName: { contains: search, mode: "insensitive" } },
+        ...(phone.length >= 3 ? [{ customer: { phone: { contains: phone } } }] : []),
         { customer: { name: { contains: search, mode: "insensitive" } } },
         { customer: { memberNumber: { contains: search, mode: "insensitive" } } },
       ] }),

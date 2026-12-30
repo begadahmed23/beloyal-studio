@@ -13,7 +13,7 @@ import Image from "next/image";
 import FireyCardFace from "@/components/loyalty/FireyCardFace";
 import { getDemoCafeCard } from "@/lib/business/demo-cafe-cards";
 import { fireyNashBrand } from "@/lib/business/points";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { LockKeyhole, ChevronRight, X, ArrowUpRight, ChevronDown, Flame, Gift, MapPin, QrCode, RefreshCw } from "lucide-react";
 import { CardBrandHeader, CardStampStrip, cardFrame } from "@/components/loyalty/CardBrand";
 import { MB_VAPE_IVORY, MB_VAPE_WALNUT } from "@/lib/business/mb-vape";
@@ -104,6 +104,36 @@ export type LoyaltyCardProps = {
   onRedeemReward: (reward: { id: string; name: string }) => void;
 };
 
+function SalonInvite({ memberNumber, arabic }: { memberNumber: string; arabic: boolean }) {
+  const [notice, setNotice] = useState("");
+  const [manual, setManual] = useState("");
+  const code = memberNumber.replace(/^BL-/, "");
+  const copy = (en: string, ar: string) => arabic ? ar : en;
+  async function copyInvite(link: boolean) {
+    const value = link ? new URL("/join/rony-el-soury?ref=" + encodeURIComponent(code), window.location.origin).href : code;
+    try {
+      await navigator.clipboard.writeText(value);
+      setManual("");
+      setNotice(link ? copy("Link copied", "تم نسخ الرابط") : copy("Code copied", "تم نسخ الكود"));
+    } catch {
+      setManual(value);
+      setNotice(copy("Tap to select, then copy.", "اضغطي لتحديد النص، وبعدها اختاري نسخ."));
+    }
+  }
+  return <section translate="no" className="mt-3 space-y-2 rounded-2xl border border-[#dfc0a0] bg-[#fff8f1] p-4 text-start text-[#522938]">
+    <h3 className="font-semibold">{copy("Invite a friend and earn 200 points", "اعزمي صاحبتك واكسبي ٢٠٠ نقطة")}</h3>
+    <p className="text-sm leading-6">{copy("Share your link or code before she signs up. You earn the points once, after her first purchase.",
+      "ابعتي لها الرابط أو الكود قبل ما تسجّل. هتكسبي النقاط مرة واحدة بعد أول عملية شراء ليها.")}</p>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <bdi dir="ltr" className="select-all font-mono text-lg font-bold tracking-widest">{code}</bdi>
+      <button type="button" onClick={() => copyInvite(false)} className="min-h-11 rounded-xl border border-[#be9480] px-4 text-sm font-semibold">{copy("Copy code", "نسخ الكود")}</button>
+    </div>
+    <button type="button" onClick={() => copyInvite(true)} className="min-h-11 w-full rounded-xl bg-[#853c53] px-3 text-sm font-semibold text-white">{copy("Copy invite link", "نسخ رابط الدعوة")}</button>
+    {manual && <input readOnly dir="ltr" aria-label={copy("Invitation", "الدعوة")} className="w-full rounded-lg border p-2" value={manual} onFocus={e => e.target.select()} />}
+    {notice && <p role="status" className="text-center text-sm">{notice}</p>}
+  </section>;
+}
+
 function SalonRewards({customer,arabic}:{customer:Customer; arabic:boolean}) {
   const modal = useRef<HTMLDialogElement>(null);
   const rewards = customer.rewards ?? [];
@@ -120,6 +150,7 @@ function SalonRewards({customer,arabic}:{customer:Customer; arabic:boolean}) {
       <span className="text-sm text-[#ffda9f]">{count ? copy(count+" available",count+" متاحة") : copy("View all","عرض الكل")}</span>
       <ChevronRight size={17} className="rtl:rotate-180"/>
     </button>
+    <SalonInvite memberNumber={customer.memberNumber} arabic={arabic} />
     <a href="https://maps.app.goo.gl/arCTdXuV8PtP3VgL6" target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-[#73374b]"><MapPin size={16}/>{copy("Directions · Zezinia","الاتجاهات · زيزينيا")}</a>
     <dialog ref={modal} aria-label={copy("Your rewards","مكافآتك")} className="m-auto max-h-[85dvh] w-[min(92vw,430px)] overflow-y-auto rounded-3xl border border-[#c89b65] bg-[#fffcf7] p-0 text-[#38242b] backdrop:bg-[#32142099] backdrop:backdrop-blur-sm">
       <header className="sticky top-0 flex items-center justify-between border-b-2 border-[#c89b65] bg-[#522938] p-5 text-[#fffcf7]">

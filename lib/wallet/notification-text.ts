@@ -17,7 +17,7 @@ export function walletCampaignFieldValue(message?: WalletMessage | null) {
 }
 
 export type WalletLocation = { name: string; mapsUrl?: string; latitude: number; longitude: number; message: string };
-export type PointsEvent = "PURCHASE" | "REDEMPTION" | "REFUND";
+export type PointsEvent = "PURCHASE" | "REDEMPTION" | "REFUND" | "REFERRAL";
 export type WalletNotificationSettings = {
   pointsMessages?: Partial<Record<PointsEvent, string>>;
  pharmacyMissingMessage?: string; pharmacyStaffReminder?: string; pharmacyGoogleMessage?: string; stampSuffix: string; rewardSuffix: string; resetSuffix?: string; nearbyEnabled?: boolean; nearbyMessage?: string; nearbyLatitude?: number | null; nearbyLongitude?: number | null; nearbyMaxDistance?: number; nearbyLocations?: WalletLocation[] };
@@ -69,6 +69,7 @@ export function walletLocations(settings?: WalletNotificationSettings): WalletLo
 }
 
 export function pointsChangeMessage(firey: boolean, kind?: PointsEvent, settings?: WalletNotificationSettings) {
+  if (kind === "REFERRAL") return "كسبتي ٢٠٠ نقطة لدعوة صاحبتك! · 200 referral points added. Balance: %@.";
   const base = firey ? "Your flame balance is now %@." : "Your points balance is now %@.";
   const line = kind && settings?.pointsMessages?.[kind]?.trim();
   return line ? base + " " + literal(line) : base;

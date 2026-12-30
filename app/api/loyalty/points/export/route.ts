@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
             csvText(row.id), row.createdAt.toISOString(), csvText(row.customer?.memberNumber), csvText(row.customer?.name ?? "Deleted customer"),
             csvText(row.location.name), csvText(row.actorName), row.kind, row.amount?.toFixed(2) ?? "",
             row.delta.toFixed(), row.balanceAfter.toFixed(), csvText(row.receipt), csvText(row.rewardName),
-            csvText(row.purchaseId), csvText(row.reason),
+            csvText(row.kind === "REFUND" ? row.purchaseId : null), csvText(row.kind === "REFERRAL" ? "Referral bonus" : row.reason),
           ].join(","));
         }
         if (lines.length) controller.enqueue(encoder.encode(lines.join("\r\n") + "\r\n"));

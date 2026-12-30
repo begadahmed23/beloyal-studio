@@ -125,7 +125,21 @@ model Employee {
   createdAt    DateTime @default(now())
 }
 
+model PointsReferral {
+  cafeId     String
+  friendId   String
+  referrerId String
+  createdAt  DateTime @default(now())
+  friend     Customer @relation("ReferredFriend", fields: [cafeId, friendId], references: [cafeId, id], onDelete: Cascade)
+  referrer   Customer @relation("ReferringMember", fields: [cafeId, referrerId], references: [cafeId, id], onDelete: Cascade)
+
+  @@id([cafeId, friendId])
+  @@index([cafeId, referrerId])
+}
+
 model Customer {
+  invitation PointsReferral?  @relation("ReferredFriend")
+  referrals  PointsReferral[] @relation("ReferringMember")
   hybridEvents HybridEvent[]
   hybridActive HybridActive?
   id                   String                     @id @default(cuid())
@@ -417,6 +431,7 @@ enum PointsTransactionKind {
   PURCHASE
   REDEMPTION
   REFUND
+  REFERRAL
 }
 
 model PointsReward {

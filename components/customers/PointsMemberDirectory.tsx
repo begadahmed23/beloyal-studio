@@ -2,6 +2,7 @@
 
 import { MemberCardsSkeleton } from "@/components/dashboard/DashboardSkeletons";
 import { SkeletonGroup, SkeletonRows } from "@/components/ui/skeleton";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChevronRight, Download, Filter, Search, Users } from "lucide-react";
 import DeleteSalonMember from "./DeleteSalonMember";
@@ -68,7 +69,8 @@ export default function PointsMemberDirectory({ database = false }: { database?:
   const copy = (en: string, ar: string) => arabic ? ar : en;
   const admin = userRole === "CAFE_ADMIN";
   const unit = cafe.slug === fireyNashBrand.slug ? copy("Flames", "لهب") : copy("Points", "نقاط");
-  const [query, setQuery] = useState("");
+  const params = useSearchParams();
+  const [query, setQuery] = useState(() => params.get("member")?.slice(0, 100) ?? "");
   const [branch, setBranch] = useState("");
   const [filters, setFilters] = useState(initialFilters);
   const [page, setPage] = useState(1);
@@ -168,7 +170,7 @@ export default function PointsMemberDirectory({ database = false }: { database?:
               <input aria-label={copy("Search members", "ابحث عن عضو")}
                 placeholder={database ? copy("Name, phone, or branch", "الاسم أو الموبايل أو الفرع") : copy("Name, phone or membership number", "الاسم أو الهاتف أو رقم العضوية")}
                 type="search" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }}
-                className={`${control} w-full ps-10`} maxLength={100} />
+                className={`${control} w-full ps-10`} autoComplete="off" maxLength={100} />
             </label>
             {!!directory?.locations.length && <select aria-label={copy("Signup branch", "فرع التسجيل")} className={`${control} w-full ${database ? "" : "sm:w-auto sm:max-w-[48%]"}`} value={branch} onChange={event => { setBranch(event.target.value); setPage(1); }}>
               <option value="">{copy("All signup branches", "كل فروع التسجيل")}</option>
@@ -273,7 +275,7 @@ export default function PointsMemberDirectory({ database = false }: { database?:
         setCheckout(null);
         setRevision(value => value + 1);
         const success = result.redeemed ? copy("Reward redeemed", "تم استبدال المكافأة") : result.refunded ? copy("Refund recorded", "تم تسجيل الاسترداد") : copy(`Added ${result.delta} points`, `تمت إضافة ${result.delta} نقطة`);
-        setSaved(salon ? `${result.name} · ${success} · ${copy("New balance", "الرصيد الجديد")} ${result.balance}` : `${result.redeemed ? copy("Reward redeemed · ","تم استبدال المكافأة · ") : result.refunded ? copy("Refund recorded · ", "تم تسجيل الاسترداد · ") : ""}${result.name} · ${result.balance} ${unit}`);
+        setSaved(salon ? `${result.name} · ${success} · ${copy("New balance", "الرصيد الجديد")} ${result.balance}${result.referralAwarded ? copy(" · Referrer earned 200 points", " · صاحبة الدعوة كسبت ٢٠٠ نقطة") : ""}` : `${result.redeemed ? copy("Reward redeemed · ","تم استبدال المكافأة · ") : result.refunded ? copy("Refund recorded · ", "تم تسجيل الاسترداد · ") : ""}${result.name} · ${result.balance} ${unit}`);
       }} />}
     </section>
   );

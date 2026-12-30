@@ -916,3 +916,14 @@ test("OJA staff redeem points without a code, retaining stamp and other business
   a.equal(requiresRewardCode(true, {gifts:["stamp"]}), true);
   a.equal(requiresRewardCode(false, {}), false);
 });
+
+test("Rony links and short codes are shareable, mobile referral lookup is staff only", () => {
+  const {salonReferralTarget} = moduleAt("referral");
+  const url = "https://getbeloyal.app/join/rony-el-soury?ref=abCD1234";
+  for (const input of [url, "BL-ABCD1234", "abcd١٢٣٤"]) {
+    a.equal(salonReferralTarget(input), "BL-ABCD1234");
+  }
+  a.equal(salonReferralTarget(url.replace("rony-el-soury","other")), "");
+  a.equal(salonReferralTarget("+20 100 123 4567"), "");
+  a.equal(salonReferralTarget("+٢٠ ١٠٠ ١٢٣ ٤٥٦٧", true), "01001234567");
+});

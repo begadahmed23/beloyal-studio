@@ -1,14 +1,15 @@
+import { phoneSearch } from "./phone-digits";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export function pointsMemberSearch(search: string): Prisma.CustomerWhereInput {
   if (!search) return {};
-  const digits = search.replace(/[^0-9]/g, "");
+  const digits = phoneSearch(search);
   return {
     OR: [
       { memberNumber: { equals: search, mode: "insensitive" } },
       { name: { contains: search, mode: "insensitive" } },
-      ...(/^[+\d -]+$/.test(search) && digits.length >= 5 ? [{ phone: { endsWith: digits } }] : []),
+      ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
     ],
   };
 }
@@ -48,9 +49,9 @@ export function pointsCustomerScope(cafeId: string, timezone: string, params: UR
   if (customer) clauses.push(Prisma.sql`m.id = ${customer}`);
   if (branch) clauses.push(Prisma.sql`m."joinLocationId" = ${branch}`);
   if (search) {
-    const digits = search.replace(/[^0-9]/g, "");
+    const digits = phoneSearch(search);
     const username = search.replace(/^@+/, "");
-    const byPhone = /^[+\d -]+$/.test(search) && digits.length >= 5
+    const byPhone = digits.length >= 3
       ? Prisma.sql`OR strpos(coalesce(m.phone, ''), ${digits}) > 0`
       : Prisma.empty;
     const byInstagram = username ? Prisma.sql`OR strpos(lower(coalesce(m.instagram, '')), lower(${username})) > 0` : Prisma.empty;

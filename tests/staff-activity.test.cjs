@@ -30,7 +30,7 @@ function fixture(mode = "POINTS", cashier = false) {
     stampTransaction: {findMany: ({where}) => { calls.push(where); return []; }},
   };
   const requireAuth = async () => ({cafeId:"shop",user:{id:"owner"},cafe:{loyaltyMode:mode},isCashier:cashier});
-  new Function("exports","require",code)(route,id => id.startsWith("@/") ? {prisma,requireAuth} : require(id));
+  new Function("exports","require",code)(route,id => id === "@/lib/business/phone-digits" ? require("./load-business.cjs")("phone-digits") : id.startsWith("@/") ? {prisma,requireAuth} : require(id));
   return {calls, get: query => route.GET(new NextRequest("https://example.test/api/cafe/staff?" + query))};
 }
 

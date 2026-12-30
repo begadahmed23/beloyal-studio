@@ -1,3 +1,4 @@
+import { phoneSearch } from "@/lib/business/phone-digits";
 import { isJordan, jordanPhone } from "@/lib/business/jordan";
 import { getRewardName } from "@/lib/business/terminology";
 import { NextRequest, NextResponse } from "next/server";
@@ -109,7 +110,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const cleanedPhone = isJordan(cafe.slug) ? jordanPhone(search) : search.replace(/\D/g, "");
+    const cleanedPhone = isJordan(cafe.slug) ? jordanPhone(search) : cafe.slug === "rony-el-soury" ? phoneSearch(search) : search.replace(/\D/g, "");
     const cleanedInstagram = search
       .replace(/^@+/, "")
       .toLowerCase();

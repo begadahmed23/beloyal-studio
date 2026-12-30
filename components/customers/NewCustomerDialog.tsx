@@ -4,7 +4,7 @@ import { PHARMACY_CONSENT_VERSION } from "@/lib/pharmacy/consent";
 import StaffConsentFields, { noStaffConsent } from "@/components/pharmacy/StaffConsentFields";
 import { ReferralField } from "@/components/hybrid/ReferralField";
 import { referralTarget } from "@/lib/hybrid/referral";
-import { phoneDigits } from "@/lib/business/phone-digits";
+import { egyptianPhone, phoneDigits } from "@/lib/business/phone-digits";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
 import { useRef, useState } from "react";
@@ -37,6 +37,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
   const jordan=isJordan(cafe.slug);
   const isBarbershop = cafe.businessType === "BARBERSHOP";
   const personLabel = isBarbershop ? "client" : "member";
+  const salon = cafe.slug === "rony-el-soury" && cafe.loyaltyMode === "POINTS";
   const hybrid = cafe.loyaltyMode === "HYBRID";
   const oja = hybrid && (cafe.slug === "oja" || cafe.slug === "oja-demo");
   const [locationId, setLocationId] = useState("");
@@ -105,11 +106,11 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
       return;
     }
 
-    if (oja && !/^01\d{9}$/.test(cleanPhone)) {
+    if ((oja || salon) && !/^01\d{9}$/.test(cleanPhone)) {
       setError(t("Please enter a valid 11-digit phone number."));
       return;
     }
-    if (hybrid && referral && !referralTarget(referral)) {
+    if ((hybrid || salon) && referral && !referralTarget(referral, salon)) {
       setError(arabic ? "راجعي كود الدعوة أو امسحيه." : "Check the referral code or leave it blank.");
       return;
     }
@@ -154,7 +155,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
             : {}),
           birthday,
           ...(hybrid && branch && { hybridLocationId: branch.id }),
-          ...(hybrid && referral && { referral: referralTarget(referral) }),
+          ...((hybrid || salon) && referral && { referral: referralTarget(referral, salon) }),
           privacyAccepted,
           marketingConsent,
           ...(pharmacyConsentRequired && userRole === "CAFE_ADMIN" && consent.processing && {
@@ -179,7 +180,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
 
       if (!response.ok) {
         throw new Error(
-          data.message || `Failed to create ${personLabel}.`
+          salon && arabic && data.message === "Check the referral code or phone number." ? "راجعي كود الدعوة أو رقم موبايل صاحبة الدعوة." : data.message || `Failed to create ${personLabel}.`
         );
       }
 
@@ -290,7 +291,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
                       {t(isBarbershop ? "New client" : "New member")}
                     </DialogTitle>
                     <p className="mt-1 text-sm" style={{ color: theme.textMuted }}>
-                      Add them to {cafe.name}&apos;s loyalty program.
+                      {salon && arabic ? <>سجّلي عضوة جديدة في برنامج <bdi>{cafe.name}</bdi>.</> : <>Add them to {cafe.name}&apos;s loyalty program.</>}
                     </p>
                   </div>
                 </div>
@@ -299,7 +300,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
                   type="button"
                   onClick={closeDialog}
                   disabled={loading}
-                  aria-label={`Close new ${personLabel} dialog`}
+                  aria-label={salon && arabic ? "إغلاق" : `Close new ${personLabel} dialog`}
                   className="flex h-9 w-9 shrink-0 touch-manipulation items-center justify-center rounded-full border transition duration-150 active:opacity-80 hover:opacity-80 disabled:opacity-50"
                   style={{
                     borderColor: theme.border,
@@ -383,7 +384,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
                 id="new-member-phone"
                 value={jordan ? formatJordanPhone(phone) : phone}
                 onChange={(event) => {
-                  const digits = jordan ? jordanPhone(event.target.value) : phoneDigits(event.target.value).slice(0,11);
+                  const digits = jordan ? jordanPhone(event.target.value) : salon ? egyptianPhone(event.target.value) : phoneDigits(event.target.value).slice(0,11);
                   if (jordan && digits.length > 10) return;
 
                   setPhone(digits);
@@ -396,7 +397,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
                 required
                 dir="ltr"
                 inputMode="numeric"
-                maxLength={jordan?32:11}
+                maxLength={jordan || salon ? 32 : 11}
                 placeholder={jordan?"079 123 4567":"01012345678"}
                 autoComplete="tel"
                 disabled={loading}
@@ -435,7 +436,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
                   color: theme.textSecondary,
                 }}
               >
-                Instagram{" "}
+                {salon && arabic ? "إنستجرام" : "Instagram"}{" "}
                 <span style={{ color: theme.textMuted }}>{t("(optional)")}</span>
               </label>
 
@@ -507,7 +508,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
                 </select>
               </label>
             )}
-            {hybrid && <ReferralField value={referral} onChange={setReferral} arabic={arabic} disabled={loading}/>}
+            {(hybrid || salon) && <ReferralField salon={salon} staff={salon} value={referral} onChange={setReferral} arabic={arabic} disabled={loading}/>}
             <fieldset disabled={loading} className="space-y-3 rounded-xl border p-4 text-sm leading-5" style={{ borderColor: theme.border, color: theme.textSecondary }}>
               <legend className="px-1 font-semibold">{arabic ? "موافقة العميل" : "Customer consent"}</legend>
               <p>{arabic ? "اعرض النصوص على العميل. بإنشاء العضوية، تؤكد أن العميل وافق على جميع الخيارات المحددة." : "Show these statements to the customer. By creating the member, you confirm the customer agreed to every selected option."}</p>
