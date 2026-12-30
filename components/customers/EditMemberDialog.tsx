@@ -14,7 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 import { useCafeTheme } from "@/components/theme/CafeThemeProvider";
-import { phoneDigits } from "@/lib/business/phone-digits";
+import { pasteEgyptianMobile, phoneDigits } from "@/lib/business/phone-digits";
 import { isLightColor } from "@/app/card/[token]/card-theme-utils";
 
 type Customer = {
@@ -176,6 +176,7 @@ export default function EditMemberDialog({
                 const local = jordanPhone(value);
                 if (local.length <= 10) setPhone(local);
               }}
+              maxLength={jordan ? 32 : 11} onPaste={jordan ? undefined : pasteEgyptianMobile(setPhone, setError, arabic)}
               type="tel" inputMode="numeric" autoComplete="tel" dir="ltr" placeholder={jordan?"079 123 4567":"01012345678"}
               disabled={loading} className={fieldClass} style={fieldStyle} />
           </label>

@@ -4,7 +4,7 @@ import { PHARMACY_CONSENT_VERSION } from "@/lib/pharmacy/consent";
 import StaffConsentFields, { noStaffConsent } from "@/components/pharmacy/StaffConsentFields";
 import { ReferralField } from "@/components/hybrid/ReferralField";
 import { referralTarget } from "@/lib/hybrid/referral";
-import { egyptianPhonePaste, phoneDigits } from "@/lib/business/phone-digits";
+import { pasteEgyptianMobile, phoneDigits } from "@/lib/business/phone-digits";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
 import { useRef, useState } from "react";
@@ -382,13 +382,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
 
               <Input
                 id="new-member-phone"
-                onPaste={salon ? event => {
-                  const next = egyptianPhonePaste(event.clipboardData.getData("text"));
-                  if (next === undefined) return;
-                  event.preventDefault();
-                  setPhone(next ?? "");
-                  setError(next ? "" : arabic ? "اكتبي رقم موبايل من ١١ رقم يبدأ بـ 01." : "Enter 11 digits starting with 01.");
-                } : undefined}
+                onPaste={jordan ? undefined : pasteEgyptianMobile(setPhone, setError, arabic)}
                 value={jordan ? formatJordanPhone(phone) : phone}
                 onChange={(event) => {
                   const digits = jordan ? jordanPhone(event.target.value) : phoneDigits(event.target.value).slice(0,11);

@@ -26,3 +26,13 @@ export function egyptianPhonePaste(raw: string) {
   if (digits.length < 11) return undefined;
   return /^01\d{9}$/.test(digits) ? digits : null;
 }
+
+export function pasteEgyptianMobile(setPhone: (value: string) => void, setError: (error: string) => void, arabic: boolean) {
+  return (event: { clipboardData: DataTransfer; preventDefault(): void }) => {
+    const next = egyptianPhonePaste(event.clipboardData.getData("text"));
+    if (next === undefined) return;
+    event.preventDefault();
+    setPhone(next ?? "");
+    setError(next ? "" : arabic ? "اكتب رقم موبايل من ١١ رقم يبدأ بـ 01." : "Enter 11 digits starting with 01.");
+  };
+}

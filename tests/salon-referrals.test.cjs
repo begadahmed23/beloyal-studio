@@ -59,7 +59,7 @@ test("a first sale awards 200 once, including after refund or rejoining under th
   }
 });
 
-test("Rony accepts full Egyptian pastes without truncating an invalid number", () => {
+test("All Egyptian businesses accept full pastes without truncating an invalid number", () => {
   const {egyptianPhonePaste} = loadBusiness("phone-digits");
   for (const value of ["+20 100 123 4567", "00201001234567", "٠١٠٠١٢٣٤٥٦٧", "+٢٠ (٠)١٠٠ ١٢٣ ٤٥٦٧"]) {
     assert.equal(egyptianPhonePaste(value), "01001234567");
@@ -70,6 +70,7 @@ test("Rony accepts full Egyptian pastes without truncating an invalid number", (
   for (const [path,id] of [["app/join/[slug]/join-form.tsx","customer-phone"],["components/customers/NewCustomerDialog.tsx","new-member-phone"]]) {
     const field = require("node:fs").readFileSync(path,"utf8").split('id="'+id+'"')[1].split("/>")[0];
     assert.match(field,/maxLength=\{jordan \? \d+ : 11\}/);
-    assert.match(field,/egyptianPhonePaste/);
+    assert.match(field,/pasteEgyptianMobile/);
+    assert.doesNotMatch(field,/rony \?|salon \?/);
   }
 });
