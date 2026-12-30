@@ -2,10 +2,8 @@
 export function displayedRewards(now = new Date()) {
   return {
     locations: { some: { location: { archivedAt: null } } },
-    OR: [
-      { archivedAt: { not: null } },
-      { enabled: true, archivedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
-    ],
+    enabled: true, archivedAt: null,
+    OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
   };
 }
 
