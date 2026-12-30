@@ -27,7 +27,7 @@ function dispatchStatus(campaign: WalletCampaign, count: ReturnType<typeof total
   if (!count.accepted) return count.failed ? "Dispatch failed" : "No notifications dispatched";
   return count.failed || count.skipped || count.partial ? "Partially accepted" : "Accepted by Wallet";
 }
-export default function WalletCampaigns({ salon=false, louran=false, hybridMode=false,businesses, initialCafeId, studio = false, branded = false, businessCanSend = false, pointsMode = false, pharmacyMode = false }: { salon?:boolean; louran?:boolean; hybridMode?:boolean; businesses: Business[]; initialCafeId: string; studio?: boolean; branded?: boolean; businessCanSend?: boolean; pointsMode?: boolean; pharmacyMode?: boolean }) {
+export default function WalletCampaigns({ cashier=false, birthday="", salon=false, louran=false, hybridMode=false,businesses, initialCafeId, studio = false, branded = false, businessCanSend = false, pointsMode = false, pharmacyMode = false }: { cashier?:boolean; birthday?:string; salon?:boolean; louran?:boolean; hybridMode?:boolean; businesses: Business[]; initialCafeId: string; studio?: boolean; branded?: boolean; businessCanSend?: boolean; pointsMode?: boolean; pharmacyMode?: boolean }) {
   const { t, arabic } = useBeLoyalLanguage();
   const [panel, setPanel] = useState(pharmacyMode && branded && !studio ? "auto" : "send");
   const split = branded && !studio;
@@ -35,9 +35,10 @@ export default function WalletCampaigns({ salon=false, louran=false, hybridMode=
   const [cafeId, setCafeId] = useState(initialCafeId);
   const [data, setData] = useState<Audience | null>(null);
   const [segment, setSegment] = useState<CampaignSegment>("all");
+  const invited = useMemo(() => new Set(birthday.split(",").filter(Boolean).slice(0, MAX_CAMPAIGN_RECIPIENTS)), [birthday]);
   const [selected, setSelected] = useState<string[]>([]);
   const [search, setSearch] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(birthday ? (arabic ? "كل سنة وإنتِ طيبة! فريق روني السوري بيتمنالك سنة حلوة ومليانة فرحة ❤️" : "Happy birthday from Rony El Soury! Wishing you a wonderful year ahead ❤️") : "");
   const [reviewOpen, setReviewOpen] = useState(false);
   const [review, setReview] = useState<WalletCampaign | null>(null);
   const [result, setResult] = useState<WalletCampaign | null>(null);
@@ -53,11 +54,12 @@ export default function WalletCampaigns({ salon=false, louran=false, hybridMode=
     const controller = new AbortController();
     fetch(`/api/wallet/campaigns?cafeId=${encodeURIComponent(cafeId)}`, { signal: controller.signal, cache: "no-store" })
       .then(async response => { const body = await response.json(); if (!response.ok) throw new Error(body.message); return body as Audience; })
-      .then(body => { if (!controller.signal.aborted) { setData(body); setAudienceError(""); } })
+      .then(body => { if (!controller.signal.aborted) { setData(body); setAudienceError("");
+        if (birthday && !revision) setSelected(body.members.filter(m => invited.has(m.memberNumber) && m.offersStatus === "enabled" && m.segments.includes("all")).map(m => m.id)); } })
       .catch(reason => { if (!controller.signal.aborted) setAudienceError(reason.message || "Could not load Wallet members."); });
     return () => controller.abort();
-  }, [cafeId, revision]);
-  const members = useMemo(() => data?.members.filter(member => member.segments.includes(segment)) ?? [], [data, segment]);
+  }, [cafeId, revision, birthday, invited]);
+  const members = useMemo(() => data?.members.filter(member => (!birthday || invited.has(member.memberNumber)) && member.segments.includes(segment)) ?? [], [data, segment, invited, birthday]);
   const eligible = members.filter(member => member.offersStatus === "enabled");
   const visible = members.filter(member => `${member.name} ${member.memberNumber} ${member.joinLocationName ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()));
   const shown = visible.slice(0, 200);
@@ -147,13 +149,13 @@ export default function WalletCampaigns({ salon=false, louran=false, hybridMode=
       <h1 className="mt-2 font-serif text-3xl">{arabic?"الحملات":"Campaigns"}</h1>
       <p className="mt-2 text-sm">{arabic?"اختار الأعضاء واكتب الرسالة وراجعها قبل الإرسال.":"Choose your audience, write a message and review it before sending."}</p>
     </header>}
-    {split && <nav aria-label={arabic ? "الحملات" : "Campaign sections"} className={hybridMode ? "grid grid-cols-2 gap-2" : "grid grid-cols-2 gap-2 lg:grid-cols-4"}>
+    {split && <nav aria-label={arabic ? "الحملات" : "Campaign sections"} className={hybridMode || cashier ? "grid grid-cols-2 gap-2" : "grid grid-cols-2 gap-2 lg:grid-cols-4"}>
       {([
         ["send", arabic ? "رسالة جديدة" : "New message", Send],
         ["auto", pharmacy ? (arabic ? "تنبيهات الأدوية" : "Medication alerts") : (arabic ? "تحديث الرصيد" : "Balance alerts"), Bell],
         ["nearby", arabic ? "قرب الفرع" : "Nearby reminders", MapPin],
         ["history", arabic ? "سجل الإرسال" : "Sent messages", Clock3],
-      ] as const).filter(([id])=>!hybridMode||id==="send"||id==="history").map(([id, label, Icon]) => <button key={id} type="button" aria-pressed={panel === id}
+      ] as const).filter(([id])=>!(hybridMode || cashier)||id==="send"||id==="history").map(([id, label, Icon]) => <button key={id} type="button" aria-pressed={panel === id}
         onClick={() => setPanel(id)}
         className={`flex min-h-14 min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-start text-sm font-semibold leading-tight ${panel === id
           ? "border-[var(--wallet-accent)] bg-[var(--wallet-accent)] text-[var(--wallet-accent-text)]"
@@ -175,6 +177,11 @@ export default function WalletCampaigns({ salon=false, louran=false, hybridMode=
     <section className="mt-5 min-w-0 rounded-3xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-surface,#ffffff)] p-4 shadow-sm sm:p-6">
       <h2 className="font-semibold">{split && "1. "}{t("Who should get the message?")}</h2>
       <p className="mt-1 text-xs leading-5 text-[var(--wallet-muted,#71717a)]">{t("You can message members who saved a Wallet card and agreed to receive offers.")}</p>
+      {birthday ? <div className="mt-4 space-y-2 text-sm">
+        <h3 className="font-semibold">{arabic ? "رسالة عيد ميلاد" : "Birthday message"}</h3>
+        {data && eligible.length < invited.size && <p role="status">{arabic ? "بعض العميلات غير متاحات. لازم الكارت يكون محفوظ في المحفظة والموافقة على الرسائل مفعّلة." : "Some recipients are unavailable. A saved Wallet card and consent are required."}</p>}
+        <a className="underline" href="/dashboard">{arabic ? "تعديل الاختيار" : "Change birthday recipients"}</a>
+      </div> : <>
       <div className="mt-4 min-w-0 pb-1">
         <SlidingSelection
           value={segment}
@@ -213,9 +220,10 @@ export default function WalletCampaigns({ salon=false, louran=false, hybridMode=
         <button type="button" disabled={!!busy} onClick={() => { setAudienceError(""); setSelected([]); resetReview(); setRevision(value => value + 1); }} className="min-h-11 text-xs font-medium underline underline-offset-4">{t("Refresh members and history")}</button></div>
       {data?.googleUnavailable && <p role="status" className="mt-3 text-sm text-[var(--wallet-secondary,#52525b)]">Google Wallet members are temporarily unavailable. Apple Wallet members are shown below.</p>}
       <div className="mt-3 flex flex-col gap-3 sm:flex-row"><div className="relative flex-1"><Search size={16} className="absolute start-3 top-3.5 text-[var(--wallet-muted,#71717a)]"/><input type="search" name="beloyal-wallet-member-query" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="search" aria-label={t("Search Wallet members")} className={`${field} ps-10`} placeholder={t("Search by name, member number or store")} value={search} disabled={!!busy} onChange={event => setSearch(event.target.value)}/></div>
-        <button disabled={!!busy || !selectable.length} className={secondary} onClick={() => { resetReview(); setSelected(selectable.slice(0, MAX_CAMPAIGN_RECIPIENTS).map(member => member.id)); }}>Select {Math.min(selectable.length, MAX_CAMPAIGN_RECIPIENTS)} shown</button>
+        <button disabled={!!busy || !selectable.length} className={secondary} onClick={() => { resetReview(); setSelected(selectable.slice(0, MAX_CAMPAIGN_RECIPIENTS).map(member => member.id)); }}>{arabic ? "تحديد المعروض" : "Select shown"} ({Math.min(selectable.length, MAX_CAMPAIGN_RECIPIENTS)})</button>
         {!!selected.length && <button disabled={!!busy} className={secondary} onClick={() => { setSelected([]); resetReview(); }}>{t("Clear")}</button>}</div>
-      <p className="mt-3 text-xs text-[var(--wallet-muted,#71717a)]">{eligible.length} eligible · {selected.length}/{MAX_CAMPAIGN_RECIPIENTS} selected per campaign.{segment==="inactive_14" && " Includes members inactive for 30+ days."}</p>
+      <p className="mt-3 text-xs text-[var(--wallet-muted,#71717a)]">{arabic ? `متاح للإرسال: ${eligible.length} · تم تحديد ${selected.length} من ${MAX_CAMPAIGN_RECIPIENTS}` : `${eligible.length} eligible · ${selected.length}/${MAX_CAMPAIGN_RECIPIENTS} selected per campaign.`}{segment==="inactive_14" && " Includes members inactive for 30+ days."}</p>
+      </>}
       {audienceError && <p role="alert" className="mt-3 text-sm text-red-700">Could not refresh the member list. {t(audienceError)}</p>}
       <div className="mt-3 max-h-80 overflow-y-auto rounded-2xl border border-[var(--wallet-border,#e4e4e7)]">
         {!data && !audienceError && <SkeletonGroup label={t("Loading Wallet members…")}><SkeletonRows /></SkeletonGroup>}
@@ -318,7 +326,7 @@ export default function WalletCampaigns({ salon=false, louran=false, hybridMode=
       </DialogContent>
     </Dialog>
     </>}
-    {!hybridMode && !pharmacy && <div hidden={split && panel !== "nearby" && panel !== "auto"}><WalletNotificationSettings salon={salon} section={split ? panel : undefined} key={cafeId} cafeId={cafeId} manageLocation={studio} editNearbyMessages={!studio} pointsMode={pointsMode} /></div>}
+    {!cashier && !hybridMode && !pharmacy && <div hidden={split && panel !== "nearby" && panel !== "auto"}><WalletNotificationSettings salon={salon} section={split ? panel : undefined} key={cafeId} cafeId={cafeId} manageLocation={studio} editNearbyMessages={!studio} pointsMode={pointsMode} /></div>}
     <section hidden={split && panel !== "history"} className="mt-7">
       <h2 className="flex items-center gap-2 text-lg font-semibold"><Bell size={18} aria-hidden="true" /> {t("Message history")}</h2>
       <p className="mt-2 text-xs text-[var(--wallet-muted,#71717a)]">{t("See your last 10 sends from the past 30 days.")}</p>
@@ -341,7 +349,7 @@ export default function WalletCampaigns({ salon=false, louran=false, hybridMode=
               {count.partial > 0 && <span>· {count.partial} {t("Partial dispatch failures")}</span>}
               {count.pending > 0 && <span>· {count.pending} {t("Pending")}</span>}
             </p>
-            {campaign.status === "complete" && (deleteId === campaign.id ? (
+            {!cashier && campaign.status === "complete" && (deleteId === campaign.id ? (
               <div className="mt-4 rounded-xl bg-[var(--wallet-raised,#f4f4f5)] p-3">
                 <p className="text-sm">{t("Remove this message from BeLoyal history? Customers may still see it in Wallet.")}</p>
                 <div className="mt-3 flex flex-wrap gap-2">

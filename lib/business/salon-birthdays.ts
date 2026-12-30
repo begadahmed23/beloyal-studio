@@ -10,7 +10,7 @@ export function salonBirthdays(cafeId: string, timezone: string, locationId: str
   return prisma.$queryRaw<{ memberNumber: string; name: string; days: number; date: string }[]>`
     WITH dates AS (
       SELECT days, (${now.toISOString()}::timestamptz AT TIME ZONE ${timezone})::date + days AS day
-      FROM generate_series(0, 30) AS days
+      FROM generate_series(0, 2) AS days
     )
     SELECT m."memberNumber", m.name, d.days, to_char(d.day, 'YYYY-MM-DD') AS date
     FROM "Customer" m JOIN dates d ON (

@@ -27,7 +27,8 @@ const deleteSchema = sendSchema.extend({ action: z.literal("delete") });
 
 async function handle(request: NextRequest) {
   const auth = await requireAuth(request.headers);
-  if (!auth || auth.isCashier || (auth.user.role !== "SUPER_ADMIN" && auth.user.role !== "CAFE_ADMIN")) return json({ message: "Administrator access required." }, 403);
+  const salonCashier = auth?.isCashier && auth.user.role === "CASHIER" && auth.user.cashierLocationId && auth.cafe?.slug === "rony-el-soury";
+  if (!auth || (auth.isCashier ? !salonCashier : auth.user.role !== "SUPER_ADMIN" && auth.user.role !== "CAFE_ADMIN")) return json({ message: "Administrator access required." }, 403);
   if (!auth.isSuperAdmin) {
     const access = await requireActiveCafe(request.headers);
     if (!access.allowed) return json({ message: access.message }, access.status);
@@ -41,6 +42,7 @@ async function handle(request: NextRequest) {
   const cafe = await prisma.cafe.findFirst({ where: { id: cafeId, isActive: true }, select: { id: true, name: true, timezone: true, rewardName: true, slug: true, businessType: true } });
   if (!cafe) return json({ message: "Active business not found." }, 404);
   if (body?.action === "delete") {
+    if (auth.isCashier) return json({ message: "Administrator access required." }, 403);
     const parsed = deleteSchema.safeParse(body);
     if (!parsed.success) return json({ message: "Invalid campaign request." }, 400);
     const outcome = await deleteCampaignHistoryEntry(cafeId, parsed.data.campaignId);

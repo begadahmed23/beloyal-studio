@@ -514,3 +514,20 @@ test('birthday windows respect Cairo midnight, year rollover and leap birthdays'
   assert.equal(segments.daysUntilBirthday(new Date('2000-02-29'), new Date('2027-02-28T12:00:00Z'), 'Africa/Cairo'), 0);
   assert.equal(segments.daysUntilBirthday(new Date('2000-02-29'), new Date('2028-02-28T12:00:00Z'), 'Africa/Cairo'), 1);
 });
+
+test('only assigned Rony cashiers can prepare their own campaigns and cannot delete history', async () => {
+  const cashier = { ...admin, isCashier:true, user:{id:'staff',role:'CASHIER',cashierLocationId:'branch'}, cafe:{slug:'rony-el-soury'} };
+  const input = {action:'preview', cafeId:'cafe1', segment:'all', message:'كل سنة وإنتِ طيبة', customerIds:['one']};
+  for (const auth of [{...cashier,cafe:{slug:'another'}},{...cashier,user:{...cashier.user,cashierLocationId:null}}]) {
+    assert.equal((await routeFor(auth).POST(post(input))).status,403);
+  }
+  const route = routeFor(cashier, {'@/lib/wallet/campaigns':{
+    walletAudience: async()=>({members:[{id:'one',offersStatus:'enabled',segments:['all']},{id:'two',offersStatus:'enabled',segments:['all']}]}),
+    createCampaign:async data=>data
+  }});
+  assert.equal((await route.POST(post({...input,cafeId:'other'}))).status,403);
+  assert.equal((await route.POST(post({...input,action:'delete'}))).status,403);
+  const {campaign} = await (await route.POST(post(input))).json();
+  assert.equal(campaign.createdBy,'staff');
+  assert.deepEqual(campaign.recipients.map(r=>r.id),['one']);
+});
