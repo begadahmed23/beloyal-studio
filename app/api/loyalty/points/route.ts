@@ -22,6 +22,7 @@ const json = (body: unknown, status = 200) => NextResponse.json(body, {
 
 const rewardInput = z.object({
   action: z.literal("reward"),
+  restoreFrom: z.iso.datetime().nullish(),
   id: z.string().max(100).optional(),
   name: z.string().trim().min(1).max(100),
   description: z.string().trim().max(600),
@@ -65,7 +66,7 @@ export async function GET(request: NextRequest) {
   const claim = claimCode && loyaltyTokenPattern.test(claimCode)
     ? await prisma.pointsRewardClaim.findFirst({
         where: { code: claimCode, cafeId },
-        select: { customerId: true, rewardId: true, code: true, expiresAt: true, consumedAt: true },
+        select: { customerId: true, rewardId: true, cost: true, code: true, expiresAt: true, consumedAt: true },
       }) : null;
   if (claimCode && (!claim || rewardClaimStatus(claim) === "expired")) {
     return json({ message: "This reward code has expired. Ask the customer to open a fresh code." }, 410);
@@ -110,7 +111,7 @@ export async function GET(request: NextRequest) {
     admin && customerId && !checkout ? [] : prisma.pointsReward.findMany({
       where: {
         cafeId,
-        ...(admin && !checkout ? { archivedAt: null } : activeRewardWhere()),
+        ...(admin && !checkout ? (rewardsOnly ? {} : { archivedAt: null }) : activeRewardWhere()),
         ...(!admin && { locations: { some: { locationId: user.cashierLocationId ?? "", location: { archivedAt: null } } } }),
       },
       orderBy: { cost: "asc" }, include: { locations: { select: { locationId: true } } },
@@ -180,7 +181,7 @@ export async function GET(request: NextRequest) {
     return remaining.gt(0) ? [{ id: row.id, createdAt: row.createdAt, amount: row.amount, remaining: remaining.toFixed(2) }] : [];
   });
   return json({ rate: cafe.pointsPerHundred, locations, rewards, refundOptions,
-    claim: claim ? { rewardId: claim.rewardId, expiresAt: claim.expiresAt, now: new Date() } : undefined,
+    claim: claim ? { rewardId: claim.rewardId, cost: claim.cost, expiresAt: claim.expiresAt, now: new Date() } : undefined,
     members: wallet ? members.map(member => ({ ...member, wallet })) : members,
     history, totals, analytics: analytics?.[0], ...(analytics && { breakdown: { daily, branches, popular } }) });
 }
@@ -264,7 +265,10 @@ export async function POST(request: NextRequest) {
         expiresAt: action.expiresAt ? new Date(action.expiresAt) : null,
       };
       if (action.id) {
-        const changed = await tx.pointsReward.updateMany({ where: { cafeId, id: action.id, archivedAt: null }, data });
+        const changed = await tx.pointsReward.updateMany({
+          where: { cafeId, id: action.id, archivedAt: action.restoreFrom ? new Date(action.restoreFrom) : null },
+          data: { ...data, archivedAt: null },
+        });
         if (!changed.count) throw new StoreCapacityError("Reward not found.", 404);
         await tx.pointsRewardLocation.deleteMany({ where: { cafeId, rewardId: action.id } });
       }

@@ -1,4 +1,5 @@
 "use client";
+import { NoticePopup } from "@/components/ui/ActionPopup";
 import { Revenue } from "./Revenue";
 import { customerCsv, packageFilter, salesSummary } from "@/lib/hybrid/reporting";
 import NewCustomerDialog from "@/components/customers/NewCustomerDialog";
@@ -292,6 +293,7 @@ export default function Hybrid({
     [period, range] = useState("Month"),
     [t, time] = useState(0);
   const [addingMember, setAddingMember] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const inFlight = useRef(false);
   const request = transport ?? fetch;
@@ -383,7 +385,7 @@ export default function Hybrid({
       if (!current.updatedAt || current.updatedAt !== member.updatedAt ||
           current.memberNumber !== member.memberNumber || current.name !== member.name ||
           current.m.history.length !== member.m.history.length) {
-        window.alert("Member details changed. Review the updated profile before deleting.");
+        setDeleteError("Member details changed. Review the updated profile before deleting.");
         return;
       }
       setSaving("Deleting member…");
@@ -395,7 +397,7 @@ export default function Hybrid({
       const result = await res.json();
       if (!res.ok || !result.ok) {
         if (res.status === 409) await load();
-        window.alert(result.error || "Could not delete member. Refresh and try again.");
+        setDeleteError(result.error || "Could not delete member. Refresh and try again.");
         return;
       }
       pick("");
@@ -405,7 +407,7 @@ export default function Hybrid({
       window.scrollTo({ top: 0 });
       await load().catch(() => tell("Member deleted. Refresh to update activity."));
     } catch {
-      window.alert("Could not confirm deletion. Refresh Members before trying again.");
+      setDeleteError("Could not confirm deletion. Refresh Members before trying again.");
     } finally {
       inFlight.current = false;
       wait(false);
@@ -581,6 +583,7 @@ export default function Hybrid({
   }
   return (
     <div className="hy" aria-busy={busy}>
+      {deleteError && <NoticePopup title="Member not deleted" description={deleteError} onClose={() => setDeleteError("")} />}
       {busy && <div role="status" aria-live="polite" className="hy-operation"><LoaderCircle size={24} aria-hidden className="hy-spinner"/><span><b>{saving}</b><small>Keep this page open. Your changes are being confirmed.</small></span></div>}
       {!d && !note && !busy && <div role="status" className="hy-initial-load"><LoaderCircle size={22} aria-hidden className="hy-spinner"/> Loading dashboard…</div>}
       <div inert={busy}>

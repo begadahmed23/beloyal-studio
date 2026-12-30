@@ -1,4 +1,5 @@
 "use client";
+import { ConfirmAction } from "@/components/ui/ActionPopup";
 import { MemberCardsSkeleton } from "@/components/dashboard/DashboardSkeletons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
@@ -473,9 +474,13 @@ export default function CashierMemberList() {
               </div>
 
               {cafe.milestoneAt && member.stamps>=cafe.milestoneAt && !member.milestoneUsed &&
-                <button type="button" disabled={busy} className="mt-4 w-full rounded-xl border p-3 font-semibold"
-                  onClick={()=>{if(window.confirm(t("Redeem")+" "+cafe.milestoneReward+"?")) void runAction(member.id,"redeem",undefined,undefined,true)}}>
-                  {t("Redeem")} {cafe.milestoneReward}</button>}
+                <ConfirmAction title={arabic ? "تأكيد الاستبدال" : "Confirm redemption"}
+                  description={t("Redeem")+" "+cafe.milestoneReward+"?"}
+                  confirmLabel={t("Redeem")} cancelLabel={t("Cancel")}
+                  onConfirm={() => void runAction(member.id,"redeem",undefined,undefined,true)}>
+                  <button type="button" disabled={busy} className="mt-4 w-full rounded-xl border p-3 font-semibold">
+                    {t("Redeem")} {cafe.milestoneReward}</button>
+                </ConfirmAction>}
               <div className="mt-5 grid grid-cols-2 gap-3">
                 <ActionButton
                   type="button"

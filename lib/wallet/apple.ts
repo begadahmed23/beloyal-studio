@@ -1,3 +1,4 @@
+import { displayedRewards, rewardDisplayOrder } from "../business/reward-display";
 import { cutHeader, cutStrip } from "./cut-strip";
 import { milestoneStrip, validMilestone } from "@/lib/business/milestone";
 import { isJo, joStrip } from "@/lib/business/jo";
@@ -352,13 +353,13 @@ export async function createAppleWalletPass(
       const salon = await prisma.cafe.findUniqueOrThrow({
         where: { slug: cafe.slug },
         select: { pointsPerHundred: true, pointsRewards: {
-          where: { enabled: true, archivedAt: null, locations:{some:{location:{archivedAt:null}}}, OR: [{expiresAt:null},{expiresAt:{gt:new Date()}}] },
-          orderBy: {cost:"asc"}, take: 20, select: {cost:true,name:true}
+          where: displayedRewards(), orderBy: rewardDisplayOrder,
+          take: 20, select: {cost:true,name:true,archivedAt:true}
         }}
       });
       pass.backFields.push({key:"salon-location",label:"ZEZINIA · DIRECTIONS",value:"https://maps.app.goo.gl/arCTdXuV8PtP3VgL6"});
-      if (salon.pointsRewards.length) pass.backFields.push({key:"salon-gifts",label:"SALON REWARDS",value:salon.pointsRewards.map(r=>r.name+" · "+r.cost.toString()+" points").join("\n")});
-      const cost = salon.pointsRewards[0]?.cost;
+      if (salon.pointsRewards.length) pass.backFields.push({key:"salon-gifts",label:"SALON REWARDS",value:salon.pointsRewards.map(r=>r.name+" · "+r.cost.toString()+" points"+(r.archivedAt ? " · Unavailable" : "")).join("\n")});
+      const cost = salon.pointsRewards.find(r => !r.archivedAt)?.cost;
       const remaining = cost?.minus(typeof member.pointsBalance === "string" ? member.pointsBalance : member.pointsBalance?.toFixed() ?? "0");
       pass.secondaryFields.push(remaining
         ? {key:"salon-progress",label:"REWARD STATUS",value:remaining.lte(0) ? "Reward available" : remaining.ceil().toString()+" pts to go"}

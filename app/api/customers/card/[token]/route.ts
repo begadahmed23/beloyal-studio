@@ -1,3 +1,4 @@
+import { displayedRewards, rewardDisplayOrder } from "@/lib/business/reward-display";
 import { issueReward } from "@/lib/hybrid/reward-qr";
 import { balance } from "@/lib/hybrid/engine";
 import { signWatch, verifyWatch } from "@/lib/hybrid/live";
@@ -173,18 +174,16 @@ export async function GET(
       : null;
 
     const rewards = cafe.loyaltyMode === "POINTS" ? await prisma.pointsReward.findMany({
-      where: { cafeId: cafe.id, enabled: true, archivedAt: null,
-        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-        locations: { some: { location: { archivedAt: null } } } },
-      orderBy: [{ cost: "asc" }, { id: "asc" }],
-      select: { id: true, name: true, description: true, conditions: true, photoUrl: true, cost: true,
+      where: { cafeId: cafe.id, ...displayedRewards() },
+      orderBy: rewardDisplayOrder,
+      select: { archivedAt: true, id: true, name: true, description: true, conditions: true, photoUrl: true, cost: true,
         locations: { where: { location: { archivedAt: null } }, select: { location: { select: { name: true } } } } },
     }) : [];
 
     return jsonResponse({
-      ...(cafe.loyaltyMode === "POINTS" && { pointsBalance: customer.pointsBalance, rewards: rewards.map(reward => {
+      ...(cafe.loyaltyMode === "POINTS" && { pointsBalance: customer.pointsBalance, rewards: rewards.map(({ archivedAt, ...reward }) => {
         const remaining = reward.cost.minus(customer.pointsBalance);
-        return { ...reward, remaining: remaining.gt(0) ? remaining.toFixed() : "0" };
+        return { ...reward, unavailable: !!archivedAt, remaining: remaining.gt(0) ? remaining.toFixed() : "0" };
       }) }),
       ...(cafe.loyaltyMode==="HYBRID"&&{hybrid:await (async()=>{
         const {m,r}=await (await import("@/lib/hybrid/store")).readMember(cafe.id,customer.id)

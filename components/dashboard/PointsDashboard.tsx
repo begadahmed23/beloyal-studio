@@ -1,4 +1,5 @@
 "use client";
+import { ConfirmAction } from "@/components/ui/ActionPopup";
 
 import { AnalyticsSkeleton } from "@/components/dashboard/DashboardSkeletons";
 import { SkeletonGroup, SkeletonRows } from "@/components/ui/skeleton";
@@ -15,7 +16,7 @@ import StoreJoinQRCodes from "./StoreJoinQRCodes";
 type Location = { id: string; name: string };
 type Reward = {
   id: string; name: string; description: string | null; conditions: string | null; cost: string;
-  enabled: boolean; expiresAt: string | null; photoUrl: string | null; locations: { locationId: string }[];
+  archivedAt: string | null; enabled: boolean; expiresAt: string | null; photoUrl: string | null; locations: { locationId: string }[];
 };
 type ActivityKind = "PURCHASE" | "REDEMPTION" | "REFUND";
 type Data = {
@@ -140,7 +141,7 @@ export default function PointsDashboard({ view }: { view: "rewards" | "overview"
       }
       const expiry = String(form.get("expiresAt") || "");
       return sendPoints({
-        action: "reward", ...(editing && { id: editing.id }),
+        action: "reward", ...(editing && { id: editing.id, restoreFrom: editing.archivedAt }),
         name: form.get("name"), description: form.get("description"), conditions: form.get("conditions"),
         cost: normalizePointsInput(String(form.get("cost") ?? "")), enabled: form.has("enabled"), locationIds: form.getAll("locationId"), photoUrl,
         expiresAt: expiry ? new Date(expiry).toISOString() : null,
@@ -235,12 +236,17 @@ export default function PointsDashboard({ view }: { view: "rewards" | "overview"
                 {data.locations.map(item => <label className="flex min-h-11 items-center gap-3 rounded-xl border border-border bg-card px-3 text-sm" key={item.id}><input type="checkbox" name="locationId"
                   value={item.id} defaultChecked={editing ? editing.locations.some(selected => selected.locationId === item.id) : true} /> {item.name}</label>)}
               </fieldset>
-              <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="enabled" defaultChecked={editing?.enabled ?? true} /> {copy("Show on customer cards", "عرض المكافأة على كروت العملاء")}</label>
+              <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="enabled" defaultChecked={editing?.archivedAt ? true : editing?.enabled ?? true} /> {copy("Show on customer cards", "عرض المكافأة على كروت العملاء")}</label>
             </fieldset>
             <div className="grid gap-2 sm:flex">
-              <button className={primary} disabled={busy}>{busy ? copy("Saving…", "جارٍ الحفظ…") : copy("Save reward", "احفظ المكافأة")}</button>
-              {editing && <button type="button" className={button} disabled={busy}
-                onClick={() => { if (window.confirm(copy("Archive this reward and remove it from customer cards?", "أرشفة المكافأة وإزالتها من كروت العملاء؟"))) void save(() => sendPoints({ action: "archive", id: editing.id }), closeReward); }}>{copy("Archive reward", "أرشف المكافأة")}</button>}
+              <button className={primary} disabled={busy}>{busy ? copy("Saving…", "جارٍ الحفظ…") : editing?.archivedAt ? copy("Restore reward","استعادة المكافأة") : copy("Save reward", "احفظ المكافأة")}</button>
+              {editing && !editing.archivedAt && <ConfirmAction
+                title={copy(`Archive “${editing.name}”?`, `أرشفة «${editing.name}»؟`)}
+                description={copy("Customers will see this reward as unavailable. Staff won’t be able to redeem it.", "المكافأة هتظهر للعملاء كغير متاحة ومش هيقدر الكاشير يستبدلها.")}
+                cancelLabel={copy("Cancel","إلغاء")} confirmLabel={copy("Archive","أرشفة")}
+                onConfirm={() => void save(() => sendPoints({ action: "archive", id: editing.id }), closeReward)}>
+                <button type="button" className={button} disabled={busy}>{copy("Archive reward", "أرشف المكافأة")}</button>
+              </ConfirmAction>}
             </div>
           </form>
         </section>}
@@ -267,7 +273,7 @@ export default function PointsDashboard({ view }: { view: "rewards" | "overview"
           {data.rewards.map(item => {
             const expired = !!item.expiresAt && Date.parse(item.expiresAt) <= (data.loadedAt ?? 0);
             const branches = data.locations.filter(branch => item.locations.some(link => link.locationId === branch.id));
-            const active = item.enabled && !expired && branches.length > 0;
+            const active = !item.archivedAt && item.enabled && !expired && branches.length > 0;
             return <article key={item.id} className="min-w-0 rounded-2xl border border-border p-3 sm:p-4">
               <div className="flex items-center gap-3">
                 {!salon && item.photoUrl ? <Image src={item.photoUrl} alt="" unoptimized width={96} height={96} className="size-16 shrink-0 rounded-xl bg-secondary object-contain sm:size-20"/> :
@@ -278,8 +284,8 @@ export default function PointsDashboard({ view }: { view: "rewards" | "overview"
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                <span className="flex items-center gap-2 text-sm"><span className={`size-2 rounded-full ${active ? "bg-emerald-500" : "bg-zinc-400"}`}/>{expired ? copy("Expired","منتهية") : active ? copy("Available","متاحة") : copy("Hidden","مخفية")}</span>
-                <button type="button" className={button} disabled={busy} onClick={event => openReward(item, event.currentTarget)}>{copy("Edit reward","تعديل المكافأة")}</button>
+                <span className="flex items-center gap-2 text-sm"><span className={`size-2 rounded-full ${active ? "bg-emerald-500" : "bg-zinc-400"}`}/>{item.archivedAt ? copy("Unavailable","غير متاحة") : expired ? copy("Expired","منتهية") : active ? copy("Available","متاحة") : copy("Hidden","مخفية")}</span>
+                <button type="button" className={button} disabled={busy} onClick={event => openReward(item, event.currentTarget)}>{item.archivedAt ? copy("Edit & restore","تعديل واستعادة") : copy("Edit reward","تعديل المكافأة")}</button>
               </div>
             </article>;
           })}

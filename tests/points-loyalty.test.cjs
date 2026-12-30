@@ -68,3 +68,15 @@ test("the reward code expires exactly at its deadline and used codes remain rede
   assert.equal(rewardClaimStatus({ expiresAt, consumedAt: null }, expiresAt), "expired");
   assert.equal(rewardClaimStatus({ expiresAt, consumedAt: now }, expiresAt), "redeemed");
 });
+
+test("archived rewards remain visible after current offers, hidden drafts stay out", () => {
+  const { displayedRewards, rewardDisplayOrder } = load("lib/business/reward-display.ts");
+  const now = new Date();
+  const query = displayedRewards(now);
+  assert.deepEqual(query.locations, { some: { location: { archivedAt: null } } });
+  assert.deepEqual(query.OR, [
+    { archivedAt: { not: null } },
+    { enabled: true, archivedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+  ]);
+  assert.equal(rewardDisplayOrder[0].archivedAt.nulls, "first");
+});

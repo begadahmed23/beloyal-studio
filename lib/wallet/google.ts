@@ -1,3 +1,4 @@
+import { displayedRewards, rewardDisplayOrder } from "../business/reward-display";
 import { validMilestone } from "../business/milestone";
 import { isJo } from "@/lib/business/jo";
 import { isBebo } from "@/lib/business/bebo";
@@ -216,10 +217,10 @@ async function currentObject(member:WalletMember,settings?:GoogleLocation){
  if(member.cafe.slug==="rony-el-soury"){
    const {prisma}=await import("@/lib/prisma")
    const gifts=await prisma.pointsReward.findMany({
-     where:{cafe:{slug:member.cafe.slug},enabled:true,archivedAt:null,locations:{some:{location:{archivedAt:null}}},OR:[{expiresAt:null},{expiresAt:{gt:new Date()}}]},
-     orderBy:{cost:"asc"},take:8,select:{name:true,cost:true}
+     where:{cafe:{slug:member.cafe.slug}, ...displayedRewards()},
+     orderBy:rewardDisplayOrder,take:8,select:{name:true,cost:true,archivedAt:true}
    })
-   return {...object,textModulesData:[...object.textModulesData,...gifts.map((gift,i)=>({id:"salon-"+i,header:gift.name,body:gift.cost.toString()+" points"}))]}
+   return {...object,textModulesData:[...object.textModulesData,...gifts.map((gift,i)=>({id:"salon-"+i,header:gift.name,body:gift.cost.toString()+" points"+(gift.archivedAt ? " · Unavailable" : "")}))]}
  }
  if(member.cafe.loyaltyMode!=="HYBRID")return object
  const data=await (await import("@/lib/hybrid/store")).walletData(member.id)

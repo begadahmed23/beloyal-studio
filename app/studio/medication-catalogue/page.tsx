@@ -1,4 +1,5 @@
 "use client";
+import { ConfirmAction } from "@/components/ui/ActionPopup";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -33,7 +34,6 @@ export default function MedicationCataloguePage() {
   }, [filter, version]);
 
   async function review(action: "approve" | "delete" | "merge", entry: Entry) {
-    if (action === "delete" && !window.confirm(`Remove "${entry.name}" from the catalogue?`)) return;
     try {
       setError("");
       setBusy(true);
@@ -71,7 +71,10 @@ export default function MedicationCataloguePage() {
             <span className="text-xs text-black/60">{entry.approved ? "Approved" : "Pending"}</span>
             {!entry.approved && <button type="button" className={control} disabled={busy} onClick={() => review("approve", entry)}>Approve</button>}
             <button type="button" className={control} disabled={busy} onClick={() => setMerge({ key: entry.key, target: "" })}>Merge</button>
-            <button type="button" className={`${control} text-red-700`} disabled={busy} onClick={() => review("delete", entry)}>Delete</button>
+            <ConfirmAction title="Remove catalogue entry?" description={`Remove “${entry.name}” from the catalogue?`}
+              confirmLabel="Delete" cancelLabel="Cancel" onConfirm={() => void review("delete", entry)}>
+              <button type="button" className={`${control} text-red-700`} disabled={busy}>Delete</button>
+            </ConfirmAction>
           </div>
           {merge?.key === entry.key && <form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); void review("merge", entry); }}>
             <label className="w-full text-sm">Merge only when the medication, strength, and formulation match.</label>

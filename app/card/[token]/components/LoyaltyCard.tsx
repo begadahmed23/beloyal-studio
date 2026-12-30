@@ -62,7 +62,7 @@ export type Customer = {
   milestoneUsed?: boolean; stamps: number;
   pointsBalance?: string;
   rewards?: { id: string; name: string; description: string | null; conditions: string | null; photoUrl: string | null;
-    cost: string; remaining: string; locations: { location: { name: string } }[] }[];
+    cost: string; unavailable?: boolean; remaining: string; locations: { location: { name: string } }[] }[];
   feedbackRewardedAt: string | null;
   rewardEarnedAt: string | null;
   birthdayRewardRedeemedAt: string | null;
@@ -108,7 +108,7 @@ export type LoyaltyCardProps = {
 function SalonRewards({customer,arabic}:{customer:Customer; arabic:boolean}) {
   const modal = useRef<HTMLDialogElement>(null);
   const rewards = customer.rewards ?? [];
-  const count = rewards.filter(r=>r.remaining==="0").length;
+  const count = rewards.filter(r=>!r.unavailable && r.remaining==="0").length;
   const copy = (en:string, ar:string)=>arabic ? ar : en;
   const unit = copy("points","نقطة");
   return <>
@@ -132,7 +132,7 @@ function SalonRewards({customer,arabic}:{customer:Customer; arabic:boolean}) {
         <p className="text-sm leading-relaxed">{copy("Show your membership QR at reception and tell us which reward you’d like.","ورّي كود العضوية للاستقبال وقولي لهم عايزة تستبدلي أنهي مكافأة.")}</p>
         {!rewards.length && <p>{copy("No rewards available yet.","لسه مفيش مكافآت.")}</p>}
         {rewards.map(r=>{
-          const ready = r.remaining==="0";
+          const ready = !r.unavailable && r.remaining==="0";
           return <article key={r.id} className="rounded-2xl border border-[#dec6a7] bg-white p-4">
             <div className="flex items-center gap-3">
               {ready ? <Gift size={19} className="shrink-0 text-[#853c53]"/> : <LockKeyhole size={17} className="shrink-0"/>}
@@ -140,7 +140,7 @@ function SalonRewards({customer,arabic}:{customer:Customer; arabic:boolean}) {
               <span className="text-sm font-semibold text-[#853c53]">{r.cost} {unit}</span>
             </div>
             {r.description && <p dir="auto" className="mt-2 wrap-anywhere text-sm">{r.description}</p>}
-            <p className="mt-3 rounded-xl bg-[#f8ede7] px-3 py-2 text-sm font-medium text-[#63293e]">{ready ? copy("Available at reception","متاحة عند الاستقبال") : copy(r.remaining+" more points to unlock","فاضل "+r.remaining+" نقطة")}</p>
+            <p className="mt-3 rounded-xl bg-[#f8ede7] px-3 py-2 text-sm font-medium text-[#63293e]">{r.unavailable ? copy("Unavailable","غير متاحة") : ready ? copy("Available at reception","متاحة عند الاستقبال") : copy(r.remaining+" more points to unlock","فاضل "+r.remaining+" نقطة")}</p>
             {r.conditions && <details className="mt-2 text-sm"><summary className="cursor-pointer">{copy("Conditions","الشروط")}</summary><p className="wrap-anywhere" dir="auto">{r.conditions}</p></details>}
           </article>
         })}
@@ -310,7 +310,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
               {customer.rewards.map(reward => {
                 const cost = Number(reward.cost);
                 const balance = Math.min(cost, Number(customer.pointsBalance ?? "0"));
-                const available = reward.remaining === "0";
+                const available = !reward.unavailable && reward.remaining === "0";
                 const accent = flameCard ? "#ff994e" : props.primaryColor;
                 const muted = flameCard ? "#cec7c1" : textSecondary;
                 return <article key={reward.id} className="overflow-hidden rounded-[22px] border"
@@ -325,7 +325,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
                     </> : <Gift size={110} className="absolute -end-3 -top-1 -z-10 rotate-12 opacity-10" aria-hidden/>}
                     <span className="inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold"
                       style={{ background: available ? flameCard ? "#ffae70" : "#fff" : "#131313e8", color: available ? "#1a1410" : "#fff" }}>
-                      {available ? copy("Ready to redeem", "جاهزة للاستبدال") : copy(`${reward.remaining} more ${unit}`, `فاضل ${reward.remaining} ${unit}`)}
+                      {reward.unavailable ? copy("Unavailable","غير متاحة") : available ? copy("Ready to redeem", "جاهزة للاستبدال") : copy(`${reward.remaining} more ${unit}`, `فاضل ${reward.remaining} ${unit}`)}
                     </span>
                     <div className={reward.photoUrl ? "mt-14 text-white" : ""}>
                       <h3 dir="auto" className="wrap-anywhere text-[1.35rem] font-bold leading-tight tracking-tight">{reward.name}</h3>
@@ -346,7 +346,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
                       </summary>
                       <p dir="auto" className="whitespace-pre-line wrap-anywhere pb-2 leading-6" style={{color:muted}}>{reward.conditions}</p>
                     </details>}
-                    {available ? <>
+                    {reward.unavailable ? null : available ? <>
                       <button type="button" onClick={() => props.onRedeemReward(reward)}
                         className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl px-4 text-start text-sm font-bold active:opacity-80"
                         style={{ backgroundColor: flameCard ? accent : textPrimary, color: flameCard ? "#20140a" : cardBackground }}>

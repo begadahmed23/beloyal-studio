@@ -13,7 +13,7 @@ type CheckoutData = {
   rewards: { id: string; name: string; cost: string; locations: { locationId: string }[] }[];
   rate: string;
   refundOptions?: { id: string; amount: string; remaining: string; createdAt: string }[];
-  claim?: { rewardId: string; expiresAt: string; now: string };
+  claim?: { rewardId: string; cost: string; expiresAt: string; now: string };
 };
 
 export type PointsScanResult = { name: string; balance: string; redeemed: boolean; refunded?: boolean };
@@ -34,7 +34,8 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
   const [claimExpired, setClaimExpired] = useState(false);
   const [recent, setRecent] = useState<{ id: string; amount: string; points: string } | null>(null);
   const salon = cafe.slug === "rony-el-soury";
-  const [gift, setGift] = useState("");
+  const [choice, setChoice] = useState<CheckoutData["rewards"][number] | null>(null);
+  const gift = choice?.id ?? "";
   const [refund, setRefund] = useState(false);
   const [purchaseId, setPurchaseId] = useState("");
   const [reason, setReason] = useState("");
@@ -72,15 +73,50 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
   }, [memberId, token, claimCode]);
 
   const member = data?.members[0];
+  const currentId = member?.id;
+  useEffect(() => {
+    if (!currentId) return;
+    const controller = new AbortController();
+    let pending = false;
+    async function refresh() {
+      if (document.hidden || pending || working.current) return;
+      pending = true;
+      try {
+        const response = await fetch("/api/loyalty/points?checkout=1&view=rewards", {
+          signal: controller.signal, cache: "no-store",
+        });
+        if (!response.ok) return;
+        const { rewards, rate, locations }: CheckoutData = await response.json();
+        if (controller.signal.aborted || working.current) return;
+        setData(previous => previous?.members[0]?.id === currentId && previous
+          ? { ...previous, rewards, rate, locations } : previous);
+      } catch {
+        // A missed refresh is retried. The ledger also checks the confirmed price.
+      } finally {
+        pending = false;
+      }
+    }
+    const interval = window.setInterval(refresh, 5000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [currentId]);
   const locationId = branch || data?.locations[0]?.id || "";
   const rewards = data?.rewards.filter(item =>
     item.locations.some(itemLocation => itemLocation.locationId === locationId)) ?? [];
   const rewardId = salon ? gift : data?.claim?.rewardId;
   const selected = rewards.find(item => item.id === rewardId);
+  const changed = choice && (!selected || choice.cost !== selected.cost || choice.name !== selected.name);
   const redeem = Boolean(claimCode || gift);
   const purchase = data?.refundOptions?.find(row => row.id === purchaseId);
   const field = "mt-1 min-h-12 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-base";
-  const affordable = selected && !!member && Number(selected.cost) <= Number(member.pointsBalance);
+  const staleCode = data?.claim && selected && data.claim.cost !== selected.cost;
+  const affordable = !staleCode && !changed && selected && !!member && Number(selected.cost) <= Number(member.pointsBalance);
 
   async function submit(amount: string) {
     if (working.current || claimExpired || !member || !locationId || (redeem && !affordable)) return;
@@ -126,6 +162,8 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
 
   const unavailable = data && (!member ? copy("Member not found.", "العضو غير موجود.") :
     !locationId ? copy("No checkout branch is assigned.", "مفيش فرع متعيّن للكاشير.") :
+    staleCode ? copy("The price changed. Ask for a fresh reward code.","السعر اتغيّر. اطلب كود مكافأة جديد.") :
+    changed ? copy("This reward changed. Check the list and select again.", "المكافأة اتغيّرت. راجع القائمة واختار من جديد.") :
     redeem && !selected ? copy("This reward is unavailable at this branch.", "المكافأة مش متاحة في الفرع ده.") :
     redeem && !affordable ? copy("The member’s balance is too low for this reward.", "رصيد العضو مش كفاية للمكافأة.") : "");
   return (
@@ -141,18 +179,20 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
         unit, refund, requiresAmount: !redeem && !recent && !review && (!refund || !!purchase), allowed: (!refund || !!purchase) && !claimExpired && !!member && !!locationId && (!redeem || !!affordable),
         rate: refund ? undefined : data?.rate, onConfirm: amount => void submit(recent?.amount ?? amount),
         controls: member && <div className="mb-4 space-y-3">
+          {changed && <button type="button" className="min-h-11 w-full rounded-xl border" disabled={busy}
+            onClick={() => { setChoice(null); setError(""); }}>{copy("Clear selection","إلغاء الاختيار")}</button>}
           {salon && !refund && !recent && !claimCode && rewards.length > 0 && <fieldset disabled={busy} className="space-y-2">
             <legend className="mb-2 font-semibold">{copy("Salon rewards", "مكافآت الصالون")}</legend>
             {rewards.map(item => {
               const locked = Number(item.cost) > Number(member.pointsBalance);
-              return <button type="button" key={item.id} disabled={locked} aria-pressed={gift===item.id}
-                onClick={()=>{setGift(gift===item.id ? "" : item.id);setError("")}}
+              return <button type="button" key={item.id} disabled={locked} aria-pressed={!changed && gift===item.id}
+                onClick={()=>{setChoice(!changed && gift===item.id ? null : item);setError("")}}
                 className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-[#c89b65] bg-[#fffcf7] px-3 py-2 text-start text-sm text-[#522938] aria-pressed:bg-[#522938] aria-pressed:text-white disabled:opacity-60">
                 <bdi className="wrap-anywhere">{item.name}</bdi>
-                <span>{item.cost} {unit} · {locked ? copy("Locked","غير متاحة") : gift===item.id ? copy("Cancel","إلغاء") : copy("Redeem","استبدال")}</span>
+                <span>{item.cost} {unit} · {locked ? copy("Locked","غير متاحة") : !changed && gift===item.id ? copy("Cancel","إلغاء") : copy("Redeem","استبدال")}</span>
               </button>
             })}
-            {selected && <p role="status" className="text-sm">{copy("Balance after redemption","الرصيد بعد الاستبدال")} · {Number((Number(member.pointsBalance)-Number(selected.cost)).toFixed(6))} {unit}</p>}
+            {selected && !changed && <p role="status" className="text-sm">{copy("Balance after redemption","الرصيد بعد الاستبدال")} · {Number((Number(member.pointsBalance)-Number(selected.cost)).toFixed(6))} {unit}</p>}
           </fieldset>}
           {data?.refundOptions && !redeem && !recent && !review && (
             <div className="grid grid-cols-2 gap-1 rounded-xl border border-border p-1">
