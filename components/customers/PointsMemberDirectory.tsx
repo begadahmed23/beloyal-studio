@@ -61,7 +61,9 @@ const filterOptions = {
 } as const;
 
 const control = "min-h-11 min-w-0 rounded-xl border border-input bg-background px-3 text-base";
-const action = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50";
+const actionBase = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-semibold disabled:opacity-50";
+const action = `${actionBase} hover:bg-secondary`;
+const primaryAction = `${actionBase} bg-primary text-primary-foreground hover:bg-primary/90`;
 
 export default function PointsMemberDirectory({ database = false }: { database?: boolean }) {
   const { cafe, userRole } = useCafeTheme();
@@ -246,7 +248,7 @@ export default function PointsMemberDirectory({ database = false }: { database?:
                 {admin && <span className="mt-2 block wrap-anywhere text-xs text-muted-foreground">{member.joinLocation?.name ?? copy("No signup branch", "بدون فرع تسجيل")}</span>}
               </button>
               {!database && <div className="flex flex-wrap gap-2 px-4 pb-3">
-                <button type="button" className={`${action} flex-1 ${salon ? "bg-primary text-primary-foreground hover:bg-primary/90" : ""}`} onClick={() => setCheckout(member)}>{salon ? copy("Add points", "إضافة نقاط") : copy("Checkout", "الكاشير")}</button>
+                <button type="button" className={`${salon ? primaryAction : action} flex-1`} onClick={() => setCheckout(member)}>{salon ? copy("Add points", "إضافة نقاط") : copy("Checkout", "الكاشير")}</button>
                 {salon && !admin && member.updatedAt && <button type="button" className="min-h-11 rounded-xl px-3 text-sm font-medium text-red-700 hover:bg-red-50"
                   onClick={() => setDeleting(member)}>{copy("Delete customer", "حذف العميل")}</button>}
               </div>}

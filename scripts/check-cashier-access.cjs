@@ -79,3 +79,19 @@ async function run() {
   console.log("Cashier access checks passed for points, stamps and hybrid.");
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });
+
+// Tailwind emits hover:bg-secondary after hover:bg-primary/90. Combining them
+// makes white labels disappear against the salon's near-white raised surface.
+for (const [file, base, primary] of [
+  ["customers/PointsMemberDirectory", "actionBase", "primaryAction"],
+  ["customers/PointsMemberProfile", "actionBase", null],
+  ["dashboard/PointsDashboard", "buttonBase", "primary"],
+]) {
+  const source = read("components/" + file + ".tsx");
+  const shared = source.split("\n").find(line => line.startsWith("const " + base + " = "));
+  assert.ok(shared && !shared.includes("hover:bg-"), file + " must keep hover colors out of shared button styles");
+  const filled = source.split("\n").filter(line => line.includes("bg-primary text-primary-foreground"));
+  assert.ok(filled.length && filled.every(line => line.includes("${" + base + "}") && !line.includes("hover:bg-secondary")),
+    file + " must not inherit the secondary hover background on primary actions");
+  if (primary === "primaryAction") assert.ok(source.includes("salon ? primaryAction : action"), "Salon checkout needs the filled action");
+}
