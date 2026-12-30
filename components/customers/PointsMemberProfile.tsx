@@ -29,7 +29,8 @@ type Profile = {
 type Refund = { kind: "REFUND"; customerId: string; locationId: string; purchaseId: string; amount: string; reason: string; requestId: string };
 
 const endpoint = "/api/loyalty/points";
-const action = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50";
+const actionBase = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-semibold disabled:opacity-50";
+const action = `${actionBase} hover:bg-secondary`;
 const field = "min-h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 py-2 text-base";
 
 export default function PointsMemberProfile({ selected, onClose, onCheckout, onUpdated }: {
@@ -166,7 +167,7 @@ export default function PointsMemberProfile({ selected, onClose, onCheckout, onU
             </div>)}
           </dl>
           <div className="flex flex-wrap gap-2">
-            <button className={`${action} bg-primary text-primary-foreground hover:bg-primary/90`} type="button" disabled={busy} onClick={() => onCheckout(member)}>{copy("Checkout", "الكاشير")}</button>
+            <button className={`${actionBase} bg-primary text-primary-foreground hover:bg-primary/90`} type="button" disabled={busy} onClick={() => onCheckout(member)}>{copy("Checkout", "الكاشير")}</button>
             <button className={action} type="button" disabled={busy} onClick={() => setEditing(true)}>{copy("Edit member", "تعديل العضو")}</button>
             {member.publicToken && <Link className={action} href={`/card/${encodeURIComponent(member.publicToken)}`} target="_blank" rel="noopener">{copy("Open loyalty card", "افتح كارت الولاء")}</Link>}
             <a className={action} href={`${endpoint}/export?view=customers&customer=${encodeURIComponent(member.id)}`}><Download size={15} aria-hidden="true" />{copy("Download summary", "تحميل الملخص")}</a>
@@ -185,7 +186,7 @@ export default function PointsMemberProfile({ selected, onClose, onCheckout, onU
                   <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-3">
                     <p className="w-full">{copy("Confirm refund", "أكد الاسترداد")} · <bdi>{money(Number(pending.amount))}</bdi></p>
                     {error && <p role="alert" className="w-full text-destructive">{error}</p>}
-                    <button className={`${action} bg-primary text-primary-foreground hover:bg-primary/90`} type="button" disabled={busy} onClick={() => void confirmRefund()}>{copy("Confirm", "تأكيد")}</button>
+                    <button className={`${actionBase} bg-primary text-primary-foreground hover:bg-primary/90`} type="button" disabled={busy} onClick={() => void confirmRefund()}>{copy("Confirm", "تأكيد")}</button>
                     <button className={action} type="button" disabled={busy} onClick={() => { setPending(null); setError(""); }}>{copy("Cancel", "إلغاء")}</button>
                   </div>
                 ) : <details className="rounded-xl border border-border px-3">

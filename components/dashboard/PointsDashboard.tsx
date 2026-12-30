@@ -31,8 +31,9 @@ type Data = {
 const endpoint = "/api/loyalty/points";
 const panel = "min-w-0 space-y-4 rounded-[24px] border border-border bg-card p-4 shadow-sm sm:p-6";
 const control = "min-h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 py-2 text-base text-foreground focus-visible:outline-2 focus-visible:outline-ring";
-const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50";
-const primary = `${button} bg-primary text-primary-foreground hover:bg-primary/90`;
+const buttonBase = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-semibold disabled:opacity-50";
+const button = `${buttonBase} hover:bg-secondary`;
+const primary = `${buttonBase} bg-primary text-primary-foreground hover:bg-primary/90`;
 const empty: Data = { rate: "10", locations: [], rewards: [], history: [], totals: [] };
 
 async function readPoints(view: "rewards" | "overview"): Promise<Data> {
