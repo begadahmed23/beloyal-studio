@@ -58,3 +58,18 @@ test("a first sale awards 200 once, including after refund or rejoining under th
     else process.env.BETTER_AUTH_SECRET = before;
   }
 });
+
+test("Rony accepts full Egyptian pastes without truncating an invalid number", () => {
+  const {egyptianPhonePaste} = loadBusiness("phone-digits");
+  for (const value of ["+20 100 123 4567", "00201001234567", "٠١٠٠١٢٣٤٥٦٧", "+٢٠ (٠)١٠٠ ١٢٣ ٤٥٦٧"]) {
+    assert.equal(egyptianPhonePaste(value), "01001234567");
+  }
+  assert.equal(egyptianPhonePaste("010012345678"), null);
+  assert.equal(egyptianPhonePaste("+20 100 123 45678"), null);
+  assert.equal(egyptianPhonePaste("123"), undefined);
+  for (const [path,id] of [["app/join/[slug]/join-form.tsx","customer-phone"],["components/customers/NewCustomerDialog.tsx","new-member-phone"]]) {
+    const field = require("node:fs").readFileSync(path,"utf8").split('id="'+id+'"')[1].split("/>")[0];
+    assert.match(field,/maxLength=\{jordan \? \d+ : 11\}/);
+    assert.match(field,/egyptianPhonePaste/);
+  }
+});

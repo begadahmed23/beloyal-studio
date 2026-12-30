@@ -18,3 +18,11 @@ export function phoneSearch(value: string) {
   if (/^(?:\+|00)/.test(text)) return digits.replace(/^(?:0020|20)0?(?=1\d{2,9}$)/, "0");
   return digits;
 }
+
+// Normalize a complete pasted phone before the browser applies maxLength.
+// Leave short fragments to native cursor/selection handling.
+export function egyptianPhonePaste(raw: string) {
+  const digits = egyptianPhone(raw);
+  if (digits.length < 11) return undefined;
+  return /^01\d{9}$/.test(digits) ? digits : null;
+}

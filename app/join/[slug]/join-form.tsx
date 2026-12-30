@@ -8,7 +8,7 @@ import { ReferralField } from "@/components/hybrid/ReferralField";
 import { Welcome } from "@/components/hybrid/Welcome";
 import type { Rules } from "@/lib/hybrid/rules";
 import { PHARMACY_PROCESSING_CONSENT_TEXT, PHARMACY_WALLET_CONSENT_TEXT, PHARMACY_CONSENT_VERSION } from "@/lib/pharmacy/consent";
-import { egyptianPhone, phoneDigits } from "@/lib/business/phone-digits";
+import { egyptianPhonePaste, phoneDigits } from "@/lib/business/phone-digits";
 import LanguageToggle, { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 import { fireyNashBrand, restaurantCategories } from "@/lib/business/points";
 import type { BusinessType, RestaurantCategory } from "@prisma/client";
@@ -156,7 +156,10 @@ export default function JoinForm({
   }
 
   function handlePhoneChange(value: string) {
-    if (!jordan) return setPhone(rony ? egyptianPhone(value) : phoneDigits(value).slice(0, 11));
+    if (!jordan) {
+      if (rony) setError("");
+      return setPhone(phoneDigits(value).slice(0, 11));
+    }
     setError("");
     const next = jordanInput(value);
     if (next !== null) setPhone(next);
@@ -371,6 +374,12 @@ export default function JoinForm({
               const next = jordanInput(raw);
               if (next !== null) { setPhone(next); setError(""); }
               else setError(arabic ? "أدخل 10 أرقام تبدأ بـ 07، مثل 0791234567" : "Enter 10 digits starting with 07, e.g. 079 123 4567.");
+            } : rony ? event => {
+              const next = egyptianPhonePaste(event.clipboardData.getData("text"));
+              if (next === undefined) return;
+              event.preventDefault();
+              setPhone(next ?? "");
+              setError(next ? "" : arabic ? "اكتبي رقم موبايل من ١١ رقم يبدأ بـ 01." : "Enter 11 digits starting with 01.");
             } : undefined}
             onChange={(event) =>
               handlePhoneChange(event.target.value)
@@ -383,7 +392,7 @@ export default function JoinForm({
             placeholder={jordan?"079 123 4567":oja?"01X XXXX XXXX":"01XXXXXXXXX"}
             required
             minLength={jordan?12:11}
-            maxLength={jordan ? 20 : rony ? 32 : 11}
+            maxLength={jordan ? 20 : 11}
             className={inputClassName}
             style={inputStyle}
           />

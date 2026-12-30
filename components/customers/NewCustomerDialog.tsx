@@ -4,7 +4,7 @@ import { PHARMACY_CONSENT_VERSION } from "@/lib/pharmacy/consent";
 import StaffConsentFields, { noStaffConsent } from "@/components/pharmacy/StaffConsentFields";
 import { ReferralField } from "@/components/hybrid/ReferralField";
 import { referralTarget } from "@/lib/hybrid/referral";
-import { egyptianPhone, phoneDigits } from "@/lib/business/phone-digits";
+import { egyptianPhonePaste, phoneDigits } from "@/lib/business/phone-digits";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 
 import { useRef, useState } from "react";
@@ -382,9 +382,16 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
 
               <Input
                 id="new-member-phone"
+                onPaste={salon ? event => {
+                  const next = egyptianPhonePaste(event.clipboardData.getData("text"));
+                  if (next === undefined) return;
+                  event.preventDefault();
+                  setPhone(next ?? "");
+                  setError(next ? "" : arabic ? "اكتبي رقم موبايل من ١١ رقم يبدأ بـ 01." : "Enter 11 digits starting with 01.");
+                } : undefined}
                 value={jordan ? formatJordanPhone(phone) : phone}
                 onChange={(event) => {
-                  const digits = jordan ? jordanPhone(event.target.value) : salon ? egyptianPhone(event.target.value) : phoneDigits(event.target.value).slice(0,11);
+                  const digits = jordan ? jordanPhone(event.target.value) : phoneDigits(event.target.value).slice(0,11);
                   if (jordan && digits.length > 10) return;
 
                   setPhone(digits);
@@ -397,7 +404,7 @@ export default function NewCustomerDialog({ hybridLocations, onCreated, onDialog
                 required
                 dir="ltr"
                 inputMode="numeric"
-                maxLength={jordan || salon ? 32 : 11}
+                maxLength={jordan ? 32 : 11}
                 placeholder={jordan?"079 123 4567":"01012345678"}
                 autoComplete="tel"
                 disabled={loading}
