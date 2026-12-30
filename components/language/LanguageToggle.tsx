@@ -4,15 +4,13 @@ import { isJordan } from "@/lib/business/jordan";
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { dashboardArabic } from "@/lib/business/dashboard-arabic";
 
-import { customerLanguage, dashboardLanguage } from "./language-store";
+import { customerLanguage, dashboardLanguage, salonLanguage } from "./language-store";
 
 const LanguageStore = createContext(customerLanguage);
 
-export function DashboardLanguageProvider({ children }: { children: React.ReactNode }) {
-  return <LanguageStore.Provider value={dashboardLanguage}>{children}</LanguageStore.Provider>;
+export function DashboardLanguageProvider({ children, salon }: { children: React.ReactNode; salon?: boolean }) {
+  return <LanguageStore.Provider value={salon ? salonLanguage : dashboardLanguage}>{children}</LanguageStore.Provider>;
 }
-
-const serverLanguage = () => false;
 
 const toArabic = (english: string) => dashboardArabic.get(english) ?? english;
 const toEnglish = (english: string) => english;
@@ -129,7 +127,7 @@ const toJordanian = (key: string) => jordanCopy.get(key) ?? toArabic(key);
 export function useBeLoyalLanguage(slug?: string) {
   const jordan = useContext(JordanLanguage) || isJordan(slug);
   const store = useContext(LanguageStore);
-  const arabic = useSyncExternalStore(store.subscribe, store.read, serverLanguage);
+  const arabic = useSyncExternalStore(store.subscribe, store.read, store.serverLanguage);
   return { arabic, jordan, lang: arabic ? "ar" : "en", dir: arabic ? "rtl" : "ltr",
     t: arabic ? (jordan ? toJordanian : toArabic) : toEnglish,
   } as const;

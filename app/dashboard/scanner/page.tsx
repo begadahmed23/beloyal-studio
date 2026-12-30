@@ -331,15 +331,15 @@ playSuccessSound();
     <div className="mx-auto w-full max-w-3xl">
       <div>
         <p className="text-sm opacity-60">
-          Counter scanner
+          {t("Counter scanner")}
         </p>
 
         <h2 className="mt-2 text-3xl font-semibold tracking-tight">{t("Scan")} {t(personLabel)}
         </h2>
 
         <p className="mt-2 max-w-2xl text-sm leading-6 opacity-60">
-          Scan the {personLabel}&apos;s Apple Wallet pass or
-          BeLoyal QR code. {pointsMode ? "Confirm the purchase or reward in the checkout popup." : isBarbershop ? "One confirmed scan records one visit." : "One confirmed scan adds one stamp."}
+          {arabic && pointsMode ? "امسح كود العضوية من الكارت لإضافة نقاط أو استبدال مكافأة." : <>Scan the {personLabel}&apos;s Apple Wallet pass or
+          BeLoyal QR code. {pointsMode ? "Confirm the purchase or reward in the checkout popup." : isBarbershop ? "One confirmed scan records one visit." : "One confirmed scan adds one stamp."}</>}
         </p>
       </div>
 
@@ -386,9 +386,9 @@ playSuccessSound();
                 <h3 className="mt-7 text-2xl font-semibold">{t("Ready to scan")}</h3>
 
                 <p className="mt-3 max-w-md text-sm leading-6 opacity-60">
-                  The USB scanner is active. Ask the
+                  {arabic ? "جهاز المسح جاهز. اطلب من العميل فتح الكارت على الموبايل." : <>The USB scanner is active. Ask the
                   {personLabel} to open their Wallet pass or
-                  tap Show Scan Code.
+                  tap Show Scan Code.</>}
                 </p>
 
                 <div className="mt-8 flex items-center gap-3 rounded-full border px-4 py-2 text-xs font-medium">
@@ -398,12 +398,12 @@ playSuccessSound();
                     <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
                   </span>
 
-                  Waiting for {personLabel}
+                  {arabic ? "في انتظار الكارت" : `Waiting for ${personLabel}`}
                 </div>
               </>
             )}
 
-            {status === "confirm" && <p className="text-sm opacity-60">{pointsMode ? "Complete checkout in the popup." : "Confirm the purchase above to award the stamp."}</p>}
+            {status === "confirm" && <p className="text-sm opacity-60">{pointsMode ? (arabic ? "أكمل العملية في النافذة المفتوحة." : "Complete checkout in the popup.") : "Confirm the purchase above to award the stamp."}</p>}
             {status === "processing" && (
               <>
                 <div className="flex h-24 w-24 items-center justify-center rounded-[28px] border bg-current/[0.04]">
@@ -426,9 +426,9 @@ playSuccessSound();
             {status === "success" && pointsResult && (
               <div role="status">
                 <CheckCircle2 size={54} className="mx-auto text-emerald-500" aria-hidden="true" />
-                <p className="mt-5 text-sm font-medium text-emerald-500">{pointsResult.refunded ? (arabic ? "تم تسجيل الاسترداد" : "Refund recorded") : pointsResult.redeemed ? t("Reward redeemed") : t("Purchase recorded")}</p>
+                <p className="mt-5 text-sm font-medium text-emerald-500">{pointsResult.refunded ? (arabic ? "تم تسجيل الاسترداد" : "Refund recorded") : pointsResult.redeemed ? t("Reward redeemed") : arabic ? `تمت إضافة ${pointsResult.delta} نقطة` : t("Purchase recorded")}</p>
                 <h3 className="mt-2 text-3xl font-semibold">{pointsResult.name}</h3>
-                <p className="mt-3 text-base opacity-65">{pointsResult.balance} {units}</p>
+                <p className="mt-3 text-base opacity-65">{arabic ? "الرصيد الجديد " : "New balance "}<bdi>{pointsResult.balance}</bdi> {units}</p>
               </div>
             )}
             {status === "success" && result && (

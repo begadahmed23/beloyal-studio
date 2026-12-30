@@ -22,7 +22,7 @@ type ActivityKind = "PURCHASE" | "REDEMPTION" | "REFUND";
 type Data = {
   loadedAt?: number; rate: string; locations: Location[]; rewards: Reward[];
   history: { id: string; kind: ActivityKind; amount: string | null; delta: string; createdAt: string; receipt: string | null;
-    rewardName: string | null; actorName: string; location: { name: string }; customer: { name: string } }[];
+    rewardName: string | null; actorName: string; location: { name: string }; customer: { name: string } | null }[];
   totals: { kind: ActivityKind; _count: { _all: number }; _sum: { amount: string | null; delta: string | null } }[];
   analytics?: ComponentProps<typeof PointsAnalytics>["analytics"];
   breakdown?: ComponentProps<typeof PointsAnalytics>["breakdown"];
@@ -207,7 +207,7 @@ export default function PointsDashboard({ view }: { view: "rewards" | "overview"
           {loading && <SkeletonGroup label={copy("Loading activity…", "جارٍ تحميل النشاط…")}><SkeletonRows /></SkeletonGroup>}
           {!loading && !data.history.length && <p className="text-sm text-muted-foreground">{copy("No transactions recorded yet.", "مفيش معاملات مسجلة لسه.")}</p>}
           <ul className="divide-y divide-border">{data.history.slice(0, limit).map(row => <li key={row.id} className="min-w-0 py-3 text-sm">
-            <div className="flex flex-wrap justify-between gap-1"><p className="min-w-0 wrap-anywhere font-semibold">{row.customer.name}</p>
+            <div className="flex flex-wrap justify-between gap-1"><p className="min-w-0 wrap-anywhere font-semibold">{row.customer?.name ?? copy("Deleted customer", "عميل محذوف")}</p>
               <p className="wrap-anywhere font-medium tabular-nums"><bdi>{row.amount ? money.format(Number(row.amount)) : `${row.delta} ${unit}`}</bdi></p></div>
             <p className="mt-1 wrap-anywhere text-xs text-muted-foreground">{row.rewardName ?? (row.kind === "PURCHASE" ? copy("Purchase", "شراء") : row.kind === "REFUND" ? copy("Refund", "استرداد") : copy("Reward", "مكافأة"))} · {row.location.name} · {row.actorName} · {time.format(new Date(row.createdAt))}{row.receipt && ` · ${row.receipt}`}</p>
           </li>)}</ul>

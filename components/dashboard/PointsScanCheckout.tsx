@@ -16,7 +16,14 @@ type CheckoutData = {
   claim?: { rewardId: string; cost: string; expiresAt: string; now: string };
 };
 
-export type PointsScanResult = { name: string; balance: string; redeemed: boolean; refunded?: boolean };
+export type PointsScanResult = { name: string; balance: string; delta: string; redeemed: boolean; refunded?: boolean };
+
+const salonRewards = new Map([
+  ["BRUSHING", "تصفيف الشعر بالسيشوار"],
+  ["HAIR MASK", "ماسك شعر"],
+  ["25% OFFER", "خصم ٢٥٪"],
+  ["EGP1500 SERVICE", "خدمة بقيمة ١٥٠٠ جنيه"],
+]);
 
 export default function PointsScanCheckout({ value, memberId, onCancel, onComplete }: {
   value?: string;
@@ -36,7 +43,9 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
   const salon = cafe.slug === "rony-el-soury";
   const [choice, setChoice] = useState<CheckoutData["rewards"][number] | null>(null);
   const gift = choice?.id ?? "";
-  const [refund, setRefund] = useState(false);
+  const [mode, setMode] = useState<"purchase" | "rewards" | "refund">("purchase");
+  const refund = mode === "refund";
+  const pickingReward = mode === "rewards";
   const [purchaseId, setPurchaseId] = useState("");
   const [reason, setReason] = useState("");
   const [review, setReview] = useState("");
@@ -112,7 +121,7 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
   const rewardId = salon ? gift : data?.claim?.rewardId;
   const selected = rewards.find(item => item.id === rewardId);
   const changed = choice && (!selected || choice.cost !== selected.cost || choice.name !== selected.name);
-  const redeem = Boolean(claimCode || gift);
+  const redeem = Boolean(claimCode || pickingReward);
   const purchase = data?.refundOptions?.find(row => row.id === purchaseId);
   const field = "mt-1 min-h-12 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-base";
   const staleCode = data?.claim && selected && data.claim.cost !== selected.cost;
@@ -151,7 +160,7 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
         return;
       }
       if (!response.ok) throw new Error(result.message);
-      onComplete({ name: member.name, balance: result.balance, redeemed: redeem, refunded: refund });
+      onComplete({ name: member.name, balance: result.balance, delta: result.delta, redeemed: redeem, refunded: refund });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : copy("Checkout failed.", "تعذّر إتمام العملية."));
     } finally {
@@ -160,53 +169,81 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
     }
   }
 
+  const localizedError = salon && arabic && error && /[a-z]/i.test(error)
+    ? (/member not found/i.test(error) ? "العميل غير موجود. حدّث قائمة العملاء."
+      : /balance|price changed/i.test(error) ? "الرصيد أو تكلفة المكافأة اتغيّرت. افتح الكارت تاني."
+      : /insufficient/i.test(error) ? "الرصيد مش كفاية لإتمام العملية."
+      : /24 hours/i.test(error) ? "الاسترداد متاح في نفس الفرع خلال ٢٤ ساعة من الدفع."
+      : /membership QR/i.test(error) ? "امسح كود العضوية الموجود على الكارت."
+      : "تعذّر إتمام العملية. راجع الرصيد قبل المحاولة مرة تانية.")
+    : error;
   const unavailable = data && (!member ? copy("Member not found.", "العضو غير موجود.") :
     !locationId ? copy("No checkout branch is assigned.", "مفيش فرع متعيّن للكاشير.") :
     staleCode ? copy("The price changed. Ask for a fresh reward code.","السعر اتغيّر. اطلب كود مكافأة جديد.") :
     changed ? copy("This reward changed. Check the list and select again.", "المكافأة اتغيّرت. راجع القائمة واختار من جديد.") :
-    redeem && !selected ? copy("This reward is unavailable at this branch.", "المكافأة مش متاحة في الفرع ده.") :
-    redeem && !affordable ? copy("The member’s balance is too low for this reward.", "رصيد العضو مش كفاية للمكافأة.") : "");
+    redeem && !selected && !pickingReward ? copy("This reward is unavailable at this branch.", "المكافأة مش متاحة في الفرع ده.") :
+    redeem && selected && !affordable ? copy("The member’s balance is too low for this reward.", "رصيد العضو مش كفاية للمكافأة.") : "");
   return (
     <PurchaseConfirmation
-      key={refund ? "refund" : "checkout"}
-      onCancel={onCancel} onConfirm={() => undefined} submitting={busy} error={error || (legacyCode && copy("Ask the customer to reopen the reward for a fresh code.", "اطلب من العميل يفتح المكافأة مرة تانية عشان يطلع كود جديد."))
+      key={mode}
+      onCancel={onCancel} onConfirm={() => undefined} submitting={busy} error={localizedError || (legacyCode && copy("Ask the customer to reopen the reward for a fresh code.", "اطلب من العميل يفتح المكافأة مرة تانية عشان يطلع كود جديد."))
         || (claimExpired && copy("The reward code expired. Ask for a fresh code.", "انتهت صلاحية الكود. اطلب من العميل كود جديد."))
         || unavailable || undefined}
       checkout={{
-        title: refund ? copy("Record refund", "تسجيل استرداد") : redeem ? copy("Redeem reward", "استبدال المكافأة") : copy("Record purchase", "تسجيل الشراء"),
-        description: member ? `${member.name} · ${member.pointsBalance} ${unit}` : copy("Checking membership…", "جارٍ التحقق من العضوية…"),
-        action: refund ? (review ? copy("Confirm refund", "تأكيد الاسترداد") : copy("Review refund", "مراجعة الاسترداد")) : recent ? copy("Confirm new order", "تأكيد طلب جديد") : redeem ? copy("Confirm redemption", "تأكيد الاستبدال") : copy("Confirm purchase", "تأكيد الشراء"),
+        title: refund ? copy("Record refund", "تسجيل استرداد") : redeem ? copy("Redeem reward", "استبدال المكافأة") : salon ? copy("Add points", "إضافة نقاط") : copy("Record purchase", "تسجيل الشراء"),
+        description: member ? salon ? <span className="flex flex-wrap items-center justify-between gap-2">
+          <bdi className="font-semibold text-foreground">{member.name}</bdi>
+          <span>{copy("Balance", "الرصيد الحالي")} <bdi>{member.pointsBalance}</bdi> {unit}</span>
+        </span> : `${member.name} · ${member.pointsBalance} ${unit}` : copy("Checking membership…", "جارٍ التحقق من العضوية…"),
+        action: refund ? (review ? copy("Confirm refund", "تأكيد الاسترداد") : copy("Review refund", "مراجعة الاسترداد")) : recent ? copy("Confirm new order", "تأكيد طلب جديد") : redeem ? copy("Confirm redemption", "تأكيد الاستبدال") : salon ? copy("Confirm points", "تأكيد إضافة النقاط") : copy("Confirm purchase", "تأكيد الشراء"),
         unit, refund, requiresAmount: !redeem && !recent && !review && (!refund || !!purchase), allowed: (!refund || !!purchase) && !claimExpired && !!member && !!locationId && (!redeem || !!affordable),
         rate: refund ? undefined : data?.rate, onConfirm: amount => void submit(recent?.amount ?? amount),
         controls: member && <div className="mb-4 space-y-3">
+          {salon && !claimCode && !recent && !review && <div className="flex gap-1 rounded-xl bg-secondary p-1">
+            {(["purchase", "rewards", "refund"] as const).map(option => {
+              if (option === "refund" && !data?.refundOptions?.length) return null;
+              if (option === "rewards" && !rewards.length && !pickingReward) return null;
+              return <button type="button" key={option} disabled={busy} aria-pressed={mode === option}
+                className="min-h-11 flex-1 rounded-lg px-1 text-sm font-semibold aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                onClick={() => {
+                  if (mode === option) return;
+                  setMode(option); setChoice(null); setPurchaseId(""); setReason(""); setError("");
+                }}>
+                {option === "purchase" ? copy("Add points", "إضافة نقاط") : option === "rewards" ? copy("Rewards", "المكافآت") : copy("Refund", "استرداد")}
+              </button>;
+            })}
+          </div>}
           {changed && <button type="button" className="min-h-11 w-full rounded-xl border" disabled={busy}
             onClick={() => { setChoice(null); setError(""); }}>{copy("Clear selection","إلغاء الاختيار")}</button>}
-          {salon && !refund && !recent && !claimCode && rewards.length > 0 && <fieldset disabled={busy} className="space-y-2">
-            <legend className="mb-2 font-semibold">{copy("Salon rewards", "مكافآت الصالون")}</legend>
+          {pickingReward && !rewards.length && <p>{copy("No rewards at this branch.", "مفيش مكافآت في الفرع ده.")}</p>}
+          {pickingReward && rewards.length > 0 && <fieldset disabled={busy} className="min-w-0 space-y-2">
+            <legend className="mb-2 font-semibold">{copy("Choose a reward", "اختار المكافأة")}</legend>
             {rewards.map(item => {
               const locked = Number(item.cost) > Number(member.pointsBalance);
               return <button type="button" key={item.id} disabled={locked} aria-pressed={!changed && gift===item.id}
                 onClick={()=>{setChoice(!changed && gift===item.id ? null : item);setError("")}}
                 className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-[#c89b65] bg-[#fffcf7] px-3 py-2 text-start text-sm text-[#522938] aria-pressed:bg-[#522938] aria-pressed:text-white disabled:opacity-60">
-                <bdi className="wrap-anywhere">{item.name}</bdi>
-                <span>{item.cost} {unit} · {locked ? copy("Locked","غير متاحة") : !changed && gift===item.id ? copy("Cancel","إلغاء") : copy("Redeem","استبدال")}</span>
+                <bdi className="min-w-0 wrap-anywhere">{arabic ? salonRewards.get(item.name.trim().toUpperCase()) ?? item.name : item.name}</bdi>
+                <span className="shrink-0 text-end"><bdi>{item.cost}</bdi> {unit}
+                  <span className="block text-xs">{locked ? copy("Not enough points","النقاط غير كافية") : !changed && gift===item.id ? copy("Selected","تم الاختيار") : copy("Select","اختيار")}</span>
+                </span>
               </button>
             })}
             {selected && !changed && <p role="status" className="text-sm">{copy("Balance after redemption","الرصيد بعد الاستبدال")} · {Number((Number(member.pointsBalance)-Number(selected.cost)).toFixed(6))} {unit}</p>}
           </fieldset>}
-          {data?.refundOptions && !redeem && !recent && !review && (
+          {!salon && data?.refundOptions && !redeem && !recent && !review && (
             <div className="grid grid-cols-2 gap-1 rounded-xl border border-border p-1">
               {[false,true].map(mode => <button key={String(mode)} type="button" aria-pressed={refund === mode}
                 className={`min-h-11 rounded-lg text-sm font-semibold ${mode === refund ? "bg-primary text-primary-foreground" : ""}`}
-                disabled={busy} onClick={() => { setRefund(mode); setError(""); }}>
+                disabled={busy} onClick={() => { setMode(mode ? "refund" : "purchase"); setError(""); }}>
                 {mode ? copy("Refund","استرداد") : copy("Purchase","شراء")}
               </button>)}
             </div>)}
           {refund && data && <>
             <p className="text-sm text-muted-foreground">{data.locations[0]?.name} · {copy("Last 24 hours","آخر ٢٤ ساعة")}</p>
             {review && purchase ? <div className="space-y-2 rounded-xl border border-border p-3 text-sm">
-              <strong>{copy("Refund","استرداد")} {review} EGP</strong>
-              <p>{copy("Original purchase","الشراء الأصلي")} · {purchase.amount} EGP · {new Date(purchase.createdAt).toLocaleString(arabic ? "ar-EG":"en-EG", {timeZone:cafe.timezone})}</p>
+              <strong>{copy("Refund","استرداد")} {review} {copy("EGP","جنيه")}</strong>
+              <p>{copy("Original purchase","الشراء الأصلي")} · {purchase.amount} {copy("EGP","جنيه")} · {new Date(purchase.createdAt).toLocaleString(arabic ? "ar-EG":"en-EG", {timeZone:cafe.timezone})}</p>
               {reason.trim() && <p dir="auto" className="wrap-anywhere">{reason}</p>}
               <p>{copy("This reverses loyalty credit. Return the money separately.", "هيتم خصم النقاط. رجّع الفلوس للعميل بشكل منفصل.")}</p>
               <button type="button" className="min-h-11 font-semibold underline" disabled={busy} onClick={() => { setReview(""); setError(""); }}>{copy("Edit","تعديل")}</button>
@@ -214,10 +251,10 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
               <label className="block text-sm">{copy("Original purchase","الشراء الأصلي")}
                 <select value={purchaseId} required disabled={busy} className={field} onChange={e => { setPurchaseId(e.target.value); setError(""); }}>
                   <option value="">{copy("Choose purchase","اختار عملية الشراء")}</option>
-                  {data.refundOptions.map(row => <option key={row.id} value={row.id}>{row.amount} EGP · {new Date(row.createdAt).toLocaleString(arabic ? "ar-EG":"en-EG",{timeZone:cafe.timezone,month:"short",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"})}</option>)}
+                  {data.refundOptions.map(row => <option key={row.id} value={row.id}>{row.amount} {copy("EGP","جنيه")} · {new Date(row.createdAt).toLocaleString(arabic ? "ar-EG":"en-EG",{timeZone:cafe.timezone,month:"short",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"})}</option>)}
                 </select>
               </label>
-              {purchase && <p className="text-sm font-medium">{copy("Refundable","المتاح للاسترداد")} · {purchase.remaining} EGP</p>}
+              {purchase && <p className="text-sm font-medium">{copy("Refundable","المتاح للاسترداد")} · {purchase.remaining} {copy("EGP","جنيه")}</p>}
               <label className="block text-sm">{copy("Reason (optional)","السبب (اختياري)")}
                 <input dir="auto" disabled={busy} className={field} maxLength={240} value={reason} onChange={e => setReason(e.target.value)}/>
               </label>

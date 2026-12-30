@@ -61,6 +61,7 @@ function DialogContent({
       <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
+        translate={dashboard?.cafe.slug === "rony-el-soury" ? "no" : undefined}
         lang={dashboard ? lang : undefined}
         dir={dashboard ? dir : undefined}
         style={theme ? { ...dashboardThemeVariables(theme), backgroundColor: theme.surface, color: theme.textPrimary, borderColor: theme.border, ...style } : style}

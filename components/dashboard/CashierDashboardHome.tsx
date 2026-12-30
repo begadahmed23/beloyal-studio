@@ -85,7 +85,7 @@ export default function CashierDashboardHome() {
     {
       label: isBarbershop ? t("View clients") : t("View members"),
       helper: cafe.loyaltyMode === "POINTS"
-        ? cafe.slug === "rony-el-soury" ? (arabic ? "امسح كارت العضوية لتسجيل المشتريات أو استبدال المكافآت." : "Scan a membership card to record purchases or redeem rewards.") : t("Record purchases. Scan the timed reward QR to redeem.")
+        ? cafe.slug === "rony-el-soury" ? (arabic ? "ابحث بالاسم أو رقم الموبايل لإضافة نقاط أو استبدال مكافأة." : "Scan a membership card to record purchases or redeem rewards.") : t("Record purchases. Scan the timed reward QR to redeem.")
         : isBarbershop
         ? t("Search clients, record visits, and redeem rewards")
         : t("Search members, add stamps, and redeem rewards"),
@@ -94,14 +94,14 @@ export default function CashierDashboardHome() {
       primary: true,
     },
     {
-      label: "Phone scanner",
-      helper: "Scan a customer QR code using the camera",
+      label: t("Phone scanner"),
+      helper: t("Scan a customer QR code using the camera"),
       href: "/dashboard/scanner/phone",
       icon: ScanLine,
     },
     {
-      label: "USB scanner",
-      helper: "Use the counter scanner",
+      label: t("USB scanner"),
+      helper: arabic ? "استخدم جهاز المسح عند الكاشير" : "Use the counter scanner",
       href: "/dashboard/scanner",
       desktopOnly: true,
       icon: Monitor,

@@ -33,11 +33,12 @@ const actionBase = "inline-flex min-h-11 items-center justify-center gap-2 round
 const action = `${actionBase} hover:bg-secondary`;
 const field = "min-h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 py-2 text-base";
 
-export default function PointsMemberProfile({ selected, onClose, onCheckout, onUpdated }: {
+export default function PointsMemberProfile({ selected, onClose, onCheckout, onUpdated, onDelete }: {
   selected: DirectoryMember;
   onClose: () => void;
   onCheckout: (member: DirectoryMember) => void;
   onUpdated: () => void;
+  onDelete?: (member: DirectoryMember) => void;
 }) {
   const { cafe } = useCafeTheme();
   const { arabic, lang, dir } = useBeLoyalLanguage();
@@ -167,10 +168,11 @@ export default function PointsMemberProfile({ selected, onClose, onCheckout, onU
             </div>)}
           </dl>
           <div className="flex flex-wrap gap-2">
-            <button className={`${actionBase} bg-primary text-primary-foreground hover:bg-primary/90`} type="button" disabled={busy} onClick={() => onCheckout(member)}>{copy("Checkout", "الكاشير")}</button>
+            <button className={`${actionBase} bg-primary text-primary-foreground hover:bg-primary/90`} type="button" disabled={busy} onClick={() => onCheckout(member)}>{onDelete ? copy("Add points", "إضافة نقاط") : copy("Checkout", "الكاشير")}</button>
             <button className={action} type="button" disabled={busy} onClick={() => setEditing(true)}>{copy("Edit member", "تعديل العضو")}</button>
             {member.publicToken && <Link className={action} href={`/card/${encodeURIComponent(member.publicToken)}`} target="_blank" rel="noopener">{copy("Open loyalty card", "افتح كارت الولاء")}</Link>}
             <a className={action} href={`${endpoint}/export?view=customers&customer=${encodeURIComponent(member.id)}`}><Download size={15} aria-hidden="true" />{copy("Download summary", "تحميل الملخص")}</a>
+            {onDelete && member.updatedAt && <button className={`${action} text-red-700`} type="button" disabled={busy} onClick={() => onDelete(member)}>{copy("Delete customer", "حذف العميل")}</button>}
           </div>
           <section aria-label={copy("Member activity", "نشاط العضو")} className="space-y-2">
             <h3 className="flex items-center gap-2 font-semibold"><ReceiptText size={17} aria-hidden="true" />{copy("Recent activity", "آخر النشاط")}</h3>

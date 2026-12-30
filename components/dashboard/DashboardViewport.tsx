@@ -23,6 +23,7 @@ export default function DashboardViewport({
   return (
     <div
       data-dashboard-viewport=""
+      translate={cafe.slug === "rony-el-soury" ? "no" : undefined}
       dir={dir}
       lang={lang}
       className={`flex min-h-dvh min-w-0 flex-col lg:block lg:min-h-screen ${className}`}

@@ -4,12 +4,13 @@ import { MemberCardsSkeleton } from "@/components/dashboard/DashboardSkeletons";
 import { SkeletonGroup, SkeletonRows } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { ChevronRight, Download, Filter, Search, Users } from "lucide-react";
+import DeleteSalonMember from "./DeleteSalonMember";
 import NewCustomerDialog from "./NewCustomerDialog";
 import PointsMemberProfile from "./PointsMemberProfile";
 import PointsScanCheckout from "@/components/dashboard/PointsScanCheckout";
 import { useCafeTheme } from "@/components/theme/CafeThemeProvider";
 import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
-import { fireyNashBrand } from "@/lib/business/points";
+import { fireyNashBrand, normalizePointsInput } from "@/lib/business/points";
 
 export type DirectoryMember = {
   id: string;
@@ -17,6 +18,7 @@ export type DirectoryMember = {
   memberNumber: string;
   pointsBalance: string;
   createdAt: string;
+  updatedAt?: string;
   netSpending?: string;
   purchases?: number;
   lastPurchase?: string | null;
@@ -75,12 +77,20 @@ export default function PointsMemberDirectory({ database = false }: { database?:
   const [revision, setRevision] = useState(0);
   const [selected, setSelected] = useState<DirectoryMember | null>(null);
   const [checkout, setCheckout] = useState<DirectoryMember | null>(null);
+  const salon = cafe.slug === "rony-el-soury";
+  const [deleting, setDeleting] = useState<DirectoryMember | null>(null);
   const [saved, setSaved] = useState("");
   const filterQuery = new URLSearchParams({
-    search: query.trim(), branch,
+    search: salon ? normalizePointsInput(query) : query.trim(), branch,
     ...(database && { birthday: filters.birthday, activity: filters.activity, contact: filters.contact,
       rewardReady: filters.rewardReady ? "1" : "", frequent: filters.frequent ? "1" : "" }),
   }).toString();
+
+  useEffect(() => {
+    if (!salon || !saved) return;
+    const timer = setTimeout(() => setSaved(""), 4500);
+    return () => clearTimeout(timer);
+  }, [saved, salon]);
 
   function updateFilter<K extends keyof typeof initialFilters>(key: K, value: (typeof initialFilters)[K]) {
     setFilters(current => ({ ...current, [key]: value }));
@@ -233,8 +243,10 @@ export default function PointsMemberDirectory({ database = false }: { database?:
                 {database && member.birthday && <span className="mt-1 block text-xs text-muted-foreground">{copy("Birthday", "عيد الميلاد")} · {birthday(member.birthday)}</span>}
                 {admin && <span className="mt-2 block wrap-anywhere text-xs text-muted-foreground">{member.joinLocation?.name ?? copy("No signup branch", "بدون فرع تسجيل")}</span>}
               </button>
-              {!database && <div className="px-4 pb-3">
-                <button type="button" className={`${action} w-full`} onClick={() => setCheckout(member)}>{copy("Checkout", "الكاشير")}</button>
+              {!database && <div className="flex flex-wrap gap-2 px-4 pb-3">
+                <button type="button" className={`${action} flex-1 ${salon ? "bg-primary text-primary-foreground hover:bg-primary/90" : ""}`} onClick={() => setCheckout(member)}>{salon ? copy("Add points", "إضافة نقاط") : copy("Checkout", "الكاشير")}</button>
+                {salon && !admin && member.updatedAt && <button type="button" className="min-h-11 rounded-xl px-3 text-sm font-medium text-red-700 hover:bg-red-50"
+                  onClick={() => setDeleting(member)}>{copy("Delete customer", "حذف العميل")}</button>}
               </div>}
             </li>)}
           </ul>
@@ -245,14 +257,23 @@ export default function PointsMemberDirectory({ database = false }: { database?:
           <button className={action} disabled={page * directory.pageSize >= directory.total} onClick={() => setPage(page + 1)}>{copy("Next", "التالي")}</button>
         </div>}
       </div>
-      {saved && <p role="status" className="text-sm font-medium text-primary">{saved}</p>}
+      {saved && <p role="status" className={salon ? "pointer-events-none fixed start-1/2 top-5 z-50 w-max max-w-[90vw] -translate-x-1/2 rounded-2xl border border-border bg-card px-5 py-4 text-center text-sm font-semibold text-foreground shadow-xl rtl:translate-x-1/2" : "text-sm font-medium text-primary"}>{saved}</p>}
+      {deleting && <DeleteSalonMember member={deleting} onCancel={() => { setDeleting(null); setRevision(n => n + 1); }} onDeleted={() => {
+        setDirectory(current => current && ({ ...current, members: current.members.filter(row => row.id !== deleting.id), total: current.total - 1 }));
+        if (directory?.members.length === 1 && page > 1) setPage(page - 1);
+        setDeleting(null);
+        setRevision(n => n + 1);
+        setSaved(copy("Customer deleted.", "تم حذف العميل."));
+      }} />}
       {selected && admin && <PointsMemberProfile key={selected.id} selected={selected} onClose={() => setSelected(null)}
         onCheckout={member => { setSelected(null); setCheckout(member); }}
+        onDelete={salon ? member => { setSelected(null); setDeleting(member); } : undefined}
         onUpdated={() => setRevision(value => value + 1)} />}
       {checkout && <PointsScanCheckout memberId={checkout.id} onCancel={() => setCheckout(null)} onComplete={result => {
         setCheckout(null);
         setRevision(value => value + 1);
-        setSaved(`${result.redeemed ? copy("Reward redeemed · ","تم استبدال المكافأة · ") : result.refunded ? copy("Refund recorded · ", "تم تسجيل الاسترداد · ") : ""}${result.name} · ${result.balance} ${unit}`);
+        const success = result.redeemed ? copy("Reward redeemed", "تم استبدال المكافأة") : result.refunded ? copy("Refund recorded", "تم تسجيل الاسترداد") : copy(`Added ${result.delta} points`, `تمت إضافة ${result.delta} نقطة`);
+        setSaved(salon ? `${result.name} · ${success} · ${copy("New balance", "الرصيد الجديد")} ${result.balance}` : `${result.redeemed ? copy("Reward redeemed · ","تم استبدال المكافأة · ") : result.refunded ? copy("Refund recorded · ", "تم تسجيل الاسترداد · ") : ""}${result.name} · ${result.balance} ${unit}`);
       }} />}
     </section>
   );

@@ -46,7 +46,7 @@ export async function GET(request: NextRequest) {
           });
           cursor = rows.at(-1)?.id;
           lines = rows.map(row => [
-            csvText(row.id), row.createdAt.toISOString(), csvText(row.customer.memberNumber), csvText(row.customer.name),
+            csvText(row.id), row.createdAt.toISOString(), csvText(row.customer?.memberNumber), csvText(row.customer?.name ?? "Deleted customer"),
             csvText(row.location.name), csvText(row.actorName), row.kind, row.amount?.toFixed(2) ?? "",
             row.delta.toFixed(), row.balanceAfter.toFixed(), csvText(row.receipt), csvText(row.rewardName),
             csvText(row.purchaseId), csvText(row.reason),

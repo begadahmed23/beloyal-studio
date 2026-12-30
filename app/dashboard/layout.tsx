@@ -72,7 +72,7 @@ export default async function DashboardLayout({
   }
 
   return (
-    <DashboardLanguageProvider>
+    <DashboardLanguageProvider salon={cafe.slug === "rony-el-soury"}>
     <CafeThemeProvider
       themeName={theme}
       userRole={authData.isCashier ? "CASHIER" : "CAFE_ADMIN"}

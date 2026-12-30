@@ -1,14 +1,15 @@
 // Each audience has its own persistent preference and in-memory fallback.
-export function createLanguageStore(key: string) {
+export function createLanguageStore(key: string, defaultArabic = false) {
   const event = key + "-change";
   let fallback: boolean | undefined;
 
   function read() {
     if (fallback !== undefined) return fallback;
     try {
-      return window.localStorage.getItem(key) === "ar";
+      const saved = window.localStorage.getItem(key);
+      return saved === null ? defaultArabic : saved === "ar";
     } catch {
-      return false;
+      return defaultArabic;
     }
   }
 
@@ -36,8 +37,9 @@ export function createLanguageStore(key: string) {
     };
   }
 
-  return { read, setArabic, subscribe };
+  return { read, setArabic, subscribe, serverLanguage: () => defaultArabic };
 }
 
 export const customerLanguage = createLanguageStore("beloyal-language");
+export const salonLanguage = createLanguageStore("beloyal-rony-dashboard-language", true);
 export const dashboardLanguage = createLanguageStore("beloyal-dashboard-language");

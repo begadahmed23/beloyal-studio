@@ -46,3 +46,15 @@ test("blocked storage keeps both toggles independent in memory", () => {
   assert.equal(staff.read(), true);
   assert.equal(card.read(), false);
 });
+
+test("Rony opens in Arabic and keeps its own language preference after reload", () => {
+  const window = new EventTarget();
+  const data = new Map([["beloyal-dashboard-language", "en"]]);
+  window.localStorage = { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+  const { salonLanguage, dashboardLanguage } = load(window);
+  assert.equal(salonLanguage.serverLanguage(), true);
+  assert.equal(salonLanguage.read(), true);
+  assert.equal(dashboardLanguage.read(), false);
+  salonLanguage.setArabic(false);
+  assert.equal(load(window).salonLanguage.read(), false);
+});

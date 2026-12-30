@@ -467,7 +467,7 @@ model PointsRewardLocation {
 model PointsTransaction {
   id               String                @id @default(cuid())
   cafeId           String
-  customerId       String
+  customerId       String?
   locationId       String
   actorId          String
   actorName        String
@@ -486,7 +486,7 @@ model PointsTransaction {
   requestHash      String
   createdAt        DateTime              @default(now())
   cafe             Cafe                  @relation(fields: [cafeId], references: [id], onDelete: Restrict)
-  customer         Customer              @relation(fields: [cafeId, customerId], references: [cafeId, id], onDelete: Restrict)
+  customer         Customer?             @relation(fields: [cafeId, customerId], references: [cafeId, id], onDelete: Restrict)
   location         CafeLocation          @relation(fields: [cafeId, locationId], references: [cafeId, id], onDelete: Restrict)
   reward           PointsReward?         @relation(fields: [cafeId, rewardId], references: [cafeId, id], onDelete: Restrict)
   purchase         PointsTransaction?    @relation("PurchaseRefunds", fields: [cafeId, purchaseId], references: [cafeId, id], onDelete: Restrict)

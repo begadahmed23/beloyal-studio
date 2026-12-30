@@ -1,3 +1,7 @@
+import { z } from "zod";
+import { requireActiveCafe } from "@/lib/require-active-cafe";
+import { deleteSalonMember, salonSlug } from "@/lib/business/salon-member";
+import { StoreCapacityError } from "@/lib/business/store-capacity";
 import { isJordan, jordanPhone, validJordanPhone } from "@/lib/business/jordan";
 import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
@@ -219,30 +223,11 @@ export async function DELETE(
   context: RouteContext
 ) {
   try {
-    const authData = await requireAuth(request.headers);
-
-    if (!authData) {
-      return NextResponse.json(
-        { message: "Unauthorized." },
-        { status: 401 }
-      );
-    }
-
-    if (authData.isCashier) {
-      return NextResponse.json(
-        { message: "Only business administrators can manage customer profiles." },
-        { status: 403 }
-      );
-    }
-
-    if (!authData.cafe) {
-      return NextResponse.json(
-        { message: "Business account not found." },
-        { status: 404 }
-      );
-    }
-
-    const cafeId = authData.cafe.id;
+    const access = await requireActiveCafe(request.headers);
+    if (!access.allowed) return NextResponse.json({ message: access.message }, { status: access.status });
+    const { cafe, user } = access.authData;
+    if (!cafe) return NextResponse.json({ message: "Business account not found." }, { status: 404 });
+    const cafeId = cafe.id;
     const { id } = await context.params;
 
     if (!id) {
@@ -250,6 +235,22 @@ export async function DELETE(
         { message: "Member ID is required." },
         { status: 400 }
       );
+    }
+
+    if (cafe.slug === salonSlug && cafe.loyaltyMode === "POINTS" && user.role !== "SUPER_ADMIN") {
+      if (request.headers.get("origin") !== request.nextUrl.origin) {
+        return NextResponse.json({ message: "Invalid request origin." }, { status: 403 });
+      }
+      const confirmation = z.object({
+        memberNumber: z.string().min(1).max(100),
+        updatedAt: z.iso.datetime(),
+      }).strict().safeParse(await request.json().catch(() => null));
+      if (!confirmation.success) return NextResponse.json({ message: "Confirm the member first." }, { status: 400 });
+      await deleteSalonMember(cafeId, { id: user.id, role: user.role }, id, confirmation.data);
+      return NextResponse.json({ success: true });
+    }
+    if (user.role !== "CAFE_ADMIN") {
+      return NextResponse.json({ message: "Administrator access required." }, { status: 403 });
     }
 
     const customer =
@@ -280,6 +281,7 @@ export async function DELETE(
       success: true,
     });
   } catch (error) {
+    if (error instanceof StoreCapacityError) return NextResponse.json({ message: error.message }, { status: error.status });
     console.error("DELETE customer error:", error);
 
     return NextResponse.json(

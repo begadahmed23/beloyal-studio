@@ -458,8 +458,7 @@ function LegacyScanner(){
         </h2>
 
         <p className="mt-2 text-sm leading-6 opacity-60">
-          Point the phone camera at the {personLabel}&apos;s
-          BeLoyal QR code.
+          {arabic ? "وجّه كاميرا الموبايل لكود العضوية على كارت العميل." : `Point the phone camera at the ${personLabel}’s BeLoyal QR code.`}
         </p>
       </div>
 
@@ -501,9 +500,9 @@ function LegacyScanner(){
               {status === "success" && pointsResult && (
                 <div role="status">
                   <CheckCircle2 size={54} className="mx-auto text-emerald-400" aria-hidden="true" />
-                  <p className="mt-5 text-sm font-medium text-emerald-400">{pointsResult.refunded ? (arabic ? "تم تسجيل الاسترداد" : "Refund recorded") : pointsResult.redeemed ? t("Reward redeemed") : t("Purchase recorded")}</p>
+                  <p className="mt-5 text-sm font-medium text-emerald-400">{pointsResult.refunded ? (arabic ? "تم تسجيل الاسترداد" : "Refund recorded") : pointsResult.redeemed ? t("Reward redeemed") : arabic ? `تمت إضافة ${pointsResult.delta} نقطة` : t("Purchase recorded")}</p>
                   <h3 className="mt-2 text-3xl font-semibold">{pointsResult.name}</h3>
-                  <p className="mt-3 text-lg text-white/70">{pointsResult.balance} {units}</p>
+                  <p className="mt-3 text-lg text-white/70">{arabic ? "الرصيد الجديد " : "New balance "}<bdi>{pointsResult.balance}</bdi> {units}</p>
                 </div>
               )}
               {status === "success" && result && (

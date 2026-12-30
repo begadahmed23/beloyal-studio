@@ -59,7 +59,7 @@ type ActivityRow = {
     id: string;
     name: string;
     memberNumber: string;
-  };
+  } | null;
 };
 
 type ResponseData = {
@@ -1102,7 +1102,7 @@ export default function StaffManagementPanel({
                         className={`mt-1 text-xs ${themed ? "" : "text-[#77777E]"}`}
                         style={mutedStyle}
                       >
-                        {row.customer.name} · {row.customer.memberNumber}
+                        {row.customer ? `${row.customer.name} · ${row.customer.memberNumber}` : arabic ? "عميل محذوف" : "Deleted customer"}
                         {row.location && <> · {row.location.name}</>}
                         {row.type === "ADD" && (row.purchaseAmount != null || (cafeTheme?.cafe.slug === "mb-vape" || /loretto/i.test((cafeTheme?.cafe.slug ?? "") + (cafeTheme?.cafe.name ?? "")))) && <span className="ml-2 font-semibold">{row.purchaseAmount == null ? "Amount not recorded" : `${Number(row.purchaseAmount).toLocaleString("en-EG")} ${currency(cafeTheme?.cafe.slug)}`}</span>}
                       </p>

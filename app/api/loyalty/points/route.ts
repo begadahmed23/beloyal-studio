@@ -100,7 +100,7 @@ export async function GET(request: NextRequest) {
     const [members, total] = await Promise.all([
       prisma.customer.findMany({
         where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * take, take,
-        select: { id: true, name: true, memberNumber: true, pointsBalance: true, createdAt: true,
+        select: { id: true, name: true, memberNumber: true, pointsBalance: true, createdAt: true, updatedAt: true,
           ...(admin && { phone: true, birthday: true, joinLocation: { select: { name: true } } }) },
       }),
       prisma.customer.count({ where }),
@@ -121,7 +121,7 @@ export async function GET(request: NextRequest) {
       where: matchedCustomers,
       select: { id: true, memberNumber: true, name: true, pointsBalance: true,
         ...(admin && { birthday: true, joinLocation: { select: { name: true } } }),
-        ...(admin && customerId && !checkout && { phone: true, instagram: true, stamps: true, createdAt: true, publicToken: true }) },
+        ...(admin && customerId && !checkout && { phone: true, instagram: true, stamps: true, createdAt: true, updatedAt: true, publicToken: true }) },
       orderBy: { name: "asc" }, take: 25,
     }) : [],
     admin && !checkout && !rewardsOnly ? prisma.pointsTransaction.findMany({
@@ -229,7 +229,7 @@ export async function POST(request: NextRequest) {
     if (transaction.success) {
       const result = await recordPointsEntry(cafeId, { id: user.id, role: admin ? "CAFE_ADMIN" : "CASHIER" }, transaction.data);
       if (!result.replay) scheduleWalletUpdate(transaction.data.customerId, transaction.data.kind === "REDEMPTION" ? "redemption" : "balance");
-      return json({ balance: result.balance, id: result.entry.id, replay: result.replay });
+      return json({ balance: result.balance, delta: result.entry.delta, id: result.entry.id, replay: result.replay });
     }
     if (!admin) return json({ message: "Enter valid transaction details." }, 400);
     const parsed = adminInput.safeParse(body);
