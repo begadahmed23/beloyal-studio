@@ -653,7 +653,7 @@ export default function JoinForm({
       {club && <Welcome name={cafeName} {...club} arabic={arabic}/>}
       {oja ? <div className="oja-start">
         <button type="button" onClick={()=>{changeMode("join");modal.current?.showModal()}}>
-          {step ? (arabic?(standardSteps?"كمّل التسجيل":"كمّلي التسجيل"):"Continue signup") : rony ? (arabic ? "احصلي على كارتك" : "Get my card") : barberCopy ? (arabic ? jordan ? "سجّل هلا" : "سجّل دلوقتي" : "Get my card") : t("Create a card")} <ArrowRight size={19} className="rtl:rotate-180"/>
+          {step ? (arabic?(standardSteps?"كمّل التسجيل":"كمّلي التسجيل"):"Continue signup") : rony ? (arabic ? "احصلي على كارتك" : "Get my card") : barberCopy ? (arabic ? cafeSlug === "cut-n-shave" ? "سجل هنا" : jordan ? "سجّل هلا" : "سجّل دلوقتي" : "Get my card") : t("Create a card")} <ArrowRight size={19} className="rtl:rotate-180"/>
         </button>
         <button type="button" onClick={()=>{changeMode("recover");modal.current?.showModal()}}>{barberCopy ? (arabic ? jordan ? "عندي بطاقة" : "عندي كارت" : "I already have a card") : t("I have a card")}</button>
       </div> : <div
