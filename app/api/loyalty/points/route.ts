@@ -63,7 +63,7 @@ export async function GET(request: NextRequest) {
   const checkout = request.nextUrl.searchParams.get("checkout") === "1";
   const rewardsOnly = request.nextUrl.searchParams.get("view") === "rewards";
   const claimCode = checkout ? request.headers.get("x-reward-code") : null;
-  if (claimCode && cafe.slug === "rony-el-soury") return json({ message: "Scan the membership QR instead." }, 400);
+  if (claimCode && (cafe.slug === "rony-el-soury" || cafe.slug === "point")) return json({ message: "Scan the membership QR instead." }, 400);
   const claim = claimCode && loyaltyTokenPattern.test(claimCode)
     ? await prisma.pointsRewardClaim.findFirst({
         where: { code: claimCode, cafeId },

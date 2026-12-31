@@ -27,7 +27,7 @@ function dispatchStatus(campaign: WalletCampaign, count: ReturnType<typeof total
   if (!count.accepted) return count.failed ? "Dispatch failed" : "No notifications dispatched";
   return count.failed || count.skipped || count.partial ? "Partially accepted" : "Accepted by Wallet";
 }
-export default function WalletCampaigns({ cashier=false, birthday="", salon=false, louran=false, hybridMode=false,businesses, initialCafeId, studio = false, branded = false, businessCanSend = false, pointsMode = false, pharmacyMode = false }: { cashier?:boolean; birthday?:string; salon?:boolean; louran?:boolean; hybridMode?:boolean; businesses: Business[]; initialCafeId: string; studio?: boolean; branded?: boolean; businessCanSend?: boolean; pointsMode?: boolean; pharmacyMode?: boolean }) {
+export default function WalletCampaigns({ carService=false, cashier=false, birthday="", salon=false, louran=false, hybridMode=false,businesses, initialCafeId, studio = false, branded = false, businessCanSend = false, pointsMode = false, pharmacyMode = false }: { carService?:boolean; cashier?:boolean; birthday?:string; salon?:boolean; louran?:boolean; hybridMode?:boolean; businesses: Business[]; initialCafeId: string; studio?: boolean; branded?: boolean; businessCanSend?: boolean; pointsMode?: boolean; pharmacyMode?: boolean }) {
   const { t, arabic } = useBeLoyalLanguage();
   const [panel, setPanel] = useState(pharmacyMode && branded && !studio ? "auto" : "send");
   const split = branded && !studio;
@@ -186,7 +186,7 @@ export default function WalletCampaigns({ cashier=false, birthday="", salon=fals
         <SlidingSelection
           value={segment}
           indicatorColor="var(--wallet-accent,#18181b)"
-          className={`grid min-w-0 ${hybridMode ? "grid-cols-2" : "grid-cols-1 min-[380px]:grid-cols-2"} gap-1 lg:grid-cols-3 rounded-2xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-raised,#f4f4f5)] p-1`}
+          className={`grid min-w-0 ${hybridMode ? "grid-cols-2" : "grid-cols-1 min-[380px]:grid-cols-2"} gap-1 ${carService ? "xl:grid-cols-4" : "lg:grid-cols-3"} rounded-2xl border border-[var(--wallet-border,#e4e4e7)] bg-[var(--wallet-raised,#f4f4f5)] p-1`}
           role="group"
           aria-label={t("Campaign audience filters")}
         >
@@ -254,6 +254,7 @@ export default function WalletCampaigns({ cashier=false, birthday="", salon=fals
           </>}
           {pointsMode && [
             [arabic ? "تذكير بالرصيد" : "Balance reminder", arabic ? `افتح كارت ${business} وشوف رصيدك والمكافآت المتاحة.` : `Open your ${business} card to check your balance and explore rewards.`],
+            carService ? [arabic ? "الصيانة الجاية" : "Next service", arabic ? `ورّي الكاشير كارتك في زيارة الصيانة الجاية في ${business} عشان تجمع نقاط.` : `Show your card at your next service at ${business} to earn points.`] :
             salon ? [arabic ? "الزيارة الجاية" : "Next visit", arabic ? `ورّينا كارتك في زيارتك الجاية في ${business} عشان تجمعي نقاط.` : `Show your card at reception on your next visit to ${business} to earn points.`] : [arabic ? "الطلب القادم" : "Next order", arabic ? `ورّي الكاشير كارتك مع طلبك الجاي في ${business} عشان تزود رصيدك.` : `Show your card when you order at ${business} to earn points on your next purchase.`],
           ].map(([label, text]) => <button key={label} className={secondary} disabled={!!busy} onClick={() => { setMessage(text.slice(0, 180)); resetReview(); }}>{label}</button>)}
           {segment === "reward_ready" && data && <button className={secondary} disabled={!!busy} onClick={() => { setMessage((hybridMode ? (arabic?"عندك مكافأة متاحة! راجعي الكارت واسألي الاستقبال عن شروط استخدامها.":"You have a reward available. Check your card and ask reception about redemption conditions.") : pointsMode ? (arabic ? `عندك مكافأة متاحة في ${business}! افتح كارتك واختار مكافأتك.` : `You have a reward available at ${business}! Open your card to choose it.`) : arabic ? `مكافأتك جاهزة: ${data.cafe.rewardName}! عدّي على ${business} عشان تستلمها.` : `Your reward is ready: ${data.cafe.rewardName}! Visit ${business} to redeem it.`).slice(0, 180)); resetReview(); }}><Gift size={15}/>{" " + t("Reward reminder")}</button>}<button className={secondary} disabled={!!busy} onClick={() => { setMessage((arabic ? `وحشتنا! كارت الولاء بتاع ${business} جاهز لزيارتك الجاية.` : `We miss you! Your ${business} loyalty card is ready for your next visit.`).slice(0, 180)); resetReview(); }}><Clock3 size={15}/>{" " + t("Welcome back")}</button></div>
@@ -326,7 +327,7 @@ export default function WalletCampaigns({ cashier=false, birthday="", salon=fals
       </DialogContent>
     </Dialog>
     </>}
-    {!cashier && !hybridMode && !pharmacy && <div hidden={split && panel !== "nearby" && panel !== "auto"}><WalletNotificationSettings salon={salon} section={split ? panel : undefined} key={cafeId} cafeId={cafeId} manageLocation={studio} editNearbyMessages={!studio} pointsMode={pointsMode} /></div>}
+    {!cashier && !hybridMode && !pharmacy && <div hidden={split && panel !== "nearby" && panel !== "auto"}><WalletNotificationSettings carService={carService} salon={salon} section={split ? panel : undefined} key={cafeId} cafeId={cafeId} manageLocation={studio} editNearbyMessages={!studio} pointsMode={pointsMode} /></div>}
     <section hidden={split && panel !== "history"} className="mt-7">
       <h2 className="flex items-center gap-2 text-lg font-semibold"><Bell size={18} aria-hidden="true" /> {t("Message history")}</h2>
       <p className="mt-2 text-xs text-[var(--wallet-muted,#71717a)]">{t("See your last 10 sends from the past 30 days.")}</p>

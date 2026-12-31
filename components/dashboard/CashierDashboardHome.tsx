@@ -85,7 +85,8 @@ export default function CashierDashboardHome({ birthdays }: { birthdays?: React.
     {
       label: isBarbershop ? t("View clients") : t("View members"),
       helper: cafe.loyaltyMode === "POINTS"
-        ? cafe.slug === "rony-el-soury" ? (arabic ? "ابحث بالاسم أو رقم الموبايل لإضافة نقاط أو استبدال مكافأة." : "Scan a membership card to record purchases or redeem rewards.") : t("Record purchases. Scan the timed reward QR to redeem.")
+        ? cafe.slug === "point" ? (arabic ? "امسح كود العضوية أو ابحث بالاسم أو رقم الموبايل لتسجيل خدمة أو استبدال مكافأة." : "Scan the membership QR or search by name or phone to record a service or redeem a reward.")
+        : cafe.slug === "rony-el-soury" ? (arabic ? "ابحث بالاسم أو رقم الموبايل لإضافة نقاط أو استبدال مكافأة." : "Scan a membership card to record purchases or redeem rewards.") : t("Record purchases. Scan the timed reward QR to redeem.")
         : isBarbershop
         ? t("Search clients, record visits, and redeem rewards")
         : t("Search members, add stamps, and redeem rewards"),

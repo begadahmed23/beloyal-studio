@@ -479,13 +479,18 @@ export async function POST(
     const salon = slug === "rony-el-soury" && cafe.loyaltyMode === "POINTS";
     const referral = validationResult.data.referral;
     const locationId = validationResult.data.locationId;
-    const joinLocation = locationId
+    let joinLocation = locationId
       ? await prisma.cafeLocation.findUnique({
           where: { cafeId_id: { cafeId: cafe.id, id: locationId }, archivedAt: null },
           select: { id: true },
         })
       : null;
 
+    if (slug === "point" && !joinLocation) {
+      const active = await prisma.cafeLocation.findMany({where:{cafeId:cafe.id,archivedAt:null},select:{id:true},take:2});
+      if (active.length === 1) joinLocation = active[0];
+      else return jsonResponse({error:"Scan the QR code at your branch."},400);
+    }
     const enrollment = pharmacyWalletEnrollmentEnabled({ ...cafe, slug }) ? createWalletEnrollment() : null;
     for (let attempt = 0; attempt < 5; attempt += 1) {
       try {

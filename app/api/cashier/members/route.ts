@@ -200,7 +200,12 @@ export async function GET(request: NextRequest) {
             cafeId: authData.cafeId,
           },
         }),
-        prisma.customer.count({
+        cafe.slug === "point" ? prisma.$queryRaw<{total:number}[]>`
+          SELECT count(*)::int AS total FROM "Customer"
+          WHERE "cafeId" = ${authData.cafeId}
+          AND ("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${timeZone})::date =
+              (CURRENT_TIMESTAMP AT TIME ZONE ${timeZone})::date
+        `.then(rows => rows[0].total) : prisma.customer.count({
           where: {
             cafeId: authData.cafeId,
             createdAt: {

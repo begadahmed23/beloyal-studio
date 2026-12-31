@@ -191,7 +191,7 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
   return (
     <PurchaseConfirmation
       key={mode}
-      onCancel={onCancel} onConfirm={() => undefined} submitting={busy} error={localizedError || (legacyCode && copy("Ask the customer to reopen the reward for a fresh code.", "اطلب من العميل يفتح المكافأة مرة تانية عشان يطلع كود جديد."))
+      onCancel={onCancel} onConfirm={() => undefined} submitting={busy} error={localizedError || (legacyCode && salon && copy("Scan the membership QR instead.","امسح كود العضوية الموجود على الكارت.")) || (legacyCode && copy("Ask the customer to reopen the reward for a fresh code.", "اطلب من العميل يفتح المكافأة مرة تانية عشان يطلع كود جديد."))
         || (claimExpired && copy("The reward code expired. Ask for a fresh code.", "انتهت صلاحية الكود. اطلب من العميل كود جديد."))
         || unavailable || undefined}
       checkout={{
@@ -241,8 +241,10 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
               const locked = Number(item.cost) > Number(member.pointsBalance);
               return <button type="button" key={item.id} disabled={locked} aria-pressed={!changed && gift===item.id}
                 onClick={()=>{setChoice(!changed && gift===item.id ? null : item);setError("")}}
-                className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-[#c89b65] bg-[#fffcf7] px-3 py-2 text-start text-sm text-[#522938] aria-pressed:bg-[#522938] aria-pressed:text-white disabled:opacity-60">
-                <bdi className="min-w-0 wrap-anywhere">{arabic ? salonRewards.get(item.name.trim().toUpperCase()) ?? item.name : item.name}</bdi>
+                className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-start text-sm disabled:opacity-60 ${cafe.slug === "rony-el-soury"
+                  ? "border-[#c89b65] bg-[#fffcf7] text-[#522938] aria-pressed:bg-[#522938] aria-pressed:text-white"
+                  : "border-border bg-card text-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground"}`}>
+                <bdi className="min-w-0 wrap-anywhere">{arabic && cafe.slug === "rony-el-soury" ? salonRewards.get(item.name.trim().toUpperCase()) ?? item.name : item.name}</bdi>
                 <span className="shrink-0 text-end"><bdi>{item.cost}</bdi> {unit}
                   <span className="block text-xs">{locked ? copy("Not enough points","النقاط غير كافية") : !changed && gift===item.id ? copy("Selected","تم الاختيار") : copy("Select","اختيار")}</span>
                 </span>

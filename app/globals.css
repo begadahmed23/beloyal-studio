@@ -540,8 +540,8 @@ main[data-rony] .oja-modal .oja-step:has([data-salon-referral]) {
 
 [data-point] :is(button,a).bg-primary:not(:disabled):is(:hover,:focus-visible),
 body:has([data-point]) [role=dialog] button.bg-primary:not(:disabled):is(:hover,:focus-visible) {
-  background-color: #ffdc42 !important;
-  color: #090a0b !important;
+  background-color: var(--primary) !important;
+  color: var(--primary-foreground) !important;
   opacity: 1 !important;
 }
 

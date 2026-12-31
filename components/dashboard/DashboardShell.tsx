@@ -36,6 +36,8 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   let mark: ReactNode;
   if (isMbVape(cafe)) {
     mark = <MbVapeLogo className="h-10 w-11 shrink-0 border border-black/10 p-1" />;
+  } else if (cafe.slug === "point") {
+    mark = <Image unoptimized src="/brands/point/apple-icon.png" alt="" width={40} height={40} className="size-10 shrink-0 rounded-xl" />;
   } else if (cafe.slug === fireyNashBrand.slug) {
     mark = <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-border bg-secondary">
       <Image src={fireyNashBrand.flame} alt="" width={13} height={23} />

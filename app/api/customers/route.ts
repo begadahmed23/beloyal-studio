@@ -577,11 +577,12 @@ export async function POST(
     }
     const hybridStore = hybrid ? await import("@/lib/hybrid/store") : null;
     if (hybridStore && !hybridStore.enabled(cafe.slug)) return jsonResponse({ message: "Hybrid enrollment is unavailable." }, 403);
-    const locations = hybrid ? await prisma.cafeLocation.findMany({
+    const point = cafe?.slug === "point" && cafe.loyaltyMode === "POINTS";
+    const locations = hybrid || point ? await prisma.cafeLocation.findMany({
       where: { cafeId, archivedAt: null }, select: { id: true },
     }) : [];
-    const joinLocationId = hybrid ? (user.role === "CASHIER" ? user.cashierLocationId : hybridLocationId || (locations.length === 1 ? locations[0].id : null)) : null;
-    if (hybrid && ((user.role === "CASHIER" && hybridLocationId && hybridLocationId !== joinLocationId) ||
+    const joinLocationId = hybrid || point ? (user.role === "CASHIER" ? user.cashierLocationId : hybridLocationId || (locations.length === 1 ? locations[0].id : null)) : null;
+    if ((hybrid || point) && ((user.role === "CASHIER" && hybridLocationId && hybridLocationId !== joinLocationId) ||
       (joinLocationId && !locations.some(location => location.id === joinLocationId)) ||
       (!joinLocationId && (user.role === "CASHIER" || locations.length > 1)))) {
       return jsonResponse({ message: "Select an active branch assigned to this business." }, 400);
@@ -723,7 +724,7 @@ export async function POST(
         const createCustomer = (db: Prisma.TransactionClient) => db.customer.create({
             data: {
               cafeId,
-              ...(hybrid && { joinLocationId }),
+              ...((hybrid || point) && { joinLocationId }),
 
               memberNumber:
                 generateMemberNumber(),
