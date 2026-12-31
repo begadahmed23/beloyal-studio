@@ -949,7 +949,7 @@ test("POINT branded header and P notification icon ship at every Apple scale", a
   const pass=JSON.parse(strFromU8(zip["pass.json"]));
   assert.equal(pass.organizationName,"POINT CAR SERVICE");
   assert.equal(pass.storeCard.headerFields[0].label,"POINTS");
-  for(const [name,w,h] of [["logo",159,32],["icon",29,29]]){
+  for(const [name,w,h] of [["logo",160,36],["icon",29,29]]){
     for(const scale of [1,2,3]){
       const file=zip[name+(scale===1?"":"@"+scale+"x")+".png"];
       const meta=await sharp(file).metadata();

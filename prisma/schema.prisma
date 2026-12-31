@@ -493,6 +493,7 @@ model PointsTransaction {
   amount           Decimal?              @db.Decimal(12, 2)
   pointsPerHundred Decimal?              @db.Decimal(10, 4)
   receipt          String?
+  serviceDetails   String?
   rewardId         String?
   rewardName       String?
   rewardSnapshot   Json?

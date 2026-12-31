@@ -27,7 +27,7 @@ type Entry = z.infer<typeof pointsEntrySchema>;
 type Actor = { id: string; role: "CAFE_ADMIN" | "CASHIER" };
 
 export class RecentPurchaseError extends StoreCapacityError {
-  constructor(readonly purchaseId: string, readonly points: string) {
+  constructor(readonly purchaseId: string, readonly points: string, readonly previousAmount?: string) {
     super("A matching purchase was recorded in the last two minutes. Is this a new order?", 409);
   }
 }
@@ -61,24 +61,32 @@ export function recordPointsEntry(cafeId: string, actor: Actor, entry: Entry) {
     }
     if (!location) throw new StoreCapacityError("Choose an active branch.", 400);
 
-    const details: Pick<Prisma.PointsTransactionUncheckedCreateInput, "receipt" | "amount" | "pointsPerHundred" | "rewardId" | "rewardName" | "rewardSnapshot" | "purchaseId" | "reason"> = {};
+    const details: Pick<Prisma.PointsTransactionUncheckedCreateInput, "serviceDetails" | "amount" | "pointsPerHundred" | "rewardId" | "rewardName" | "rewardSnapshot" | "purchaseId" | "reason"> = {};
     let delta: Prisma.Decimal;
 
     if (entry.kind === "PURCHASE") {
       if (cafe.slug === "point") {
         if (!entry.service) throw new StoreCapacityError("Enter the service performed.", 400);
         const car = await tx.vehicleRecord.findFirst({where:{cafeId,customerId:entry.customerId},orderBy:{createdAt:"desc"}});
-        details.receipt = [entry.service, car?.model, car?.plate].filter(Boolean).join(" · ");
+        details.serviceDetails = [entry.service, car?.model, car?.plate].filter(Boolean).join(" · ");
       }
       // The business lock serializes checkouts. Only acknowledge the exact purchase shown.
       const recent = await tx.pointsTransaction.findFirst({
         where: { cafeId, customerId: entry.customerId, locationId: entry.locationId,
-          kind: "PURCHASE", amount: entry.amount, createdAt: { gt: new Date(Date.now() - 120_000) } },
+          kind: "PURCHASE",
+          ...(details.serviceDetails ? {
+            OR: [
+              { amount: entry.amount, createdAt: { gt: new Date(Date.now() - 120_000) } },
+              // Earlier POINT visits used receipt for the service and car snapshot.
+              { createdAt: { gt: new Date(Date.now() - 86_400_000) },
+                OR: [{serviceDetails:details.serviceDetails}, {receipt:details.serviceDetails}] },
+            ],
+          } : {amount: entry.amount, createdAt:{gt:new Date(Date.now()-120_000)}}) },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        select: { id: true, delta: true },
+        select: { id: true, delta: true, amount:true },
       });
       if (recent && recent.id !== entry.confirmPurchaseId) {
-        throw new RecentPurchaseError(recent.id, recent.delta.toFixed());
+        throw new RecentPurchaseError(recent.id, recent.delta.toFixed(), recent.amount?.toString());
       }
       details.amount = entry.amount;
       details.pointsPerHundred = cafe.pointsPerHundred;

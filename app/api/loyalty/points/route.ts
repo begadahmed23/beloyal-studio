@@ -126,7 +126,7 @@ export async function GET(request: NextRequest) {
     }) : [],
     admin && !checkout && !rewardsOnly ? prisma.pointsTransaction.findMany({
       where: { cafeId, ...(customerId && { customerId }) }, orderBy: { createdAt: "desc" }, take: 80,
-      select: { id: true, kind: true, amount: true, delta: true, rewardName: true, receipt: true,
+      select: { id: true, kind: true, amount: true, delta: true, rewardName: true, receipt: true, serviceDetails:true,
         actorName: true, createdAt: true, balanceAfter: true, customerId: true,
         location: { select: { name: true } }, customer: { select: { name: true } } },
     }) : [],
@@ -188,12 +188,14 @@ export async function GET(request: NextRequest) {
   const visits = carMember && checkout ? await prisma.pointsTransaction.findMany({
     where:{cafeId,customerId:carMember.id,locationId:{in:locations.map(l=>l.id)}},
     orderBy:{createdAt:"desc"},take:80,
-    select:{id:true,createdAt:true,amount:true,receipt:true,kind:true,rewardName:true,delta:true,actorName:true}
+    select:{id:true,createdAt:true,amount:true,receipt:true,serviceDetails:true,kind:true,rewardName:true,delta:true,actorName:true}
   }) : undefined;
-  return json({ vehicle, visits, rate: cafe.pointsPerHundred, locations, rewards, refundOptions,
+  const withService = <T extends {serviceDetails:string|null;receipt:string|null}>(row:T) =>
+    ({...row,receipt:row.serviceDetails ?? row.receipt});
+  return json({ vehicle, visits:visits?.map(withService), rate: cafe.pointsPerHundred, locations, rewards, refundOptions,
     claim: claim ? { rewardId: claim.rewardId, cost: claim.cost, expiresAt: claim.expiresAt, now: new Date() } : undefined,
     members: wallet ? members.map(member => ({ ...member, wallet })) : members,
-    history, totals, analytics: analytics?.[0], ...(analytics && { breakdown: { daily, branches, popular } }) });
+    history:history.map(withService), totals, analytics: analytics?.[0], ...(analytics && { breakdown: { daily, branches, popular } }) });
 }
 
 async function getWalletStatus(customerId: string, slug: string) {
@@ -319,7 +321,7 @@ export async function POST(request: NextRequest) {
     return json({ ok: true });
   } catch (error) {
     if (error instanceof RecentPurchaseError) {
-      return json({ message: error.message, recentPurchaseId: error.purchaseId, points: error.points }, 409);
+      return json({ message: error.message, recentPurchaseId: error.purchaseId, points: error.points, previousAmount:error.previousAmount }, 409);
     }
     if (error instanceof StoreCapacityError) return json({ message: error.message }, error.status);
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

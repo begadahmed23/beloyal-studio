@@ -44,7 +44,7 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
   const [dirty,setDirty] = useState(false);
   const [branch, setBranch] = useState("");
   const [claimExpired, setClaimExpired] = useState(false);
-  const [recent, setRecent] = useState<{ id: string; amount: string; points: string } | null>(null);
+  const [recent, setRecent] = useState<{ id: string; amount: string; points: string; previousAmount?: string } | null>(null);
   const salon = (cafe.slug === "rony-el-soury" || cafe.slug === "point");
   const [choice, setChoice] = useState<CheckoutData["rewards"][number] | null>(null);
   const gift = choice?.id ?? "";
@@ -161,7 +161,7 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
       });
       const result = await response.json();
       if (!redeem && response.status === 409 && result.recentPurchaseId) {
-        setRecent({ id: result.recentPurchaseId, amount, points: result.points });
+        setRecent({ id: result.recentPurchaseId, amount, points: result.points, previousAmount:result.previousAmount });
         return;
       }
       if (!response.ok) throw new Error(result.message);
@@ -200,11 +200,12 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
           <bdi className="font-semibold text-foreground">{member.name}</bdi>
           <span>{copy("Balance", "الرصيد الحالي")} <bdi>{member.pointsBalance}</bdi> {unit}</span>
         </span> : `${member.name} · ${member.pointsBalance} ${unit}` : copy("Checking membership…", "جارٍ التحقق من العضوية…"),
-        action: refund ? (review ? copy("Confirm refund", "تأكيد الاسترداد") : copy("Review refund", "مراجعة الاسترداد")) : recent ? copy("Confirm new order", "تأكيد طلب جديد") : redeem ? copy("Confirm redemption", "تأكيد الاستبدال") : salon ? copy("Confirm points", "تأكيد إضافة النقاط") : copy("Confirm purchase", "تأكيد الشراء"),
+        action: refund ? (review ? copy("Confirm refund", "تأكيد الاسترداد") : copy("Review refund", "مراجعة الاسترداد")) : recent ? (cafe.slug==="point" ? copy("Yes, record payment","أيوه، سجّل الدفعة") : copy("Confirm new order", "تأكيد طلب جديد")) : redeem ? copy("Confirm redemption", "تأكيد الاستبدال") : salon ? copy("Confirm points", "تأكيد إضافة النقاط") : copy("Confirm purchase", "تأكيد الشراء"),
+        cancelLabel: recent && cafe.slug==="point" ? copy("No, cancel","لا، إلغاء") : undefined,
         unit, refund, requiresAmount: !redeem && !recent && !review && (!refund || !!purchase), allowed: !dirty && (cafe.slug!=="point" || redeem || refund || !!service.trim()) && (!refund || !!purchase) && !claimExpired && !!member && !!locationId && (!redeem || !!affordable),
         rate: refund ? undefined : data?.rate, onConfirm: amount => void submit(recent?.amount ?? amount),
         controls: member && <div className="mb-4 space-y-3">
-          {cafe.slug==="point" && data && <>
+          {cafe.slug==="point" && data && !recent && <>
             <VehicleFields key={member.id} id={member.id} initial={data.vehicle} arabic={arabic} onDirty={setDirty} disabled={busy}/>
             {!!data.visits?.length && <details open className="rounded-xl border p-3 text-sm">
               <summary className="cursor-pointer font-semibold">{copy("Recent activity","آخر العمليات")}</summary>
@@ -285,7 +286,10 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
           </label>}
           {claimCode && selected && <p className="wrap-anywhere rounded-xl border border-border px-3 py-2 font-semibold">{selected.name} · {selected.cost} {unit}</p>}
           {recent && <p role="alert" className="rounded-xl border border-amber-500/60 bg-amber-500/10 p-3 text-sm font-medium">
-            {copy(
+            {cafe.slug==="point" ? copy(
+              `A similar payment of ${recent.previousAmount ?? recent.amount} EGP was recorded in the last 24 hours. Is ${recent.amount} EGP for ${service.trim()} a separate payment?`,
+              `اتسجلت دفعة مشابهة بقيمة ${recent.previousAmount ?? recent.amount} جنيه خلال آخر ٢٤ ساعة. هل مبلغ ${recent.amount} جنيه مقابل ${service.trim()} دفعة جديدة؟`
+            ) : copy(
               `This customer already received ${recent.points} ${unit} for a ${recent.amount} EGP purchase here in the last two minutes. Is this a new order?`,
               `العميل أخد ${recent.points} ${unit} على طلب بـ ${recent.amount} جنيه في نفس الفرع خلال آخر دقيقتين. ده طلب جديد؟`,
             )}

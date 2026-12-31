@@ -16,7 +16,7 @@ type Props = {
   onCancel: () => void;
   submitting?: boolean;
   error?: string;
-  checkout?: { title: string; description: ReactNode; action: string; unit: string;
+  checkout?: { cancelLabel?:string; title: string; description: ReactNode; action: string; unit: string;
     refund?: boolean; requiresAmount: boolean; allowed: boolean; rate?: string; onConfirm: (amount: string) => void; controls: ReactNode };
 };
 
@@ -80,7 +80,7 @@ export default function PurchaseConfirmation({ onConfirm, onCancel, submitting =
           </>}
           {error && <p role="alert" className="mt-2 text-sm text-destructive">{t(error)}</p>}
           <div className={salon ? "mt-5 flex flex-row-reverse gap-2" : "mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end"}>
-            <button type="button" disabled={submitting} onClick={onCancel} className="min-h-11 rounded-xl border border-border px-4 text-sm font-medium">{t("Cancel")}</button>
+            <button type="button" disabled={submitting} onClick={onCancel} className="min-h-11 rounded-xl border border-border px-4 text-sm font-medium">{checkout?.cancelLabel ?? t("Cancel")}</button>
             <ActionButton type="submit" pending={submitting} disabled={!valid || !paired || !validMedication || checkout?.allowed === false} icon={checkout ? <Check size={16} /> : <Stamp size={16} />}
               className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50 ${salon ? "flex-1" : ""}`}>
               {checkout?.action ?? t(!cafe.spendingTrackingEnabled ? "Save visit & add stamp" : isBarber ? (normalized ? "Confirm & record visit" : "Record visit without amount") : (normalized ? "Confirm & add stamp" : "Add stamp without amount"))}

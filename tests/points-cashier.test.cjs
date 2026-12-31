@@ -48,7 +48,9 @@ function fixture(slug = "shop") {
         row.customerId === where.customerId && row.cafeId === where.cafeId) : entries.findLast(row =>
         row.cafeId === where.cafeId && row.customerId === where.customerId &&
         row.locationId === where.locationId && row.kind === where.kind &&
-        Number(row.amount) === Number(where.amount) && row.createdAt > where.createdAt.gt),
+        (where.OR ?? [where]).some(match=>row.createdAt>match.createdAt.gt && (match.OR
+          ? match.OR.some(filter=>Object.entries(filter).every(([key,value])=>row[key]===value))
+          : Number(row.amount)===Number(match.amount)))),
       create: ({data}) => {
         const row = { ...data, id: randomUUID(), createdAt: new Date() };
         entries.push(row);
@@ -180,5 +182,24 @@ test("POINT requires service and snapshots the car once per payment", async () =
   plate="B 456";
   assert.equal((await run(visit)).replay,true);
   await run({...purchase,amount:"500",service:"فلاتر"});
-  assert.deepEqual(entries.map(e=>e.receipt),["Oil change · Kia · أ ١٢٣","فلاتر · Kia · B 456"]);
+  assert.deepEqual(entries.map(e=>e.serviceDetails),["Oil change · Kia · أ ١٢٣","فلاتر · Kia · B 456"]);
+});
+
+test("POINT legacy and new repeat services require confirmation without re-crediting retries", async()=>{
+  const {run,tx,entries}=fixture("point");
+  tx.vehicleRecord={findFirst:()=>({model:"Nissan",plate:"ABC"})};
+  const oil={...purchase,service:"oil change",amount:"2000"};
+  await run(oil);
+  entries[0].receipt=entries[0].serviceDetails;
+  delete entries[0].serviceDetails;
+  const second={...oil,amount:"1000"};
+  await assert.rejects(run(second),{purchaseId:entries[0].id,previousAmount:"2000"});
+  assert.equal(entries.length,1);
+  const confirmed={...second,confirmPurchaseId:entries[0].id,requestId:randomUUID()};
+  await run(confirmed);
+  assert.equal(entries[1].receipt,undefined);
+  assert.equal(entries[1].serviceDetails,entries[0].receipt);
+  assert.equal((await run(confirmed)).replay,true);
+  await assert.rejects(run({...confirmed,requestId:randomUUID()}),{purchaseId:entries[1].id});
+  assert.equal(entries.length,2);
 });

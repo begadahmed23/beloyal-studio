@@ -53,7 +53,7 @@ export default async function DashboardLayout({
     after(async () => {
       try {
         const { walletRedis, refreshBusinessWalletMembers } = await import("@/lib/wallet/updates");
-        const key = "beloyal:wallet:release:point-header-v2:" + cafe.id;
+        const key = "beloyal:wallet:release:point-header-v3:" + cafe.id;
         const redis = walletRedis();
         if (!await redis.set(key, "running", { nx: true, ex: 600 })) return;
         const result = await refreshBusinessWalletMembers(cafe.id, true);
