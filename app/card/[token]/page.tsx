@@ -1067,7 +1067,7 @@ const visibleStamps = rewardReady
   const isKekaCream = isKeka && customer.cafe.theme === "MODERN_MINIMAL";
   const blackGold = cut || customer.cafe.theme === "BLACK_GOLD" ? getDashboardTheme("BLACK_GOLD", brand) : null;
   const louran = customer.cafe.slug === "mr-louran" && !!blackGold;
-  const cardBackground = customer.cafe.slug === "rony-el-soury" ? "#fffcf7" : cut ? "#050505" : jo ? "#ffffff" : bebo ? "#FFFFFF" : louran ? "#000000" : blackGold?.surface ?? (customer.cafe.businessType === "RESTAURANT" ? restaurantTheme?.surface ?? backgroundColor : gourmeal ? GOURMEAL.stone : isLoretto
+  const cardBackground = customer.cafe.slug === "point" ? "#090a0b" : customer.cafe.slug === "rony-el-soury" ? "#fffcf7" : cut ? "#050505" : jo ? "#ffffff" : bebo ? "#FFFFFF" : louran ? "#000000" : blackGold?.surface ?? (customer.cafe.businessType === "RESTAURANT" ? restaurantTheme?.surface ?? backgroundColor : gourmeal ? GOURMEAL.stone : isLoretto
     ? backgroundColor
     : isKeka
       ? (isKekaCream ? "#FFF6E6" : "#741A1D")

@@ -585,7 +585,7 @@ button[data-point-rewards],dialog[data-point-rewards],dialog[data-point-rewards]
   background:#17191c;color:#fff;border-color:#383b41;font-family:system-ui,sans-serif;
 }
 button[data-point-rewards]:hover {background:#23262b}
-button[data-point-rewards] :is(span,svg),a[data-point-directions],
+button[data-point-rewards] :is(span,svg),
 dialog[data-point-rewards] :is(p,svg,span) {color:#e4e4e7}
 dialog[data-point-rewards] h2 {font-family:inherit;font-weight:650}
 dialog[data-point-rewards] article {background:#101113;border-color:#34373d}

@@ -152,7 +152,7 @@ function MemberRewards({customer,arabic,point}:{customer:Customer; arabic:boolea
       <ChevronRight size={17} className="rtl:rotate-180"/>
     </button>
     {!point && <SalonInvite memberNumber={customer.memberNumber} arabic={arabic} />}
-    <a data-point-directions={point || undefined} href={point?"https://maps.app.goo.gl/sbEDAPKngALcuAY97":"https://maps.app.goo.gl/arCTdXuV8PtP3VgL6"} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-[#73374b]"><MapPin size={16}/>{point ? copy("Directions to POINT","الاتجاهات إلى POINT") : copy("Directions · Zezinia","الاتجاهات · زيزينيا")}</a>
+    {!point && <a href="https://maps.app.goo.gl/arCTdXuV8PtP3VgL6" target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-[#73374b]"><MapPin size={16}/>{copy("Directions · Zezinia","الاتجاهات · زيزينيا")}</a>}
     <dialog data-point-rewards={point || undefined} ref={modal} aria-label={copy("Your rewards","مكافآتك")} className="m-auto max-h-[85dvh] w-[min(92vw,430px)] overflow-y-auto rounded-3xl border border-[#c89b65] bg-[#fffcf7] p-0 text-[#38242b] backdrop:bg-[#32142099] backdrop:backdrop-blur-sm">
       <header className="sticky top-0 flex items-center justify-between border-b-2 border-[#c89b65] bg-[#522938] p-5 text-[#fffcf7]">
         <div><h2 className="font-serif text-2xl">{copy("Your rewards","مكافآتك")}</h2>
