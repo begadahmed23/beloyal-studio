@@ -318,7 +318,8 @@ export default function JoinForm({
   const SymbolIcon=guided ? (standardSteps ? [UserRound,Phone,CakeSlice,Heart] : [UserRound,AtSign,CakeSlice,Gift,Heart])[step] : Phone;
   const questionBody=(<>
         {oja && <div className="oja-question">
-          <div className="oja-ornament"><SymbolIcon size={27} strokeWidth={1.6}/><Sparkles size={17}/></div>
+          {cafeSlug==="point" ? <div className="point-step-brand" dir="ltr">POINT <span>/</span> CAR SERVICE</div> :
+          <div className="oja-ornament"><SymbolIcon size={27} strokeWidth={1.6}/><Sparkles size={17}/></div>}
           <h2 id="oja-question" tabIndex={-1}>{guided?questions[step]:t("Open your existing card")}</h2>
           {!guided && <p>{t("Enter the phone number you used to create your card.")}</p>}
           {guided && step===2 && <p>{medicationConsentRequired ? (arabic ? "بنستخدم تاريخ الميلاد للتأكد من السن قبل الموافقة على متابعة الأدوية." : "We check your age before you consent to medication tracking.") : arabic?(jordan?"عشان نحتفل معك بعيد ميلادك.":standardSteps?"علشان نحتفل بعيد ميلادك.":"علشان نحتفل معاكي في عيد ميلادك."):"So we can celebrate your special day."}</p>}

@@ -135,14 +135,14 @@ function SalonInvite({ memberNumber, arabic }: { memberNumber: string; arabic: b
   </section>;
 }
 
-function SalonRewards({customer,arabic}:{customer:Customer; arabic:boolean}) {
+function MemberRewards({customer,arabic,point}:{customer:Customer; arabic:boolean; point:boolean}) {
   const modal = useRef<HTMLDialogElement>(null);
   const rewards = customer.rewards ?? [];
   const count = rewards.filter(r=>!r.unavailable && r.remaining==="0").length;
   const copy = (en:string, ar:string)=>arabic ? ar : en;
   const unit = copy("points","نقطة");
   return <>
-    <button id="rewards" type="button" aria-haspopup="dialog" onClick={()=>modal.current?.showModal()}
+    <button data-point-rewards={point || undefined} id="rewards" type="button" aria-haspopup="dialog" onClick={()=>modal.current?.showModal()}
       className="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-[#c89b65] bg-[#522938] px-4 py-3 text-start text-[#fffcf7]">
       <Gift className="text-[#ffda9f]" size={21}/>
       <span className="min-w-0 flex-1 font-semibold">{copy("Your rewards","مكافآتك")}
@@ -151,16 +151,16 @@ function SalonRewards({customer,arabic}:{customer:Customer; arabic:boolean}) {
       <span className="text-sm text-[#ffda9f]">{count ? copy(count+" available",count+" متاحة") : copy("View all","عرض الكل")}</span>
       <ChevronRight size={17} className="rtl:rotate-180"/>
     </button>
-    <SalonInvite memberNumber={customer.memberNumber} arabic={arabic} />
-    <a href="https://maps.app.goo.gl/arCTdXuV8PtP3VgL6" target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-[#73374b]"><MapPin size={16}/>{copy("Directions · Zezinia","الاتجاهات · زيزينيا")}</a>
-    <dialog ref={modal} aria-label={copy("Your rewards","مكافآتك")} className="m-auto max-h-[85dvh] w-[min(92vw,430px)] overflow-y-auto rounded-3xl border border-[#c89b65] bg-[#fffcf7] p-0 text-[#38242b] backdrop:bg-[#32142099] backdrop:backdrop-blur-sm">
+    {!point && <SalonInvite memberNumber={customer.memberNumber} arabic={arabic} />}
+    <a data-point-directions={point || undefined} href={point?"https://maps.app.goo.gl/sbEDAPKngALcuAY97":"https://maps.app.goo.gl/arCTdXuV8PtP3VgL6"} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-[#73374b]"><MapPin size={16}/>{point ? copy("Directions to POINT","الاتجاهات إلى POINT") : copy("Directions · Zezinia","الاتجاهات · زيزينيا")}</a>
+    <dialog data-point-rewards={point || undefined} ref={modal} aria-label={copy("Your rewards","مكافآتك")} className="m-auto max-h-[85dvh] w-[min(92vw,430px)] overflow-y-auto rounded-3xl border border-[#c89b65] bg-[#fffcf7] p-0 text-[#38242b] backdrop:bg-[#32142099] backdrop:backdrop-blur-sm">
       <header className="sticky top-0 flex items-center justify-between border-b-2 border-[#c89b65] bg-[#522938] p-5 text-[#fffcf7]">
         <div><h2 className="font-serif text-2xl">{copy("Your rewards","مكافآتك")}</h2>
           <p className="mt-1 text-sm text-[#ffda9f]">{customer.pointsBalance ?? "0"} {unit}</p></div>
         <button className="grid size-11 place-items-center rounded-full border border-white/40" type="button" aria-label={copy("Close","إغلاق")} onClick={()=>modal.current?.close()}><X size={20}/></button>
       </header>
       <div className="space-y-3 p-4">
-        <p className="text-sm leading-relaxed">{copy("Show your membership QR at reception and tell us which reward you’d like.","ورّي كود العضوية للاستقبال وقولي لهم عايزة تستبدلي أنهي مكافأة.")}</p>
+        <p className="text-sm leading-relaxed">{point ? copy("Show your membership QR at checkout and choose a reward.","ورّي الكاشير كود العضوية واختار مكافأتك.") : copy("Show your membership QR at reception and tell us which reward you’d like.","ورّي كود العضوية للاستقبال وقولي لهم عايزة تستبدلي أنهي مكافأة.")}</p>
         {!rewards.length && <p>{copy("No rewards available yet.","لسه مفيش مكافآت.")}</p>}
         {rewards.map(r=>{
           const ready = !r.unavailable && r.remaining==="0";
@@ -307,7 +307,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
           </button>
 
           </>}
-          {points && cafe.slug === "rony-el-soury" && <SalonRewards customer={customer} arabic={lang==="ar"}/>}
+          {points && (cafe.slug === "rony-el-soury" || cafe.slug === "point") && <MemberRewards point={cafe.slug==="point"} customer={customer} arabic={lang==="ar"}/>}
 
           {(walletEnabled || googleEnabled) && (
             <div className="-mx-3 flex flex-wrap items-start justify-center gap-x-2 [&>div]:m-0 [&>div]:w-auto">
@@ -317,7 +317,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
           )}
 
           {props.birthdayText && <BirthdayCustomerDisplay {...props} />}
-          {points && cafe.slug !== "rony-el-soury" && !!customer.rewards?.length && (
+          {points && cafe.slug !== "rony-el-soury" && cafe.slug !== "point" && !!customer.rewards?.length && (
             <section id="rewards" aria-labelledby="card-rewards" className="scroll-mt-4 space-y-4 border-t pt-5" style={{ borderColor: cardBorder }}>
               <header className="flex flex-wrap items-center justify-between gap-2">
                 <h2 id="card-rewards" className="text-2xl font-semibold tracking-tight">{copy("Your rewards", "مكافآتك")}</h2>
@@ -366,7 +366,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
                       </summary>
                       <p dir="auto" className="whitespace-pre-line wrap-anywhere pb-2 leading-6" style={{color:muted}}>{reward.conditions}</p>
                     </details>}
-                    {reward.unavailable ? null : available && cafe.slug==="point" ? <p>{copy("Show your membership QR to redeem.","ورّي الكاشير كود العضوية للاستبدال.")}</p> : available ? <>
+                    {reward.unavailable ? null : available ? <>
                       <button type="button" onClick={() => props.onRedeemReward(reward)}
                         className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl px-4 text-start text-sm font-bold active:opacity-80"
                         style={{ backgroundColor: flameCard ? accent : textPrimary, color: flameCard ? "#20140a" : cardBackground }}>

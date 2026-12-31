@@ -1010,7 +1010,7 @@ const visibleStamps = rewardReady
   const demoBrand = getDemoCafeCard(customer.cafe);
   const mbVape = isMbVape(customer.cafe);
   const cut = ["cut-n-shave","luxurious-phone"].includes(customer.cafe.slug);
-  const savedBrand = customer.cafe.slug === "rony-el-soury" ? {primaryColor:"#522938",secondaryColor:"#853c53",backgroundColor:"#fffcf7"} : cut ? {primaryColor:"#e9c47e",secondaryColor:"#ffdfa0",backgroundColor:"#050505"} : getMbVapeBrandColors(customer.cafe);
+  const savedBrand = customer.cafe.slug === "point" ? {primaryColor:"#f4f4f5",secondaryColor:"#c5c7ca",backgroundColor:"#0a0b0d"} : customer.cafe.slug === "rony-el-soury" ? {primaryColor:"#522938",secondaryColor:"#853c53",backgroundColor:"#fffcf7"} : cut ? {primaryColor:"#e9c47e",secondaryColor:"#ffdfa0",backgroundColor:"#050505"} : getMbVapeBrandColors(customer.cafe);
   const restaurantTheme = isRestaurantPalette(customer.cafe.theme) ? getDashboardTheme(customer.cafe.theme, savedBrand) : null;
   const brand = restaurantTheme ? {
     ...savedBrand, primaryColor: restaurantTheme.accent, secondaryColor: restaurantTheme.accentHover,
@@ -1201,7 +1201,7 @@ const visibleStamps = rewardReady
         WebkitTextSizeAdjust: "100%",
         textSizeAdjust: "100%",
         color: textPrimary,
-        background: jo ? "#e7edf3" : bebo ? "#EEEEEC" : louran ? "#000000" : blackGold ? "radial-gradient(ellipse at top, #231908, #000 55%)" : gourmeal ? `linear-gradient(180deg,${GOURMEAL.stone},${GOURMEAL.sand})` : isLoretto
+        background: customer.cafe.slug==="point" ? "#050607" : jo ? "#e7edf3" : bebo ? "#EEEEEC" : louran ? "#000000" : blackGold ? "radial-gradient(ellipse at top, #231908, #000 55%)" : gourmeal ? `linear-gradient(180deg,${GOURMEAL.stone},${GOURMEAL.sand})` : isLoretto
           ? getLorettoPageTheme(customer.cafe.theme).background
           : fireyCard
             ? `radial-gradient(ellipse at 50% 0%, #3b1b10 0, transparent 460px), ${backgroundColor}`
