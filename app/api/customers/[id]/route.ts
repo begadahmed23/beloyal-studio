@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { requireActiveCafe } from "@/lib/require-active-cafe";
-import { deleteSalonMember, salonSlug } from "@/lib/business/salon-member";
+import { deleteSalonMember, deletionSlugs } from "@/lib/business/salon-member";
 import { StoreCapacityError } from "@/lib/business/store-capacity";
 import { isJordan, jordanPhone, validJordanPhone } from "@/lib/business/jordan";
 import { Prisma } from "@prisma/client";
@@ -237,7 +237,7 @@ export async function DELETE(
       );
     }
 
-    if (cafe.slug === salonSlug && cafe.loyaltyMode === "POINTS" && user.role !== "SUPER_ADMIN") {
+    if (deletionSlugs.includes(cafe.slug) && cafe.loyaltyMode === "POINTS" && user.role !== "SUPER_ADMIN") {
       if (request.headers.get("origin") !== request.nextUrl.origin) {
         return NextResponse.json({ message: "Invalid request origin." }, { status: 403 });
       }

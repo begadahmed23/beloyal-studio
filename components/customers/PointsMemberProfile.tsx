@@ -177,7 +177,7 @@ export default function PointsMemberProfile({ selected, onClose, onCheckout, onU
             <button className={action} type="button" disabled={busy} onClick={() => setEditing(true)}>{copy("Edit member", "تعديل العضو")}</button>
             {member.publicToken && <Link className={action} href={`/card/${encodeURIComponent(member.publicToken)}`} target="_blank" rel="noopener">{copy("Open loyalty card", "افتح كارت الولاء")}</Link>}
             <a className={action} href={`${endpoint}/export?view=customers&customer=${encodeURIComponent(member.id)}`}><Download size={15} aria-hidden="true" />{copy("Download summary", "تحميل الملخص")}</a>
-            {onDelete && member.updatedAt && <button className={`${action} text-red-700`} type="button" disabled={busy} onClick={() => onDelete(member)}>{copy("Delete customer", "حذف العميل")}</button>}
+            {onDelete && member.updatedAt && <button className={`${action} text-red-700 dark:text-red-400`} type="button" disabled={busy} onClick={() => onDelete(member)}>{copy("Delete customer", "حذف العميل")}</button>}
           </div>
           <section aria-label={copy("Member activity", "نشاط العضو")} className="space-y-2">
             <h3 className="flex items-center gap-2 font-semibold"><ReceiptText size={17} aria-hidden="true" />{copy("Recent activity", "آخر النشاط")}</h3>
