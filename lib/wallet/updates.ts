@@ -130,9 +130,9 @@ export function scheduleWalletUpdate(serial: string, intent: "balance" | "redemp
   });
 }
 
-export async function refreshBusinessWalletMembers(cafeId: string) {
+export async function refreshBusinessWalletMembers(cafeId: string, appleOnly = false) {
   const apple = walletUpdatesEnabled();
-  const google = googleWalletEnabled();
+  const google = !appleOnly && googleWalletEnabled();
   const summary = { updated: 0, failures: 0, appleAccepted: 0, appleFailed: 0, googleUpdated: 0 };
   if (!apple && !google) return summary;
 

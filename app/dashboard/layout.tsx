@@ -48,6 +48,20 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
+  // Refresh registered POINT passes once after the header and icon release.
+  if (cafe.slug === "point" && process.env.VERCEL_ENV === "production" && Date.now() < Date.UTC(2027, 1, 1)) {
+    after(async () => {
+      try {
+        const { walletRedis, refreshBusinessWalletMembers } = await import("@/lib/wallet/updates");
+        const key = "beloyal:wallet:release:point-header-v2:" + cafe.id;
+        const redis = walletRedis();
+        if (!await redis.set(key, "running", { nx: true, ex: 600 })) return;
+        const result = await refreshBusinessWalletMembers(cafe.id, true);
+        if (!result.failures && !result.appleFailed) await redis.set(key, "done", { ex: 40 * 86400 });
+      } catch { console.warn("POINT artwork refresh incomplete"); }
+    });
+  }
+
   // Run once from the salon's authenticated dashboard for already installed passes.
   if (cafe.slug === "rony-el-soury" && process.env.VERCEL_ENV === "production" && Date.now() < Date.UTC(2027, 0, 15)) {
     after(async () => {

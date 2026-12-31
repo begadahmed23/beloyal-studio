@@ -938,3 +938,24 @@ test("owner edits reach the saved Apple pass for barber and accessories shop", a
     assert.equal(fields[1].value,"New final reward");
   }
 });
+
+test("POINT branded header and P notification icon ship at every Apple scale", async () => {
+  const sharp = require("sharp");
+  const mock = loader({"@/lib/prisma":{prisma:{cafe:{findUniqueOrThrow:async()=>({pointsPerHundred:100,pointsRewards:[]})}}}});
+  const {createAppleWalletPass}=mock("lib/wallet/apple.ts");
+  const zip=unzipSync(await createAppleWalletPass({...member,pointsBalance:"300",cafe:{
+    ...member.cafe,slug:"point",name:"POINT",businessType:"OTHER",loyaltyMode:"POINTS"
+  }},null,{stampSuffix:"",rewardSuffix:"",nearbyEnabled:false}));
+  const pass=JSON.parse(strFromU8(zip["pass.json"]));
+  assert.equal(pass.organizationName,"POINT CAR SERVICE");
+  assert.equal(pass.storeCard.headerFields[0].label,"POINTS");
+  for(const [name,w,h] of [["logo",159,32],["icon",29,29]]){
+    for(const scale of [1,2,3]){
+      const file=zip[name+(scale===1?"":"@"+scale+"x")+".png"];
+      const meta=await sharp(file).metadata();
+      assert.deepEqual([meta.width,meta.height],[w*scale,h*scale]);
+    }
+    const expected=await sharp("public/brands/point/apple-"+(name==="logo"?"header":"icon")+".png").raw().toBuffer();
+    assert.deepEqual(await sharp(zip[name+"@3x.png"]).raw().toBuffer(),expected);
+  }
+});
