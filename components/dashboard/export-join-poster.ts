@@ -14,7 +14,7 @@ export async function exportJoinPoster(
   tagline: string,
   progress: string,
   reward: string,
-  brand?: "rony" | "luxurious-phone" | "cut-n-shave" | "jo" | "bebo" | "oja" | "mb-vape" | "gourmeal" | "firey-nash" | "black-gold",
+  brand?: "point" | "rony" | "luxurious-phone" | "cut-n-shave" | "jo" | "bebo" | "oja" | "mb-vape" | "gourmeal" | "firey-nash" | "black-gold",
 ): Promise<Blob> {
   const qr = poster.querySelector("svg");
   const modules = qr?.viewBox.baseVal.width;
@@ -42,7 +42,22 @@ export async function exportJoinPoster(
 
   const logo = poster.querySelector("img");
   if (logo) await logo.decode().catch(() => {});
-  if (brand === "rony") {
+  if (brand === "point") {
+    if (!logo?.naturalWidth) throw new Error("POINT logo unavailable");
+    context.fillStyle="#0c0d10";
+    context.fillRect(0,0,420,720);
+    context.fillStyle="#ffce08";
+    context.fill(new Path2D("M0 0H146L139 8H0Z M420 720H274L281 712H420Z"));
+    context.drawImage(logo,110,39,200,119);
+    text("Scan to join",214,36,700,"#ffffff");
+    text("Earn points with every service.",255,17,500,"#ffce08");
+    context.fillStyle="#fff";
+    context.beginPath();
+    context.roundRect(56,290,308,308,16);
+    context.fill();
+    text("Save to Apple Wallet or Google Wallet",640,15,500,"#ffffff");
+    text("POWERED BY BELOYAL",680,11,600,"#c3c6ce");
+  } else if (brand === "rony") {
     if (!logo?.naturalWidth) throw new Error("Salon logo unavailable");
     context.fillStyle="#fffcf7";
     context.fillRect(0,0,420,720);
@@ -223,12 +238,12 @@ export async function exportJoinPoster(
   }
 
   // Use whole output pixels per module. The Firey Nash panel reserves four white modules per side.
-  const pixelsPerModule = Math.floor(scale * (brand === "rony" ? 300/(modules+8) : brand === "cut-n-shave" || brand === "luxurious-phone" ? Math.min(228/modules,278/(modules+8)) : brand === "jo" || brand === "bebo" ? Math.min(274/modules,340/(modules+8)) : brand === "oja" ? Math.min(242 / modules, 294 / (modules + 8)) : brand === "firey-nash" || brand === "black-gold" ? Math.min(210 / modules, 244 / (modules + 8)) : 210 / modules));
+  const pixelsPerModule = Math.floor(scale * (brand === "point" || brand === "rony" ? 300/(modules+8) : brand === "cut-n-shave" || brand === "luxurious-phone" ? Math.min(228/modules,278/(modules+8)) : brand === "jo" || brand === "bebo" ? Math.min(274/modules,340/(modules+8)) : brand === "oja" ? Math.min(242 / modules, 294 / (modules + 8)) : brand === "firey-nash" || brand === "black-gold" ? Math.min(210 / modules, 244 / (modules + 8)) : 210 / modules));
   const qrSize = modules * pixelsPerModule;
   context.save();
   context.setTransform(pixelsPerModule, 0, 0, pixelsPerModule,
     Math.floor((canvas.width - qrSize) / 2),
-    brand ? Math.floor((({ rony:444, "luxurious-phone":442, "cut-n-shave":442, jo: 394, bebo: 394, oja: 388, gourmeal: 378, "mb-vape": 363, "firey-nash": 351, "black-gold": 390 })[brand]) * scale - qrSize / 2) : 251 * scale);
+    brand ? Math.floor((({ point:444, rony:444, "luxurious-phone":442, "cut-n-shave":442, jo: 394, bebo: 394, oja: 388, gourmeal: 378, "mb-vape": 363, "firey-nash": 351, "black-gold": 390 })[brand]) * scale - qrSize / 2) : 251 * scale);
   context.fillStyle = brand === "oja" ? "#183A30" : brand === "gourmeal" ? GOURMEAL.green : "#111";
   context.fill(new Path2D(path));
   context.restore();

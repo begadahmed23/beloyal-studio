@@ -67,7 +67,7 @@ function fixture(slug = "shop") {
   };
   const ledger = load("points-ledger", tx);
   const run = async input => ledger.recordPointsEntry("shop", actor, ledger.pointsEntrySchema.parse({requestId:randomUUID(), ...input}));
-  return { run, entries, claim };
+  return { run, entries, claim, tx };
 }
 
 test("receipt-free purchases warn before a second credit and retry safely", async () => {
@@ -163,4 +163,22 @@ test("salon reception redeems with the reviewed balance and price only at the as
   const other = fixture();
   await other.run(purchase);
   await assert.rejects(other.run(gift), /expired/);
+});
+
+test("POINT requires service and snapshots the car once per payment", async () => {
+  const {run,entries,tx}=fixture("point");
+  tx.cafe.findUniqueOrThrow=()=>({slug:"point",isActive:true,loyaltyMode:"POINTS",pointsPerHundred:new Decimal(100)});
+  let plate="أ ١٢٣";
+  tx.vehicleRecord={findFirst:({where})=>{
+    assert.deepEqual(where,{cafeId:"shop",customerId:"member"});
+    return {model:"Kia",plate};
+  }};
+  await assert.rejects(run(purchase),/service/);
+  await assert.rejects(run({...purchase,service:"  "}));
+  const visit={...purchase,service:"Oil change",requestId:randomUUID()};
+  assert.equal((await run(visit)).balance.toString(),"1500");
+  plate="B 456";
+  assert.equal((await run(visit)).replay,true);
+  await run({...purchase,amount:"500",service:"فلاتر"});
+  assert.deepEqual(entries.map(e=>e.receipt),["Oil change · Kia · أ ١٢٣","فلاتر · Kia · B 456"]);
 });

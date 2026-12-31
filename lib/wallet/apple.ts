@@ -100,6 +100,7 @@ export async function createAppleWalletPass(
   const { businessType } = cafe;
   const points = cafe.loyaltyMode === "POINTS";
   const firey = cafe.slug === fireyNashBrand.slug;
+  const point = cafe.slug === "point";
   const rony = cafe.slug === "rony-el-soury" && points;
   const pointsValue = walletPointsValue(member.pointsBalance, "0");
   const demoBrand = getDemoCafeCard(cafe);
@@ -121,10 +122,10 @@ export async function createAppleWalletPass(
   const hybrid = cafe.loyaltyMode==="HYBRID"?await (await import("@/lib/hybrid/store")).walletData(member.id):null;
   const ojaLogo = hybrid?.logo==="/brands/oja/logo.jpg";
   const champagne = ojaLogo && hybrid?.gold && hybrid.paper.toUpperCase()==="#EBD5A5" && hybrid.ink.toUpperCase()==="#213F35";
-  const background = rony ? "#fffcf7" : cut ? "#050505" : jo ? "#F5F8FC" : bebo ? "#FFFFFF" : champagne?champagnePaper:hybrid?hybrid.paper:louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? color(cafe.backgroundColor, "#111111");
+  const background = point ? "#090a0b" : rony ? "#fffcf7" : cut ? "#050505" : jo ? "#F5F8FC" : bebo ? "#FFFFFF" : champagne?champagnePaper:hybrid?hybrid.paper:louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? color(cafe.backgroundColor, "#111111");
   const channels = [1, 3, 5].map((offset) => parseInt(background.slice(offset, offset + 2), 16));
   const light = channels[0] * 0.299 + channels[1] * 0.587 + channels[2] * 0.114 > 150;
-  const foreground = rony ? "#38242b" : cut ? "#FFF4DB" : jo ? "#101632" : champagne?"#12392F":hybrid?hybrid.ink:louran ? "#F3EEE4" : gourmeal ? GOURMEAL.stone : walid ? "#F2EEE7" : demoBrand?.ink ?? (light ? "#111111" : "#FFFFFF");
+  const foreground = point ? "#ffffff" : rony ? "#38242b" : cut ? "#FFF4DB" : jo ? "#101632" : champagne?"#12392F":hybrid?hybrid.ink:louran ? "#F3EEE4" : gourmeal ? GOURMEAL.stone : walid ? "#F2EEE7" : demoBrand?.ink ?? (light ? "#111111" : "#FFFFFF");
   const target = getLoyaltyProgressTarget(member.cafe);
   const stamps = Math.max(0, Math.min(member.stamps, target));
   const ready = Boolean(member.rewardEarnedAt) || member.stamps >= target;
@@ -224,7 +225,7 @@ export async function createAppleWalletPass(
   };
   const hasMilestone = !points && validMilestone(member.cafe,target);
   const cutRewards = cut && hasMilestone;
-  const strip = rony ? await sharp(path.join(process.cwd(),"public/brands/rony-el-soury/hero.png")).png().toBuffer() : cutRewards ? await cutStrip(ready ? target : stamps,member.cafe.milestoneLabel!,!!member.milestoneUsed,member.cafe.milestoneAt!,target,phone) : hasMilestone ? await sharp(Buffer.from(milestoneStrip(stamps,target,member.cafe.milestoneAt!,member.cafe.milestoneLabel!,!!member.milestoneUsed))).png().toBuffer() : jo && !points ? await sharp(Buffer.from(joStrip(ready ? target : stamps,target))).png().toBuffer() : bebo && !points ? await sharp(Buffer.from(beboStrip(ready ? target : stamps,target))).png().toBuffer() : hybrid ? await renderClub(hybrid):walid && !points ? await renderWalidStrip(ready ? target : stamps, target) : louran && !points ? await renderLouranStrip(ready ? target : stamps, target, "apple") : medicationGrid ? await renderPharmacyMedicationStrip(monthlyMedications!, background, foreground, ready ? target : stamps, target, alma) : pharmacy ? await renderPharmacyWalletStrip(ready ? target : stamps, target, "apple") : points || firey ? await renderPointsStrip(background, firey) : gourmeal ? await renderGourmealStrip(ready ? target : stamps, target) : demoBrand ? await renderDemoCafeStrip(demoBrand, ready ? target : stamps, target) : vapeShop ? await renderMbVapeAppleStrip(ready ? target : stamps, target) : await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369" viewBox="0 0 375 123"><rect width="375" height="123" fill="${background}"/>${artwork}${circles}</svg>`))
+  const strip = point ? await sharp(path.join(process.cwd(),"public/brands/point/strip.png")).png().toBuffer() : rony ? await sharp(path.join(process.cwd(),"public/brands/rony-el-soury/hero.png")).png().toBuffer() : cutRewards ? await cutStrip(ready ? target : stamps,member.cafe.milestoneLabel!,!!member.milestoneUsed,member.cafe.milestoneAt!,target,phone) : hasMilestone ? await sharp(Buffer.from(milestoneStrip(stamps,target,member.cafe.milestoneAt!,member.cafe.milestoneLabel!,!!member.milestoneUsed))).png().toBuffer() : jo && !points ? await sharp(Buffer.from(joStrip(ready ? target : stamps,target))).png().toBuffer() : bebo && !points ? await sharp(Buffer.from(beboStrip(ready ? target : stamps,target))).png().toBuffer() : hybrid ? await renderClub(hybrid):walid && !points ? await renderWalidStrip(ready ? target : stamps, target) : louran && !points ? await renderLouranStrip(ready ? target : stamps, target, "apple") : medicationGrid ? await renderPharmacyMedicationStrip(monthlyMedications!, background, foreground, ready ? target : stamps, target, alma) : pharmacy ? await renderPharmacyWalletStrip(ready ? target : stamps, target, "apple") : points || firey ? await renderPointsStrip(background, firey) : gourmeal ? await renderGourmealStrip(ready ? target : stamps, target) : demoBrand ? await renderDemoCafeStrip(demoBrand, ready ? target : stamps, target) : vapeShop ? await renderMbVapeAppleStrip(ready ? target : stamps, target) : await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1125" height="369" viewBox="0 0 375 123"><rect width="375" height="123" fill="${background}"/>${artwork}${circles}</svg>`))
     .composite([
       { input: await textImage(ready ? "YOUR REWARD IS READY" : "A LITTLE CLOSER TO YOUR REWARD", 840, 35), left: 142, top: 30 },
       { input: await textImage(ready ? rewardName : `${stamps} of ${target} ${barber ? "visits" : "stamps"}`, 800, 44), left: 162, top: 292 },
@@ -236,13 +237,13 @@ export async function createAppleWalletPass(
     const mask = await sharp(path.join(process.cwd(),"public/brands/oja/logo.jpg")).resize(240,126).greyscale().linear(-1.85,442).raw().toBuffer();
     return sharp({create:{width:240,height:126,channels:3,background:foreground}}).joinChannel(mask,{raw:{width:240,height:126,channels:1}}).png().toBuffer();
   };
-  const customLogo = rony || cut || jo || bebo ? null : ojaLogo?await clubLogo():hybrid?await uploadedLogo(hybrid.logo):louran || mbVape || demoBrand || gourmeal ? null : await uploadedLogo(member.cafe.logoUrl);
+  const customLogo = point || rony || cut || jo || bebo ? null : ojaLogo?await clubLogo():hybrid?await uploadedLogo(hybrid.logo):louran || mbVape || demoBrand || gourmeal ? null : await uploadedLogo(member.cafe.logoUrl);
   const iconSize = gourmeal ? 38 : 29;
-  const icon = rony ? await sharp(path.join(process.cwd(),"public/brands/rony-el-soury/apple-r.png")).resize(87,87).png().toBuffer() : phone ? await sharp(path.join(process.cwd(),"public/brands/luxurious-phone/icon.webp")).resize(87,87).png().toBuffer() : cut ? await sharp(path.join(process.cwd(),"public/brands/cut-n-shave/logo.webp"))
+  const icon = point ? await sharp(path.join(process.cwd(),"public/brands/point/logo.webp")).resize(87,87,{fit:"contain",background:"#090a0b"}).png().toBuffer() : rony ? await sharp(path.join(process.cwd(),"public/brands/rony-el-soury/apple-r.png")).resize(87,87).png().toBuffer() : phone ? await sharp(path.join(process.cwd(),"public/brands/luxurious-phone/icon.webp")).resize(87,87).png().toBuffer() : cut ? await sharp(path.join(process.cwd(),"public/brands/cut-n-shave/logo.webp"))
     .extract({left:324,top:189,width:312,height:312}).resize(87,87).png().toBuffer() : jo ? await sharp(path.join(process.cwd(),"public/brands/jo/icon.png")).resize(87,87).png().toBuffer() : bebo ? await sharp(path.join(process.cwd(),"public/brands/bebo/icon.png")).resize(87,87).png().toBuffer() : louran ? await renderLouranCrest(87, 87) : pharmacy ? await renderPharmacyWalletIcon(87) : firey ? await renderFireyWalletMark("wallet-icon", 87, 87) : gourmeal ? await renderGourmealIcon(iconSize * 3) : demoBrand ? await renderDemoCafeIcon(demoBrand, iconSize * 3) : mbVape ? await renderMbVapeLogo(87, 87, "#ffffff", 8) : await sharp({ create: { width: 87, height: 87, channels: 4, background } })
     .composite([{ input: await textImage(initials, 66, 60), left: 10, top: 13 }]).png().toBuffer();
-  const logoWidth = rony ? 106 : cut ? 148 : jo ? 94 : bebo ? 144 : hybrid&&customLogo?80:louran ? LOURAN_HEADER_WIDTH : firey ? 106 : gourmeal ? 118 : mbVape ? 60 : customLogo ? 40 : 32;
-  const logoHeight = rony ? 48 : cut ? 46 : jo ? 50 : bebo ? 44 : hybrid&&customLogo?42:louran ? LOURAN_HEADER_HEIGHT : gourmeal || mbVape ? 42 : 32;
+  const logoWidth = point ? 76 : rony ? 106 : cut ? 148 : jo ? 94 : bebo ? 144 : hybrid&&customLogo?80:louran ? LOURAN_HEADER_WIDTH : firey ? 106 : gourmeal ? 118 : mbVape ? 60 : customLogo ? 40 : 32;
+  const logoHeight = point ? 45 : rony ? 48 : cut ? 46 : jo ? 50 : bebo ? 44 : hybrid&&customLogo?42:louran ? LOURAN_HEADER_HEIGHT : gourmeal || mbVape ? 42 : 32;
   async function beboHeader() {
     // Fit the face and wordmark side by side in the short Apple Wallet header.
     const source = sharp(path.join(process.cwd(), "public/brands/bebo/logo.png"));
@@ -254,7 +255,7 @@ export async function createAppleWalletPass(
       .composite([{input:face,left:0,top:0},{input:lettering,left:62,top:1}])
       .png().toBuffer().then(buffer => sharp(buffer).ensureAlpha().unflatten().png().toBuffer());
   }
-  const logo = rony ? await sharp(path.join(process.cwd(),"public/brands/rony-el-soury/apple-header.png")).png().toBuffer() : cut ? await cutHeader(phone) : jo ? await sharp(path.join(process.cwd(),"public/brands/jo/card.png")).resize(282,150,{fit:"contain",background:"#00000000"}).png().toBuffer() : bebo ? await beboHeader() : louran ? await renderLouranHeader() : firey ? await renderFireyWalletMark("wordmark", logoWidth * 3, logoHeight * 3) : gourmeal ? await renderGourmealWordmark(logoWidth * 3, logoHeight * 3, "left") : demoBrand ? await renderDemoCafeIcon(demoBrand, logoWidth * 3) : mbVape ? await renderMbVapeLogo(logoWidth * 3, logoHeight * 3, background) : customLogo ?? await sharp(icon)
+  const logo = point ? await textImage("CAR SERVICE",228,27,"#ffce08").then(bytes=>sharp(bytes).resize(228,135,{fit:"contain",background:"#00000000"}).png().toBuffer()) : rony ? await sharp(path.join(process.cwd(),"public/brands/rony-el-soury/apple-header.png")).png().toBuffer() : cut ? await cutHeader(phone) : jo ? await sharp(path.join(process.cwd(),"public/brands/jo/card.png")).resize(282,150,{fit:"contain",background:"#00000000"}).png().toBuffer() : bebo ? await beboHeader() : louran ? await renderLouranHeader() : firey ? await renderFireyWalletMark("wordmark", logoWidth * 3, logoHeight * 3) : gourmeal ? await renderGourmealWordmark(logoWidth * 3, logoHeight * 3, "left") : demoBrand ? await renderDemoCafeIcon(demoBrand, logoWidth * 3) : mbVape ? await renderMbVapeLogo(logoWidth * 3, logoHeight * 3, background) : customLogo ?? await sharp(icon)
     .resize(logoWidth * 3, logoHeight * 3).png().toBuffer();
   const stripHeight = medicationOnFront || (!points && vapeShop) ? 144 : 123;
   const locations = hybrid || member.marketingConsentAt === null ? [] : walletLocations(notificationSettings);
@@ -278,12 +279,12 @@ export async function createAppleWalletPass(
       teamIdentifier: process.env.APPLE_WALLET_TEAM_ID!,
       ...(nearby ? { maxDistance: nearby.nearbyMaxDistance ?? 150 } : walid ? { maxDistance: 150 } : {}),
       organizationName: displayName,
-      ...(rony || cut || jo || bebo || gourmeal || firey || louran || ojaLogo ? {} : { logoText: displayName }),
+      ...(point || rony || cut || jo || bebo || gourmeal || firey || louran || ojaLogo ? {} : { logoText: displayName }),
       description: cut ? displayName : jo ? "JO Barbershop" : bebo ? "BEBO Barbershop" : `${displayName} loyalty card`,
       ...(replacedAt ? { voided: true } : {}),
       ...(privatePharmacy ? { sharingProhibited: true } : {}),
       ...(walletUpdatesEnabled() ? { webServiceURL: privatePharmacy ? pharmacyWalletServiceUrl() : process.env.APPLE_WALLET_WEB_SERVICE_URL!.replace(/\/$/, ""), authenticationToken: walletAuthToken(serial, passType) } : {}),
-      backgroundColor: rgb(background), foregroundColor: rgb(foreground), labelColor: rgb(rony ? "#853c53" : cut ? "#EACC8A" : louran ? LOURAN_GOLD : gourmeal ? GOURMEAL.sand : demoBrand?.muted ?? foreground) },
+      backgroundColor: rgb(background), foregroundColor: rgb(foreground), labelColor: rgb(point ? "#ffce08" : rony ? "#853c53" : cut ? "#EACC8A" : louran ? LOURAN_GOLD : gourmeal ? GOURMEAL.sand : demoBrand?.muted ?? foreground) },
   );
   pass.type = "storeCard";
   if (nearby) {
@@ -348,7 +349,7 @@ export async function createAppleWalletPass(
     pass.secondaryFields.push({ key: "member", label: "MEMBER", value: member.name });
   }
   if (points && !medicationOnFront) {
-    if (rony) {
+    if (rony || point) {
       const { prisma } = await import("@/lib/prisma");
       const salon = await prisma.cafe.findUniqueOrThrow({
         where: { slug: cafe.slug },
@@ -357,8 +358,8 @@ export async function createAppleWalletPass(
           take: 20, select: {cost:true,name:true,archivedAt:true}
         }}
       });
-      pass.backFields.push({key:"salon-location",label:"ZEZINIA · DIRECTIONS",value:"https://maps.app.goo.gl/arCTdXuV8PtP3VgL6"});
-      if (salon.pointsRewards.length) pass.backFields.push({key:"salon-gifts",label:"SALON REWARDS",value:salon.pointsRewards.map(r=>r.name+" · "+r.cost.toString()+" points"+(r.archivedAt ? " · Unavailable" : "")).join("\n")});
+      pass.backFields.push({key:"salon-location",label:point?"POINT · DIRECTIONS":"ZEZINIA · DIRECTIONS",value:point?"https://maps.app.goo.gl/sbEDAPKngALcuAY97":"https://maps.app.goo.gl/arCTdXuV8PtP3VgL6"});
+      if (salon.pointsRewards.length) pass.backFields.push({key:"salon-gifts",label:point?"POINT REWARDS":"SALON REWARDS",value:salon.pointsRewards.map(r=>r.name+" · "+r.cost.toString()+" points"+(r.archivedAt ? " · Unavailable" : "")).join("\n")});
       const cost = salon.pointsRewards.find(r => !r.archivedAt)?.cost;
       const remaining = cost?.minus(typeof member.pointsBalance === "string" ? member.pointsBalance : member.pointsBalance?.toFixed() ?? "0");
       pass.secondaryFields.push(remaining
@@ -398,8 +399,8 @@ export async function createAppleWalletPass(
     value: privatePharmacy.missingMedications.join("\n"),
   });
   pass.backFields.push(
-    { key: "progress", label: rony ? "Your salon card & rewards" : points ? "View rewards & get a reward QR" : "Live stamps & rewards", value: cardUrl },
-    { key: "instructions", label: "How to use", value: rony ? "Show your membership QR at reception to earn points or redeem a reward." : medicationOnFront ? "Show this loyalty QR at the pharmacy to record your visit." : points ? "Show your membership QR to earn points. To redeem, open the rewards link, choose a reward and show its timed QR to the cashier." : "Show this QR code at checkout. Open your online card for your current stamps and rewards." },
+    { key: "progress", label: point ? "Your POINT card & rewards" : rony ? "Your salon card & rewards" : points ? "View rewards & get a reward QR" : "Live stamps & rewards", value: cardUrl },
+    { key: "instructions", label: "How to use", value: point || rony ? "Show your membership QR at reception to earn points or redeem a reward." : medicationOnFront ? "Show this loyalty QR at the pharmacy to record your visit." : points ? "Show your membership QR to earn points. To redeem, open the rewards link, choose a reward and show its timed QR to the cashier." : "Show this QR code at checkout. Open your online card for your current stamps and rewards." },
     { key: "provider", label: "Powered by", value: "BeLoyal" },
   );
   // The QR contains only the existing opaque loyalty token, never medication data.

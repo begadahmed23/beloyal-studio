@@ -36,7 +36,7 @@ export default function PurchaseConfirmation({ onConfirm, onCancel, submitting =
   const paired = !details || Boolean(normalized) === Boolean(item.trim());
   const valid = checkout ? !checkout.requiresAmount || purchaseAmountSchema.safeParse(normalized).success
     : normalized === "" || (/^\d+(?:\.\d{1,2})?$/.test(normalized) && Number(normalized) <= 9999999999.99);
-  const salon = !!checkout && cafe.slug === "rony-el-soury";
+  const salon = !!checkout && (cafe.slug === "rony-el-soury" || cafe.slug === "point");
   const invalid = !valid && (!salon || normalized.length > 0);
   const preview = checkout?.requiresAmount && valid && checkout.rate && earningRateSchema.safeParse(checkout.rate).success
     ? earnedPoints(normalized, checkout.rate) : null;

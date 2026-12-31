@@ -299,7 +299,7 @@ test("Hybrid add-member trigger is distinct from legacy business styling and ret
     "@/components/pharmacy/StaffConsentFields": {__esModule:true,default:stub,noStaffConsent:{}},
     "@/components/hybrid/ReferralField": {ReferralField:stub},
     "@/lib/hybrid/referral": {},
-    "@/lib/business/phone-digits": {},
+    "@/lib/business/phone-digits": {pasteEgyptianMobile:()=>stub},
     "@/components/language/LanguageToggle": {useBeLoyalLanguage:()=>({t:s=>s,arabic})},
     "@/components/theme/CafeThemeProvider": {useCafeTheme:()=>({theme:{accent:"#000000",buttonText:"#ffffff"},cafe:{slug:hybrid?"oja":"cafe",loyaltyMode:hybrid?"HYBRID":"STAMPS",businessType:hybrid?"PILATES":"CAFE"},userRole:"CAFE_ADMIN"})},
     "@/components/ui/dialog": {Dialog:stub,DialogContent:stub,DialogHeader:stub,DialogTitle:stub},

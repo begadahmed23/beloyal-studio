@@ -16,7 +16,7 @@ const requestFields = {
 };
 export const pointsEntrySchema = z.discriminatedUnion("kind", [
   z.object({ ...requestFields, kind: z.literal("PURCHASE"), amount: purchaseAmountSchema,
-    confirmPurchaseId: id.optional() }),
+    service: z.string().trim().min(1).max(180).optional(), confirmPurchaseId: id.optional() }),
   z.object({ ...requestFields, kind: z.literal("REDEMPTION"), rewardId: id, claimCode: z.string().regex(loyaltyTokenPattern).optional(),
     expectedCost: z.string().regex(/^\d{1,12}(?:\.\d{1,6})?$/).optional(),
     expectedBalance: z.string().regex(/^\d{1,12}(?:\.\d{1,6})?$/).optional() }),
@@ -61,10 +61,15 @@ export function recordPointsEntry(cafeId: string, actor: Actor, entry: Entry) {
     }
     if (!location) throw new StoreCapacityError("Choose an active branch.", 400);
 
-    const details: Pick<Prisma.PointsTransactionUncheckedCreateInput, "amount" | "pointsPerHundred" | "rewardId" | "rewardName" | "rewardSnapshot" | "purchaseId" | "reason"> = {};
+    const details: Pick<Prisma.PointsTransactionUncheckedCreateInput, "receipt" | "amount" | "pointsPerHundred" | "rewardId" | "rewardName" | "rewardSnapshot" | "purchaseId" | "reason"> = {};
     let delta: Prisma.Decimal;
 
     if (entry.kind === "PURCHASE") {
+      if (cafe.slug === "point") {
+        if (!entry.service) throw new StoreCapacityError("Enter the service performed.", 400);
+        const car = await tx.vehicleRecord.findFirst({where:{cafeId,customerId:entry.customerId},orderBy:{createdAt:"desc"}});
+        details.receipt = [entry.service, car?.model, car?.plate].filter(Boolean).join(" · ");
+      }
       // The business lock serializes checkouts. Only acknowledge the exact purchase shown.
       const recent = await tx.pointsTransaction.findFirst({
         where: { cafeId, customerId: entry.customerId, locationId: entry.locationId,
@@ -81,7 +86,7 @@ export function recordPointsEntry(cafeId: string, actor: Actor, entry: Entry) {
     } else if (entry.kind === "REDEMPTION") {
       const now = new Date();
       const key = { cafeId, customerId: entry.customerId, rewardId: entry.rewardId };
-      const staffOnly = cafe.slug === "rony-el-soury";
+      const staffOnly = cafe.slug === "rony-el-soury" || cafe.slug === "point";
       if (staffOnly && (entry.claimCode || !entry.expectedCost || !entry.expectedBalance || !customer.pointsBalance.eq(entry.expectedBalance))) {
         throw new StoreCapacityError("Reopen the membership card and check the current balance.");
       }

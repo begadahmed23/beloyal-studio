@@ -90,7 +90,7 @@ export function googleWalletObject(member: WalletMember, settings?: GoogleLocati
   const points = member.cafe.loyaltyMode === "POINTS";
   const firey = member.cafe.slug === fireyNashBrand.slug;
   const hasMilestone = !points && validMilestone(member.cafe,target);
-  const heroImage = member.cafe.slug === "rony-el-soury" ? walletImage(new URL("/brands/rony-el-soury/hero.png",site),member.cafe.name) : hasMilestone ? walletImage(new URL(`/api/wallet/artwork/milestone?s=${stamps}${member.cafe.slug==="luxurious-phone"?"&phone=1":""}&t=${target}&a=${member.cafe.milestoneAt}&l=${encodeURIComponent(member.cafe.milestoneLabel!)}&u=${member.milestoneUsed?1:0}`,site),progress) : isJo(member.cafe) && !points ? walletImage(new URL(`/api/wallet/artwork/jo?stamps=${artStamps}&target=${artTarget}`, site), progress) : isBebo(member.cafe) ? walletImage(new URL("/brands/bebo/hero.png", site), "BEBO Barbershop") : firey ? walletImage(new URL(fireyNashBrand.walletStrip, site), "Firey Nash") : points ? undefined : member.cafe.slug === "walid-saad" ? walletImage(new URL(walidStripPath(artStamps, artTarget), site), progress) : gourmeal ? walletImage(new URL(gourmealStripPath(artStamps, artTarget, "google-strip"), site), progress)
+  const heroImage = member.cafe.slug==="point" ? walletImage(new URL("/brands/point/strip.png",site),"POINT") : member.cafe.slug === "rony-el-soury" ? walletImage(new URL("/brands/rony-el-soury/hero.png",site),member.cafe.name) : hasMilestone ? walletImage(new URL(`/api/wallet/artwork/milestone?s=${stamps}${member.cafe.slug==="luxurious-phone"?"&phone=1":""}&t=${target}&a=${member.cafe.milestoneAt}&l=${encodeURIComponent(member.cafe.milestoneLabel!)}&u=${member.milestoneUsed?1:0}`,site),progress) : isJo(member.cafe) && !points ? walletImage(new URL(`/api/wallet/artwork/jo?stamps=${artStamps}&target=${artTarget}`, site), progress) : isBebo(member.cafe) ? walletImage(new URL("/brands/bebo/hero.png", site), "BEBO Barbershop") : firey ? walletImage(new URL(fireyNashBrand.walletStrip, site), "Firey Nash") : points ? undefined : member.cafe.slug === "walid-saad" ? walletImage(new URL(walidStripPath(artStamps, artTarget), site), progress) : gourmeal ? walletImage(new URL(gourmealStripPath(artStamps, artTarget, "google-strip"), site), progress)
     : demoBrand ? walletImage(new URL(demoCafeArtworkPath(demoBrand, "google-strip", { stamps: artStamps, target: artTarget }), site), progress) : mbVape
     ? walletImage(new URL(`${MB_VAPE_ARTWORK_PATH}?asset=strip&stamps=${artStamps}&target=${artTarget}`, site),
         ready ? "All stamps collected. Reward ready." : `${stamps} of ${target} stamps collected.`)
@@ -104,14 +104,14 @@ export function googleWalletObject(member: WalletMember, settings?: GoogleLocati
     ...(heroImage ? { heroImage } : {}),
     merchantLocations: member.marketingConsentAt ? walletLocations(settings).map(({ latitude, longitude }) => ({ latitude, longitude })) : [],
     textModulesData: points ? [
-      { id: "checkout", header: "AT CHECKOUT", body: member.cafe.slug==="rony-el-soury" ? "Show your membership QR at reception to earn points or redeem a reward." : "Show your membership QR to earn points. Open View rewards below to get a timed reward QR." },
+      { id: "checkout", header: "AT CHECKOUT", body: member.cafe.slug==="point" || member.cafe.slug==="rony-el-soury" ? "Show your membership QR at reception to earn points or redeem a reward." : "Show your membership QR to earn points. Open View rewards below to get a timed reward QR." },
     ] : [
       { id: "reward", header: "YOUR REWARD", body: demoBrand?.id === "loretto" ? displayWalletReward(getRewardName(member.cafe)) : getRewardName(member.cafe) },
       ...(mbVape ? [{ id: "progress", header: "STAMPS", body: progress }] : []),
       ...(hasMilestone ? [{id:"milestone",header:"Stamp "+member.cafe.milestoneAt,body:member.cafe.milestoneReward+(member.milestoneUsed?" · Used":stamps>=member.cafe.milestoneAt!?" · Available":"")}] : []),
       ...(demoBrand ? [{ id: "progress", header: ready ? "REWARD READY" : "STAMPS", body: `${ready ? target : stamps}/${target}` }] : []),
     ],
-    linksModuleData: { uris: [...(member.cafe.slug==="rony-el-soury" ? [{id:"directions",uri:"https://maps.app.goo.gl/arCTdXuV8PtP3VgL6",description:"Directions · Zezinia"}] : []), { id: "card", uri: new URL(`/card/${member.publicToken}`, site).href, description: points ? "View rewards" : "Open your BeLoyal card" }] } };
+    linksModuleData: { uris: [...(member.cafe.slug==="point" ? [{id:"directions",uri:"https://maps.app.goo.gl/sbEDAPKngALcuAY97",description:"Directions · POINT"}] : member.cafe.slug==="rony-el-soury" ? [{id:"directions",uri:"https://maps.app.goo.gl/arCTdXuV8PtP3VgL6",description:"Directions · Zezinia"}] : []), { id: "card", uri: new URL(`/card/${member.publicToken}`, site).href, description: points ? "View rewards" : "Open your BeLoyal card" }] } };
 }
 type GoogleBrand = WalletMember["cafe"] & { logoUrl?: string | null };
 type GoogleLocation = Parameters<typeof walletLocations>[0];
@@ -127,6 +127,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
   const site = process.env.GOOGLE_WALLET_SITE_URL!;
   const firey = cafe.slug === fireyNashBrand.slug;
   const oja = cafe.slug === "oja" && cafe.loyaltyMode === "HYBRID";
+  if(cafe.slug==="point") logo=new URL("/brands/point/icon.png",site);
   if(cafe.slug==="rony-el-soury") logo=new URL("/brands/rony-el-soury/signature-r.png",site);
   if(cafe.slug==="luxurious-phone")logo=new URL("/brands/luxurious-phone/icon.webp",site);
   if(cafe.slug==="cut-n-shave")logo=new URL("/brands/cut-n-shave/logo.webp",site);
@@ -176,7 +177,7 @@ export function googleClassBrand(savedCafe: GoogleBrand, settings?: GoogleLocati
       ]}},
     } : {}),
     reviewStatus: "UNDER_REVIEW",
-    hexBackgroundColor: cafe.slug==="rony-el-soury" ? "#fffcf7" : ["luxurious-phone","cut-n-shave"].includes(cafe.slug) ? "#050505" : isJo(cafe) ? "#F5F8FC" : isBebo(cafe) ? "#FFFFFF" : oja ? "#FFF7DE" : louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? (/^#[0-9a-f]{6}$/i.test(cafe.backgroundColor) ? cafe.backgroundColor : "#111111"),
+    hexBackgroundColor: cafe.slug==="point" ? "#090a0b" : cafe.slug==="rony-el-soury" ? "#fffcf7" : ["luxurious-phone","cut-n-shave"].includes(cafe.slug) ? "#050505" : isJo(cafe) ? "#F5F8FC" : isBebo(cafe) ? "#FFFFFF" : oja ? "#FFF7DE" : louran ? LOURAN_INK : firey ? fireyNashBrand.walletBackground : gourmeal ? GOURMEAL.green : demoBrand?.background ?? (/^#[0-9a-f]{6}$/i.test(cafe.backgroundColor) ? cafe.backgroundColor : "#111111"),
     ...(settings ? { merchantLocations: [] } : {}),
   };
 }
@@ -214,7 +215,7 @@ export function hybridGoogleFields(h:{title:string,label:string,value:string,det
 }
 async function currentObject(member:WalletMember,settings?:GoogleLocation){
  const object=googleWalletObject(member,settings)
- if(member.cafe.slug==="rony-el-soury"){
+ if(member.cafe.slug==="rony-el-soury" || member.cafe.slug==="point"){
    const {prisma}=await import("@/lib/prisma")
    const gifts=await prisma.pointsReward.findMany({
      where:{cafe:{slug:member.cafe.slug}, ...displayedRewards()},

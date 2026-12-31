@@ -537,3 +537,11 @@ main[data-rony] .oja-modal .oja-step:has([data-salon-referral]) {
   .oja-review button { padding-block: 9px; }
   @media (max-height: 820px) { .oja-ornament { display: none; } }
 }
+
+[data-point] :is(button,a).bg-primary:not(:disabled):is(:hover,:focus-visible),
+main[data-point] .business-enroll button[type=submit]:not(:disabled):is(:hover,:focus-visible),
+body:has([data-point]) [role=dialog] button.bg-primary:not(:disabled):is(:hover,:focus-visible) {
+  background-color: #ffdc42 !important;
+  color: #090a0b !important;
+  opacity: 1 !important;
+}

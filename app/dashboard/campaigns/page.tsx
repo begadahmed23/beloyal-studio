@@ -6,7 +6,7 @@ export default function CampaignsPage() {
  const { cafe, theme, userRole } = useCafeTheme();
  const params = useSearchParams();
  const cashier = userRole === "CASHIER";
- const rony = cafe.slug === "rony-el-soury";
+ const rony = (cafe.slug === "rony-el-soury" || cafe.slug === "point");
  if(cashier && !rony) return null;
  const birthday = rony ? params.get("birthday") ?? "" : "";
  const louran = cafe.slug === "mr-louran" && cafe.loyaltyMode === "STAMPS";

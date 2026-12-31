@@ -12,7 +12,7 @@ export default async function DashboardPage() {
   const access = await requireActiveCafe(await headers());
   if (!access.allowed) return <DashboardHome />;
   const { cafe, cafeId, user } = access.authData;
-  if (cafeId && cafe?.slug === "rony-el-soury" && cafe.loyaltyMode === "POINTS" &&
+  if (cafeId && (cafe?.slug === "rony-el-soury" || cafe?.slug === "point") && cafe.loyaltyMode === "POINTS" &&
       (user.role === "CAFE_ADMIN" || (user.role === "CASHIER" && user.cashierLocationId))) {
     const rows = await salonBirthdays(cafeId, cafe.timezone, user.role === "CASHIER" ? user.cashierLocationId : null);
     return <DashboardHome birthdays={<SalonBirthdays rows={rows} />} />;

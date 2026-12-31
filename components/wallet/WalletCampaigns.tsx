@@ -38,7 +38,7 @@ export default function WalletCampaigns({ cashier=false, birthday="", salon=fals
   const invited = useMemo(() => new Set(birthday.split(",").filter(Boolean).slice(0, MAX_CAMPAIGN_RECIPIENTS)), [birthday]);
   const [selected, setSelected] = useState<string[]>([]);
   const [search, setSearch] = useState("");
-  const [message, setMessage] = useState(birthday ? (arabic ? "كل سنة وإنتِ طيبة! فريق روني السوري بيتمنالك سنة حلوة ومليانة فرحة ❤️" : "Happy birthday from Rony El Soury! Wishing you a wonderful year ahead ❤️") : "");
+  const [message, setMessage] = useState(birthday && !salon ? (arabic ? "كل سنة وإنت طيب من فريق POINT!" : "Happy birthday from POINT!") : birthday ? (arabic ? "كل سنة وإنتِ طيبة! فريق روني السوري بيتمنالك سنة حلوة ومليانة فرحة ❤️" : "Happy birthday from Rony El Soury! Wishing you a wonderful year ahead ❤️") : "");
   const [reviewOpen, setReviewOpen] = useState(false);
   const [review, setReview] = useState<WalletCampaign | null>(null);
   const [result, setResult] = useState<WalletCampaign | null>(null);

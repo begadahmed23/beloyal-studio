@@ -138,6 +138,7 @@ model PointsReferral {
 }
 
 model Customer {
+  vehicleRecords VehicleRecord[]
   invitation PointsReferral?  @relation("ReferredFriend")
   referrals  PointsReferral[] @relation("ReferringMember")
   hybridEvents HybridEvent[]
@@ -683,4 +684,16 @@ model HybridActive {
   purchase String
   expires DateTime
   @@id([cafeId,customerId])
+}
+
+model VehicleRecord {
+  id String @id @default(cuid())
+  cafeId String
+  customerId String
+  customer Customer @relation(fields:[cafeId,customerId], references:[cafeId,id], onDelete:Cascade)
+  model String
+  plate String
+  actorId String
+  createdAt DateTime @default(now())
+  @@index([cafeId,customerId,createdAt])
 }

@@ -27,7 +27,7 @@ const deleteSchema = sendSchema.extend({ action: z.literal("delete") });
 
 async function handle(request: NextRequest) {
   const auth = await requireAuth(request.headers);
-  const salonCashier = auth?.isCashier && auth.user.role === "CASHIER" && auth.user.cashierLocationId && auth.cafe?.slug === "rony-el-soury";
+  const salonCashier = auth?.isCashier && auth.user.role === "CASHIER" && auth.user.cashierLocationId && (auth.cafe?.slug === "rony-el-soury" || auth.cafe?.slug === "point");
   if (!auth || (auth.isCashier ? !salonCashier : auth.user.role !== "SUPER_ADMIN" && auth.user.role !== "CAFE_ADMIN")) return json({ message: "Administrator access required." }, 403);
   if (!auth.isSuperAdmin) {
     const access = await requireActiveCafe(request.headers);

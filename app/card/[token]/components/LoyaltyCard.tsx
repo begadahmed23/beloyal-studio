@@ -1,4 +1,5 @@
 "use client";
+import PointHeader from "@/components/brand/PointHeader";
 import { currency } from "@/lib/business/jordan";
 import { CutLogo, CutRewards, CutMember } from "@/components/loyalty/CutShave";
 import { milestoneStrip, validMilestone } from "@/lib/business/milestone";
@@ -228,7 +229,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
           fontFamily: jo || isBebo(cafe) || demoBrand || louran || points ? "system-ui, sans-serif" : undefined,
         }}
       >
-        {cafe.slug === "rony-el-soury" ? <header className="bg-[#fffcf7] text-[#522938]">
+        {cafe.slug==="point" ? <PointHeader balance={String(customer.pointsBalance ?? "0")} label={copy("Points balance","رصيد النقاط")}/> : cafe.slug === "rony-el-soury" ? <header className="bg-[#fffcf7] text-[#522938]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brands/rony-el-soury/hero.png" alt={cafe.name} width={1125} height={369} className="block w-full"/>
           <div className="flex items-center justify-between border-b border-[#cfaa79] px-6 py-3">
@@ -365,7 +366,7 @@ export default function LoyaltyCard(props: LoyaltyCardProps) {
                       </summary>
                       <p dir="auto" className="whitespace-pre-line wrap-anywhere pb-2 leading-6" style={{color:muted}}>{reward.conditions}</p>
                     </details>}
-                    {reward.unavailable ? null : available ? <>
+                    {reward.unavailable ? null : available && cafe.slug==="point" ? <p>{copy("Show your membership QR to redeem.","ورّي الكاشير كود العضوية للاستبدال.")}</p> : available ? <>
                       <button type="button" onClick={() => props.onRedeemReward(reward)}
                         className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl px-4 text-start text-sm font-bold active:opacity-80"
                         style={{ backgroundColor: flameCard ? accent : textPrimary, color: flameCard ? "#20140a" : cardBackground }}>

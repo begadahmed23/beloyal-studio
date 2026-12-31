@@ -626,7 +626,7 @@ export default function JoinForm({
       {standardSteps && (pointsMode || (!isBarbershop && !stampRewards)) && <div className="px-2 text-center">
         <h2 className="text-2xl font-semibold">{rony ? (arabic ? "مكافآت الجمال" : "Beauty Rewards") : pointsMode ? (arabic?"نقاطك ومكافآتك":"Your points and rewards") : <bdi>{rewardName}</bdi>}</h2>
         <p className="mt-3 text-sm leading-6" style={{color:theme.textSecondary}}>
-          {rony ? (arabic ? "اجمعي نقاط مع كل زيارة واختاري هديتك." : "Earn points on every visit. Choose your next treat.") : pointsMode ? (arabic ? "سجّل علشان تتابع رصيدك والمكافآت المتاحة." : "Join to track your balance and available rewards.") :
+          {cafeSlug==="point" ? (arabic?"اجمع نقاط مع كل خدمة واستبدلها في زيارتك الجاية.":"Earn points on every service and use them on your next visit.") : rony ? (arabic ? "اجمعي نقاط مع كل زيارة واختاري هديتك." : "Earn points on every visit. Choose your next treat.") : pointsMode ? (arabic ? "سجّل علشان تتابع رصيدك والمكافآت المتاحة." : "Join to track your balance and available rewards.") :
             (arabic ? `اجمع ${loyaltyTarget} أختام علشان تفتح مكافأتك.` : `Collect ${loyaltyTarget} stamps to unlock your reward.`)}
         </p>
       </div>}

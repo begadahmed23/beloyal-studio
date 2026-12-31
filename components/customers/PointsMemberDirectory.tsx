@@ -81,7 +81,7 @@ export default function PointsMemberDirectory({ database = false }: { database?:
   const [revision, setRevision] = useState(0);
   const [selected, setSelected] = useState<DirectoryMember | null>(null);
   const [checkout, setCheckout] = useState<DirectoryMember | null>(null);
-  const salon = cafe.slug === "rony-el-soury";
+  const salon = (cafe.slug === "rony-el-soury" || cafe.slug === "point");
   const [deleting, setDeleting] = useState<DirectoryMember | null>(null);
   const [saved, setSaved] = useState("");
   const filterQuery = new URLSearchParams({
@@ -249,7 +249,7 @@ export default function PointsMemberDirectory({ database = false }: { database?:
               </button>
               {!database && <div className="flex flex-wrap gap-2 px-4 pb-3">
                 <button type="button" className={`${salon ? primaryAction : action} flex-1`} onClick={() => setCheckout(member)}>{salon ? copy("Add points", "إضافة نقاط") : copy("Checkout", "الكاشير")}</button>
-                {salon && !admin && member.updatedAt && <button type="button" className="min-h-11 rounded-xl px-3 text-sm font-medium text-red-700 hover:bg-red-50"
+                {cafe.slug === "rony-el-soury" && !admin && member.updatedAt && <button type="button" className="min-h-11 rounded-xl px-3 text-sm font-medium text-red-700 hover:bg-red-50"
                   onClick={() => setDeleting(member)}>{copy("Delete customer", "حذف العميل")}</button>}
               </div>}
             </li>)}
@@ -271,7 +271,7 @@ export default function PointsMemberDirectory({ database = false }: { database?:
       }} />}
       {selected && admin && <PointsMemberProfile key={selected.id} selected={selected} onClose={() => setSelected(null)}
         onCheckout={member => { setSelected(null); setCheckout(member); }}
-        onDelete={salon ? member => { setSelected(null); setDeleting(member); } : undefined}
+        onDelete={cafe.slug === "rony-el-soury" ? member => { setSelected(null); setDeleting(member); } : undefined}
         onUpdated={() => setRevision(value => value + 1)} />}
       {checkout && <PointsScanCheckout memberId={checkout.id} onCancel={() => setCheckout(null)} onComplete={result => {
         setCheckout(null);

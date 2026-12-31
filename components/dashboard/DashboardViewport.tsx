@@ -22,7 +22,7 @@ export default function DashboardViewport({
 
   return (
     <div
-      data-dashboard-viewport=""
+      data-dashboard-viewport="" data-point={cafe.slug==="point" || undefined}
       translate={cafe.slug === "rony-el-soury" ? "no" : undefined}
       dir={dir}
       lang={lang}

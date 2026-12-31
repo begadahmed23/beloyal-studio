@@ -7,7 +7,10 @@ import { useBeLoyalLanguage } from "@/components/language/LanguageToggle";
 import { fireyNashBrand } from "@/lib/business/points";
 import { parseLoyaltyScan } from "@/lib/business/loyalty-scan";
 
+import VehicleFields, {type Vehicle} from "./VehicleFields";
 type CheckoutData = {
+  vehicle?: Vehicle | null;
+  visits?: {id:string;createdAt:string;amount:string|null;receipt:string|null;kind:string;rewardName:string|null;delta:string;actorName:string}[];
   members: { id: string; name: string; pointsBalance: string }[];
   locations: { id: string; name: string }[];
   rewards: { id: string; name: string; cost: string; locations: { locationId: string }[] }[];
@@ -37,10 +40,12 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
   const unit = cafe.slug === fireyNashBrand.slug ? copy("flames", "لهب") : copy("points", "نقطة");
   const scan = value ? parseLoyaltyScan(value) : null;
   const [data, setData] = useState<CheckoutData | null>(null);
+  const [service,setService] = useState("");
+  const [dirty,setDirty] = useState(false);
   const [branch, setBranch] = useState("");
   const [claimExpired, setClaimExpired] = useState(false);
   const [recent, setRecent] = useState<{ id: string; amount: string; points: string } | null>(null);
-  const salon = cafe.slug === "rony-el-soury";
+  const salon = (cafe.slug === "rony-el-soury" || cafe.slug === "point");
   const [choice, setChoice] = useState<CheckoutData["rewards"][number] | null>(null);
   const gift = choice?.id ?? "";
   const [mode, setMode] = useState<"purchase" | "rewards" | "refund">("purchase");
@@ -145,7 +150,7 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
     const details = {
       customerId: member.id, locationId,
       ...(refund ? { kind: "REFUND", purchaseId, amount: review, reason: reason.trim() } : redeem ? { kind: "REDEMPTION", rewardId, claimCode, ...(salon && {expectedCost:String(selected?.cost),expectedBalance:String(member.pointsBalance)}) }
-        : { kind: "PURCHASE", amount, ...(recent && { confirmPurchaseId: recent.id }) }),
+        : { kind: "PURCHASE", amount, ...(cafe.slug==="point" && {service:service.trim()}), ...(recent && { confirmPurchaseId: recent.id }) }),
     };
     const payload = JSON.stringify(details);
     if (submitted.current?.payload !== payload) submitted.current = { payload, id: crypto.randomUUID() };
@@ -196,9 +201,22 @@ export default function PointsScanCheckout({ value, memberId, onCancel, onComple
           <span>{copy("Balance", "الرصيد الحالي")} <bdi>{member.pointsBalance}</bdi> {unit}</span>
         </span> : `${member.name} · ${member.pointsBalance} ${unit}` : copy("Checking membership…", "جارٍ التحقق من العضوية…"),
         action: refund ? (review ? copy("Confirm refund", "تأكيد الاسترداد") : copy("Review refund", "مراجعة الاسترداد")) : recent ? copy("Confirm new order", "تأكيد طلب جديد") : redeem ? copy("Confirm redemption", "تأكيد الاستبدال") : salon ? copy("Confirm points", "تأكيد إضافة النقاط") : copy("Confirm purchase", "تأكيد الشراء"),
-        unit, refund, requiresAmount: !redeem && !recent && !review && (!refund || !!purchase), allowed: (!refund || !!purchase) && !claimExpired && !!member && !!locationId && (!redeem || !!affordable),
+        unit, refund, requiresAmount: !redeem && !recent && !review && (!refund || !!purchase), allowed: !dirty && (cafe.slug!=="point" || redeem || refund || !!service.trim()) && (!refund || !!purchase) && !claimExpired && !!member && !!locationId && (!redeem || !!affordable),
         rate: refund ? undefined : data?.rate, onConfirm: amount => void submit(recent?.amount ?? amount),
         controls: member && <div className="mb-4 space-y-3">
+          {cafe.slug==="point" && data && <>
+            <VehicleFields key={member.id} id={member.id} initial={data.vehicle} arabic={arabic} onDirty={setDirty} disabled={busy}/>
+            {!!data.visits?.length && <details open className="rounded-xl border p-3 text-sm">
+              <summary className="cursor-pointer font-semibold">{copy("Recent activity","آخر العمليات")}</summary>
+              <div className="max-h-36 overflow-y-auto">{data.visits.map(v=><div key={v.id} className="border-t py-2 wrap-anywhere">
+                <bdi>{v.receipt || v.rewardName || (v.kind==="REFUND"?copy("Refund","استرداد"):v.kind)}</bdi>
+                <div>{v.amount && <strong>{v.amount} EGP · </strong>}{v.delta} {unit} · {new Date(v.createdAt).toLocaleDateString(arabic?"ar-EG":"en-GB")} · {v.actorName}</div>
+              </div>)}</div>
+            </details>}
+            {!refund && !redeem && <label className="block text-sm font-medium">{copy("Service performed","الخدمة المقدمة")}
+              <input className={field} dir="auto" required maxLength={180} value={service} disabled={busy || !!recent} onChange={e=>setService(e.target.value)} placeholder={copy("e.g. Oil change","مثلاً تغيير زيت")}/>
+            </label>}
+          </>}
           {salon && !claimCode && !recent && !review && <div className="flex gap-1 rounded-xl bg-secondary p-1">
             {(["purchase", "rewards", "refund"] as const).map(option => {
               if (option === "refund" && !data?.refundOptions?.length) return null;

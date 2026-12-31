@@ -110,7 +110,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const cleanedPhone = isJordan(cafe.slug) ? jordanPhone(search) : cafe.slug === "rony-el-soury" ? phoneSearch(search) : search.replace(/\D/g, "");
+    const cleanedPhone = isJordan(cafe.slug) ? jordanPhone(search) : (cafe.slug === "rony-el-soury" || cafe.slug === "point") ? phoneSearch(search) : search.replace(/\D/g, "");
     const cleanedInstagram = search
       .replace(/^@+/, "")
       .toLowerCase();

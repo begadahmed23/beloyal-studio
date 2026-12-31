@@ -168,7 +168,7 @@ export default function PointsDashboard({ view, birthdays }: { view: "rewards" |
   const buy = data.totals.find(row => row.kind === "PURCHASE");
   const redeem = data.totals.find(row => row.kind === "REDEMPTION");
   const refund = data.totals.find(row => row.kind === "REFUND");
-  const salon = cafe.slug === "rony-el-soury";
+  const salon = (cafe.slug === "rony-el-soury" || cafe.slug === "point");
   const firey = cafe.slug === fireyNashBrand.slug;
   const unit = firey ? copy("Flames", "لهب") : copy("Points", "نقاط");
   const locale = arabic ? "ar-EG" : "en-EG";
@@ -285,7 +285,7 @@ export default function PointsDashboard({ view, birthdays }: { view: "rewards" |
         </details>
         <div className="grid min-w-0 gap-3 lg:grid-cols-2">
           {loading && <SkeletonGroup label={copy("Loading rewards…", "جارٍ تحميل المكافآت…")}><SkeletonRows /></SkeletonGroup>}
-          {!loading && !data.rewards.length && !reward && <p className="py-3 text-sm text-muted-foreground">{salon ? copy("Add a salon reward and its points cost.","أضيفي مكافأة وحددي عدد النقاط.") : copy("Add your first item with a photo and a redemption cost.", "أضف أول عنصر مع صورته وتكلفة استبداله.")}</p>}
+          {!loading && !data.rewards.length && !reward && <p className="py-3 text-sm text-muted-foreground">{cafe.slug === "point" ? copy("Name a reward and set its points cost.", "اكتب اسم المكافأة وحدد عدد النقاط.") : salon ? copy("Add a salon reward and its points cost.","أضيفي مكافأة وحددي عدد النقاط.") : copy("Add your first item with a photo and a redemption cost.", "أضف أول عنصر مع صورته وتكلفة استبداله.")}</p>}
           {data.rewards.map(item => {
             const expired = !!item.expiresAt && Date.parse(item.expiresAt) <= (data.loadedAt ?? 0);
             const branches = data.locations.filter(branch => item.locations.some(link => link.locationId === branch.id));

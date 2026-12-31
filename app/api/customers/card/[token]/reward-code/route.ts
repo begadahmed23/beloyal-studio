@@ -36,7 +36,7 @@ export async function POST(request: NextRequest, { params }: Context) {
     });
     if (!identity) return json({ message: "Member not found." }, 404);
 
-    if (identity.cafe.slug === "rony-el-soury") return json({ message: "Ask reception to redeem your reward." }, 403);
+    if (identity.cafe.slug === "rony-el-soury" || identity.cafe.slug === "point") return json({ message: "Ask reception to redeem your reward." }, 403);
     return await withStoreCapacity(identity.cafeId, async tx => {
       const now = new Date();
       const key = { cafeId: identity.cafeId, customerId: identity.id, rewardId: input.data.rewardId };

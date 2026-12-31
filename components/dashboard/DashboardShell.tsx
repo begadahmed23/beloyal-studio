@@ -26,7 +26,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
   const medicationNav = { label: "Missing Medications", mobileLabel: "Missing", href: "/dashboard/missing-medications", icon: ClipboardList };
   const items = [...cafeNavigation, ...(pharmacyEnabled ? [medicationNav] : [])]
     .filter(item => cafe.loyaltyMode !== "HYBRID" || cafe.slug === "oja" || (item.href !== "/dashboard/customers" && (userRole !== "CASHIER" || item.href !== "/dashboard/members")))
-    .filter(item => userRole !== "CASHIER" || !("adminOnly" in item) || (slug === "rony-el-soury" && item.href === "/dashboard/campaigns"))
+    .filter(item => userRole !== "CASHIER" || !("adminOnly" in item) || ((slug === "rony-el-soury" || slug === "point") && item.href === "/dashboard/campaigns"))
     .map(item => cafe.slug === "oja" && cafe.loyaltyMode === "HYBRID" && item.href === "/dashboard/customers"
       ? { ...item, label: "Customer Data" }
       : cafe.businessType !== "WOMENS_SALON" && cafe.loyaltyMode === "POINTS" && item.href === "/dashboard/campaigns"

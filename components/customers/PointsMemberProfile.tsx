@@ -19,7 +19,9 @@ type Member = DirectoryMember & {
   stamps: number;
   wallet?: { apple: boolean | null; google: boolean | null };
 };
+import VehicleFields, {type Vehicle} from "../dashboard/VehicleFields";
 type Profile = {
+  vehicle?: Vehicle|null;
   members: Member[];
   locations: { id: string; name: string }[];
   totals: { kind: Kind; _count: { _all: number }; _sum: { amount: string | null; delta: string | null } }[];
@@ -149,6 +151,7 @@ export default function PointsMemberProfile({ selected, onClose, onCheckout, onU
         </div>
         {error && <p role="alert" className="rounded-xl border border-destructive/50 p-3">{error}</p>}
         {notice && <p role="status" className="text-primary">{notice}</p>}
+        {data?.vehicle !== undefined && member && <VehicleFields key={member.id} id={member.id} initial={data.vehicle} arabic={lang==="ar"} disabled={busy}/>}
         {!data && !error && <p role="status">{copy("Loading member…", "جارٍ تحميل بيانات العضو…")}</p>}
         {data && !member && <p>{copy("This member is unavailable.", "هذا العضو غير متاح.")}</p>}
         {data && member && <>

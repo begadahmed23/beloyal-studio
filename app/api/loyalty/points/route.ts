@@ -181,7 +181,16 @@ export async function GET(request: NextRequest) {
     const remaining = row.refunds.reduce((sum, refund) => sum.minus(refund.amount ?? 0), new Prisma.Decimal(row.amount ?? 0));
     return remaining.gt(0) ? [{ id: row.id, createdAt: row.createdAt, amount: row.amount, remaining: remaining.toFixed(2) }] : [];
   });
-  return json({ rate: cafe.pointsPerHundred, locations, rewards, refundOptions,
+  const carMember = cafe.slug === "point" && locations.length && members.length === 1 && (token || customerId) ? members[0] : null;
+  const vehicle = carMember ? await prisma.vehicleRecord.findFirst({
+    where:{cafeId,customerId:carMember.id},orderBy:{createdAt:"desc"},select:{model:true,plate:true}
+  }) : undefined;
+  const visits = carMember && checkout ? await prisma.pointsTransaction.findMany({
+    where:{cafeId,customerId:carMember.id,locationId:{in:locations.map(l=>l.id)}},
+    orderBy:{createdAt:"desc"},take:80,
+    select:{id:true,createdAt:true,amount:true,receipt:true,kind:true,rewardName:true,delta:true,actorName:true}
+  }) : undefined;
+  return json({ vehicle, visits, rate: cafe.pointsPerHundred, locations, rewards, refundOptions,
     claim: claim ? { rewardId: claim.rewardId, cost: claim.cost, expiresAt: claim.expiresAt, now: new Date() } : undefined,
     members: wallet ? members.map(member => ({ ...member, wallet })) : members,
     history, totals, analytics: analytics?.[0], ...(analytics && { breakdown: { daily, branches, popular } }) });
@@ -225,6 +234,20 @@ export async function POST(request: NextRequest) {
       return json({ photoUrl: blob.url });
     }
     const body: unknown = await request.json().catch(() => null);
+    if (access.cafe.slug === "point") {
+      const edit = z.object({action:z.literal("vehicle"), customerId:z.string().min(1).max(100),
+        model:z.string().trim().max(80), plate:z.string().trim().max(32)}).safeParse(body);
+      if (edit.success) {
+        const {customerId,model,plate} = edit.data;
+        await withStoreCapacity(cafeId,async tx=>{
+          const location = await tx.cafeLocation.findFirst({where:{cafeId,archivedAt:null,...(!admin && {id:user.cashierLocationId ?? ""})}});
+          if(!location || !await tx.customer.findFirst({where:{id:customerId,cafeId},select:{id:true}}))
+            throw new StoreCapacityError("Member unavailable.",404);
+          await tx.vehicleRecord.create({data:{cafeId,customerId,model,plate,actorId:user.id}});
+        });
+        return json({model,plate});
+      }
+    }
     const transaction = pointsEntrySchema.safeParse(body);
     if (transaction.success) {
       const result = await recordPointsEntry(cafeId, { id: user.id, role: admin ? "CAFE_ADMIN" : "CASHIER" }, transaction.data);
@@ -238,7 +261,7 @@ export async function POST(request: NextRequest) {
     const action = parsed.data;
     await withStoreCapacity(cafeId, async tx => {
       // Saved passes use the business revision to discover catalog changes.
-      if (access.cafe.slug === "rony-el-soury" && action.action !== "rate") {
+      if ((access.cafe.slug === "rony-el-soury" || access.cafe.slug === "point") && action.action !== "rate") {
         await tx.cafe.update({where:{id:cafeId},data:{updatedAt:new Date()}});
       }
       if (action.action === "rate") {
@@ -292,7 +315,7 @@ export async function POST(request: NextRequest) {
       const rewardId = action.id ?? (await tx.pointsReward.create({ data: { ...data, cafeId } })).id;
       await tx.pointsRewardLocation.createMany({ data: locationIds.map(locationId => ({ cafeId, rewardId, locationId })) });
     });
-    if (action.action === "rate" || access.cafe.slug === "rony-el-soury") scheduleBusinessWalletUpdate(cafeId);
+    if (action.action === "rate" || (access.cafe.slug === "rony-el-soury" || access.cafe.slug === "point")) scheduleBusinessWalletUpdate(cafeId);
     return json({ ok: true });
   } catch (error) {
     if (error instanceof RecentPurchaseError) {
